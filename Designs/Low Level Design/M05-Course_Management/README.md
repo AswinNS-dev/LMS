@@ -33,6 +33,9 @@
 | 12 | [Definition of Done](#12-definition-of-done) | Completion criteria |
 | 13 | [Pending Decisions](#13-pending-decisions) | Items requiring team confirmation |
 
+[Component Diagram](https://github.com/Tetravate/LMS/blob/main/Designs/Low%20Level%20Design/M05-Course_Management/Component_Diagram.png) </br>
+[ER Diagram](https://github.com/Tetravate/LMS/blob/main/Designs/Low%20Level%20Design/M05-Course_Management/ER_Diagram.png)
+
 ---
 
 # 1. Module Overview
