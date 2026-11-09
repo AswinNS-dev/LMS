@@ -13,7 +13,7 @@
 | Database | PostgreSQL |
 | Architecture | Layered Modular Architecture |
 
----
+--- 
 
 # Table of Contents
 
