@@ -19,18 +19,19 @@
 
 | No. | Section | Description |
 |---|---|---|
-| 1 | Module Overview | Purpose, scope and dependencies |
-| 2 | Module Responsibilities | Included and excluded responsibilities |
-| 3 | Technical Architecture | Backend architecture and folder structure |
-| 4 | Component Diagram | Internal component interactions |
-| 5 | Database Design | Tables, columns and relationships |
-| 6 | API Design | Endpoints and request/response structures |
-| 7 | Main Workflows | Administrative operations and system configuration |
-| 8 | Business Rules | System-level rules and restrictions |
-| 9 | Error Handling | Error codes and HTTP responses |
-| 10 | Testing Plan | Functional and integration test cases |
-| 11 | Definition of Done | Completion criteria |
-| 12 | Pending Decisions | Items requiring team confirmation |
+| 1 | [Module Overview](#1-module-overview) | Purpose, scope and dependencies |
+| 2 | [Module Responsibilities](#2-module-responsibilities) | Included and excluded responsibilities |
+| 3 | [Technical Architecture](#3-technical-architecture) | Backend architecture and folder structure |
+| 4 | [Component Diagram](#4-component-diagram) | Internal component interactions |
+| 5 | [Database Design](#5-database-design) | Tables, columns and relationships |
+| 6 | [API Design](#6-api-design) | Endpoints and request/response structures |
+| 7 | [Main Workflows](#7-main-workflows) | Administrative operations and system configuration |
+| 8 | [Business Rules](#8-business-rules) | System-level rules and restrictions |
+| 9 | [Error Handling](#9-error-handling) | Error codes and HTTP responses |
+| 10 | [Testing Plan](#10-testing-plan) | Functional and integration test cases |
+| 11 | [Definition of Done](#11-definition-of-done) | Completion criteria |
+| 12 | [Pending Decisions](#12-pending-decisions) | Items requiring team confirmation |
+| 13 | [Document Review and Approval](#document-review-and-approval) | Review and approval status |
 
 ---
 
