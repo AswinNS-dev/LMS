@@ -1,0 +1,3326 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TETRAVATE LMS — Enterprise Multi-Tenant Super Admin Portal</title>
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script>
+    tailwind.config = {
+      darkMode: ['class', '[data-theme="dark"]'],
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'sans-serif'],
+            sans: ['"Inter"', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          },
+          colors: {
+            canvas: 'var(--color-bg-canvas)',
+            surface: 'var(--color-bg-surface)',
+            subtle: 'var(--color-bg-subtle)',
+            borderline: 'var(--color-border)',
+            ink: {
+              primary: 'var(--color-text-primary)',
+              body: 'var(--color-text-body)',
+              muted: 'var(--color-text-muted)',
+            },
+            brand: {
+              DEFAULT: 'var(--color-primary)',
+              hover: 'var(--color-primary-hover)',
+              dark: 'var(--color-brand-dark)',
+              soft: 'var(--color-primary-soft)',
+            },
+            success: {
+              DEFAULT: 'var(--color-success)',
+              soft: 'var(--color-success-soft)',
+            },
+            warning: {
+              DEFAULT: 'var(--color-warning)',
+              soft: 'var(--color-warning-soft)',
+            },
+            danger: {
+              DEFAULT: 'var(--color-error)',
+              soft: 'var(--color-error-soft)',
+            },
+            info: 'var(--color-info)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    :root {
+      /* Surfaces & Neutrals (80%) */
+      --color-bg-canvas: #F4F6F9;
+      --color-bg-surface: #FFFFFF;
+      --color-bg-subtle: #F8FAFC;
+      --color-border: #E2E8F0;
+      --color-text-primary: #0F172A;
+      --color-text-body: #334155;
+      --color-text-muted: #64748B;
+
+      /* Dominant Brand Blue (12%) */
+      --color-primary: #2563EB;
+      --color-primary-hover: #1D4ED8;
+      --color-brand-dark: #1E3A8A;
+      --color-primary-soft: #EFF6FF;
+
+      /* Complementary & Semantic Accents (8%) */
+      --color-success: #16A34A;
+      --color-success-soft: #DCFCE7;
+      --color-warning: #D97706;
+      --color-warning-soft: #FEF3C7;
+      --color-error: #DC2626;
+      --color-error-soft: #FEE2E2;
+      --color-info: #0284C7;
+    }
+
+    [data-theme="dark"] {
+      --color-bg-canvas: #0B1120;
+      --color-bg-surface: #111827;
+      --color-bg-subtle: #1E293B;
+      --color-border: #1E293B;
+      --color-text-primary: #F1F5F9;
+      --color-text-body: #CBD5E1;
+      --color-text-muted: #94A3B8;
+
+      --color-primary: #3B82F6;
+      --color-primary-hover: #60A5FA;
+      --color-brand-dark: #1E3A8A;
+      --color-primary-soft: rgba(59, 130, 246, 0.15);
+
+      --color-success: #22C55E;
+      --color-success-soft: rgba(34, 197, 94, 0.15);
+      --color-warning: #F59E0B;
+      --color-warning-soft: rgba(245, 158, 11, 0.15);
+      --color-error: #EF4444;
+      --color-error-soft: rgba(239, 68, 68, 0.15);
+      --color-info: #38BDF8;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: var(--color-bg-canvas);
+      color: var(--color-text-body);
+      font-family: 'Inter', sans-serif;
+      font-size: 14px;
+      line-height: 1.5;
+      margin: 0;
+      transition: background-color 0.2s ease, color 0.2s ease;
+      overflow-x: hidden;
+    }
+
+    h1, h2, .font-heading {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      color: var(--color-text-primary);
+    }
+
+    .card-surface {
+      background-color: var(--color-bg-surface);
+      border: 1px solid var(--color-border);
+      border-radius: 12px;
+      transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+      font-weight: 600;
+      font-size: 13px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .btn-primary:hover {
+      background-color: var(--color-primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background-color: var(--color-bg-surface);
+      color: var(--color-text-primary);
+      border: 1px solid var(--color-border);
+      font-weight: 600;
+      font-size: 13px;
+      border-radius: 8px;
+      transition: all 0.15s ease;
+    }
+    .btn-secondary:hover {
+      background-color: var(--color-bg-subtle);
+    }
+
+    .input-field {
+      background-color: var(--color-bg-surface);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-primary);
+      border-radius: 8px;
+      padding: 0.5rem 0.75rem;
+      font-size: 13.5px;
+      outline: none;
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-field:focus {
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px var(--color-primary-soft);
+    }
+
+    /* Custom Slim Scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--color-border);
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: var(--color-text-muted);
+    }
+
+    /* Toggle Switch */
+    .toggle-checkbox:checked {
+      background-color: var(--color-primary);
+      border-color: var(--color-primary);
+    }
+
+    /* Modal Backdrop */
+    .modal-backdrop {
+      background: rgba(15, 23, 42, 0.55);
+      backdrop-filter: blur(4px);
+    }
+
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff; color: #000; }
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-brand-soft selection:text-brand">
+
+  <!-- Global Announcement / Maintenance Top Banner (Controlled via Module 10 & 14) -->
+  <div id="globalTopBanner" class="hidden px-4 py-2 text-xs font-medium text-white flex items-center justify-center gap-2 transition-all" style="background-color: var(--color-brand-dark);">
+    <i data-lucide="megaphone" class="w-3.5 h-3.5 shrink-0"></i>
+    <span id="globalTopBannerText">Scheduled Platform Upgrade: Zero-downtime database cluster migration on Sunday 02:00 UTC.</span>
+    <button onclick="document.getElementById('globalTopBanner').classList.add('hidden')" class="ml-3 opacity-80 hover:opacity-100 underline text-[11px]">Dismiss</button>
+  </div>
+
+  <!-- App Shell -->
+  <div class="flex min-h-screen">
+
+    <!-- Mobile Sidebar Overlay -->
+    <div id="mobileSidebarOverlay" onclick="toggleMobileSidebar()" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden lg:hidden"></div>
+
+    <!-- Left Navigation Rail -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 shrink-0 flex flex-col border-r border-borderline bg-surface transition-transform duration-200 -translate-x-full lg:translate-x-0 no-print">
+      <!-- Brand Header -->
+      <div class="h-16 px-5 flex items-center justify-between border-b border-borderline shrink-0">
+        <div class="flex items-center gap-3">
+          <div id="brandLogoBox" class="w-9 h-9 rounded-lg flex items-center justify-center text-white font-display font-bold text-lg shadow-xs" style="background-color: var(--color-primary);">
+            T
+          </div>
+          <div>
+            <div class="flex items-center gap-1.5">
+              <span id="sidebarBrandName" class="font-display font-bold text-[15px] tracking-tight text-ink-primary">TETRAVATE</span>
+              <span class="px-1.5 py-0.5 text-[10px] font-mono font-semibold rounded bg-brand-soft text-brand">LMS</span>
+            </div>
+            <p class="text-[11px] text-ink-muted font-medium">Enterprise Control Plane</p>
+          </div>
+        </div>
+        <button onclick="toggleMobileSidebar()" class="lg:hidden p-1.5 rounded-lg text-ink-muted hover:bg-subtle">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Navigation Groups (All 14 Modules) -->
+      <nav id="sidebarNav" class="flex-1 overflow-y-auto px-3 py-4 space-y-5">
+        <!-- Populated dynamically via JS for crisp active states -->
+      </nav>
+
+      <!-- Bottom Status Card -->
+      <div class="p-3.5 border-t border-borderline shrink-0">
+        <div class="p-3 rounded-xl bg-subtle border border-borderline">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-semibold text-ink-primary flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+              Cluster Operational
+            </span>
+            <span class="font-mono text-[11px] text-success font-medium">99.98%</span>
+          </div>
+          <p class="text-[11px] text-ink-muted">v4.18.2 Multi-Tenant Core</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Content Area -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Top Header Bar -->
+      <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 bg-surface/95 backdrop-blur-xs border-b border-borderline flex items-center justify-between gap-4 no-print">
+        <div class="flex items-center gap-3 min-w-0">
+          <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg border border-borderline text-ink-primary hover:bg-subtle">
+            <i data-lucide="menu" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Global Quick Search -->
+          <div class="relative hidden sm:block w-64 md:w-80">
+            <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="globalSearchInput" onkeyup="handleGlobalSearch(event)" placeholder="Jump to module, tenant, user, or ID..." class="input-field w-full pl-9 pr-12 py-1.5 text-xs bg-subtle" />
+            <span class="absolute right-2.5 top-1/2 -translate-y-1/2 font-mono text-[10px] text-ink-muted border border-borderline px-1.5 py-0.5 rounded bg-surface">⌘K</span>
+          </div>
+        </div>
+
+        <!-- Right Controls: White-Label Preset Switcher, Dark Mode, Notifications, Admin Profile -->
+        <div class="flex items-center gap-2 sm:gap-3">
+
+          <!-- Multi-Tenant White-Label Brand Preset Switcher -->
+          <div class="hidden md:flex items-center gap-2 px-2.5 py-1.5 rounded-lg border border-borderline bg-subtle">
+            <span class="w-2.5 h-2.5 rounded-full shrink-0" id="presetColorDot" style="background-color: var(--color-primary);"></span>
+            <label for="brandPresetSelect" class="text-[11px] font-semibold text-ink-muted whitespace-nowrap">Brand:</label>
+            <select id="brandPresetSelect" onchange="applyBrandPreset(this.value)" class="bg-transparent text-xs font-semibold text-ink-primary outline-none cursor-pointer">
+              <option value="tetravate">Tetravate Core (#2563EB)</option>
+              <option value="apex">Apex Tech Academy (#2563EB)</option>
+              <option value="horizon">Horizon Business (#1E3A8A)</option>
+              <option value="medcore">MedCore Clinical (#0284C7)</option>
+            </select>
+          </div>
+
+          <!-- Maintenance Indicator Pill -->
+          <span id="headerMaintenanceBadge" class="hidden px-2.5 py-1 rounded-full text-[11px] font-semibold bg-warning-soft text-warning items-center gap-1">
+            <i data-lucide="alert-triangle" class="w-3 h-3"></i> Maintenance ON
+          </span>
+
+          <!-- Theme Switcher (Light / Slate Dark Mode) -->
+          <button onclick="toggleTheme()" id="themeToggleBtn" title="Toggle Slate Dark Mode" class="p-2 rounded-lg border border-borderline bg-surface hover:bg-subtle text-ink-primary transition-colors">
+            <i data-lucide="moon" id="themeIcon" class="w-4 h-4"></i>
+          </button>
+
+          <!-- Notifications Bell -->
+          <button onclick="navigateTo('notifications')" title="Platform Notifications" class="relative p-2 rounded-lg border border-borderline bg-surface hover:bg-subtle text-ink-primary transition-colors">
+            <i data-lucide="bell" class="w-4 h-4"></i>
+            <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-danger"></span>
+          </button>
+
+          <!-- Super Admin Profile -->
+          <div class="flex items-center gap-2.5 pl-2 border-l border-borderline">
+            <div class="w-8 h-8 rounded-full bg-brand text-white flex items-center justify-center font-display font-bold text-xs">
+              SA
+            </div>
+            <div class="hidden xl:block text-left">
+              <p class="text-xs font-semibold text-ink-primary leading-tight">Arjun Mehta</p>
+              <p class="text-[11px] text-ink-muted font-mono">ROOT_ADMIN</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Active Module Breadcrumb & Header Strip -->
+      <div class="px-4 sm:px-6 lg:px-8 pt-6 pb-2">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 text-xs text-ink-muted mb-1">
+              <span>Tetravate Control Plane</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              <span id="breadcrumbCategory" class="font-medium text-ink-body">Core Operations</span>
+              <i data-lucide="chevron-right" class="w-3.5 h-3.5"></i>
+              <span id="breadcrumbCurrent" class="font-semibold text-brand">Dashboard</span>
+            </div>
+            <h1 id="pageTitle" class="text-2xl sm:text-[26px] font-bold tracking-tight text-ink-primary leading-tight">
+              Platform Overview & Telemetry
+            </h1>
+            <p id="pageSubtitle" class="text-xs sm:text-[13.5px] text-ink-muted mt-0.5">
+              Real-time multi-tenant KPIs, organization growth, subscription MRR, and cluster health.
+            </p>
+          </div>
+          <div id="pageHeaderActions" class="flex flex-wrap items-center gap-2 no-print">
+            <!-- Contextual primary actions rendered per module -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Dynamic Module Viewport -->
+      <main id="moduleContainer" class="flex-1 px-4 sm:px-6 lg:px-8 py-5 space-y-6 max-w-[1600px] w-full mx-auto">
+        <!-- Rendered dynamically by renderModule() -->
+      </main>
+
+      <!-- Footer -->
+      <footer class="px-4 sm:px-6 lg:px-8 py-4 border-t border-borderline text-xs text-ink-muted flex flex-col sm:flex-row items-center justify-between gap-2 no-print">
+        <div>
+          &copy; 2026 <strong class="text-ink-primary">TETRAVATE LMS</strong> Enterprise Multi-Tenant Architecture &bull; ISO 27001 &amp; SOC2 Type II Certified
+        </div>
+        <div class="font-mono text-[11px]">
+          Design Tokens: 80% Crisp Neutral &bull; 12% Cobalt &bull; 8% Semantic Accents
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Universal Modal Container -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 modal-backdrop hidden items-center justify-center p-4 overflow-y-auto">
+    <div id="modalBox" class="card-surface w-full max-w-2xl shadow-2xl overflow-hidden my-auto transform transition-all">
+      <div class="px-6 py-4 border-b border-borderline flex items-center justify-between bg-subtle">
+        <h2 id="modalTitle" class="text-lg font-bold text-ink-primary">Modal Title</h2>
+        <button onclick="closeModal()" class="p-1.5 rounded-lg text-ink-muted hover:text-ink-primary hover:bg-surface border border-transparent hover:border-borderline">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <div id="modalBody" class="p-6 max-h-[78vh] overflow-y-auto space-y-4">
+        <!-- Dynamic Modal Content -->
+      </div>
+      <div id="modalFooter" class="px-6 py-3.5 border-t border-borderline bg-subtle flex items-center justify-end gap-2.5">
+        <!-- Dynamic Modal Actions -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Stack -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-full pointer-events-none no-print"></div>
+
+  <script>
+    // =========================================================================
+    // 1. DESIGN SYSTEM & MULTI-TENANT STATE STORE
+    // =========================================================================
+    const BRAND_PRESETS = {
+      tetravate: {
+        name: 'TETRAVATE',
+        subdomain: 'admin.tetravate.io',
+        primary: '#2563EB',
+        primaryDark: '#3B82F6',
+        hover: '#1D4ED8',
+        brandDark: '#1E3A8A',
+        softLight: '#EFF6FF',
+        softDark: 'rgba(59, 130, 246, 0.15)',
+        letter: 'T'
+      },
+      apex: {
+        name: 'APEX TECH',
+        subdomain: 'apex.tetravate.io',
+        primary: '#2563EB',
+        primaryDark: '#3B82F6',
+        hover: '#1D4ED8',
+        brandDark: '#1E3A8A',
+        softLight: '#EFF6FF',
+        softDark: 'rgba(59, 130, 246, 0.15)',
+        letter: 'A'
+      },
+      horizon: {
+        name: 'HORIZON BIZ',
+        subdomain: 'horizon.tetravate.io',
+        primary: '#1E3A8A',
+        primaryDark: '#6366F1',
+        hover: '#172554',
+        brandDark: '#0F172A',
+        softLight: '#EEF2FF',
+        softDark: 'rgba(99, 102, 241, 0.16)',
+        letter: 'H'
+      },
+      medcore: {
+        name: 'MEDCORE LMS',
+        subdomain: 'medcore.tetravate.io',
+        primary: '#0284C7',
+        primaryDark: '#38BDF8',
+        hover: '#0369A1',
+        brandDark: '#0C4A6E',
+        softLight: '#F0F9FF',
+        softDark: 'rgba(56, 189, 248, 0.15)',
+        letter: 'M'
+      }
+    };
+
+    const NAV_STRUCTURE = [
+      {
+        group: 'Core Operations',
+        items: [
+          { id: 'dashboard', label: '1. Dashboard Overview', icon: 'layout-dashboard', title: 'Platform Overview & Telemetry', sub: 'Real-time multi-tenant KPIs, growth analytics, subscription MRR, and cluster health.' },
+          { id: 'organizations', label: '2. Organizations / Tenants', icon: 'building-2', title: 'Organization & Tenant Management', sub: 'Provision white-label tenant academies, manage subdomains, quotas, branding, and lifecycle status.' },
+          { id: 'users', label: '3. Platform Users', icon: 'users', title: 'Platform User & Admin Directory', sub: 'Manage super administrators, tenant leads, account status, credential resets, and login logs.' },
+          { id: 'roles', label: '4. Global Roles & RBAC', icon: 'shield-check', title: 'Global Roles & Permissions Matrix', sub: 'Configure Role-Based Access Control (RBAC) across modules and granular action scopes.' },
+        ]
+      },
+      {
+        group: 'Revenue & Insights',
+        items: [
+          { id: 'analytics', label: '5. Analytics & Reports', icon: 'bar-chart-3', title: 'Platform Analytics & Reporting', sub: 'Filterable growth, enrollment, course completion, and tenant utilization reports with CSV/PDF export.' },
+          { id: 'subscriptions', label: '6. Subscriptions & Plans', icon: 'layers', title: 'Subscription & Plan Management', sub: 'Configure SaaS tiers, user/course/storage limits, tenant assignments, upgrades, and renewals.' },
+          { id: 'billing', label: '7. Billing & Transactions', icon: 'credit-card', title: 'Billing, Invoices & Gateways', sub: 'Track revenue, manage invoices, process refunds, configure tax rules and payment gateways.' },
+        ]
+      },
+      {
+        group: 'Observability & Comms',
+        items: [
+          { id: 'audit', label: '8. Audit Logs & Security', icon: 'file-search', title: 'Immutable Audit Logs & Monitoring', sub: 'Forensic trail of administrator actions, tenant lifecycle events, RBAC edits, and login attempts.' },
+          { id: 'health', label: '9. System Health', icon: 'activity', title: 'Infrastructure & System Health', sub: 'Live API latency, database cluster pools, background workers, storage telemetry, and incident logs.' },
+          { id: 'notifications', label: '10. Notifications', icon: 'bell-ring', title: 'Platform Notifications & Broadcasts', sub: 'Schedule global or tenant-targeted announcements, manage email/in-app templates, and delivery metrics.' },
+        ]
+      },
+      {
+        group: 'Governance & Support',
+        items: [
+          { id: 'settings', label: '11. Platform Settings', icon: 'sliders', title: 'Global Platform Settings', sub: 'Configure branding, localization, password/MFA policies, SMTP relays, and S3 storage rules.' },
+          { id: 'support', label: '12. Support & Helpdesk', icon: 'life-buoy', title: 'Enterprise Support & Helpdesk', sub: 'Resolve tenant escalations, assign SLAs, and reply directly to organization administrators.' },
+          { id: 'security', label: '13. Security Management', icon: 'lock', title: 'Platform Security & Access Control', sub: 'Monitor suspicious logins, manage IP allowlists/blocklists, lockout thresholds, and threat alerts.' },
+          { id: 'administration', label: '14. Platform Admin', icon: 'server-cog', title: 'Platform Administration & Governance', sub: 'Maintenance mode controls, global announcement banners, automated backups, and data retention.' },
+        ]
+      }
+    ];
+
+    // Comprehensive Initial Mock Data
+    const STATE = {
+      currentModule: 'dashboard',
+      theme: 'light',
+      preset: 'tetravate',
+      organizations: [
+        {
+          id: 'ORG-101',
+          name: 'Apex Tech Academy',
+          subdomain: 'apex.tetravate.io',
+          status: 'Active',
+          plan: 'Enterprise',
+          primaryColor: '#2563EB',
+          adminEmail: 'sarah.chen@apextech.edu',
+          users: 4820,
+          userLimit: 10000,
+          instructors: 240,
+          learners: 4580,
+          courses: 318,
+          courseLimit: 500,
+          enrollments: 28450,
+          storageUsedGB: 640,
+          storageLimitGB: 1000,
+          createdAt: '2025-02-14',
+          mrr: 2490,
+          country: 'United States',
+          history: [
+            '2026-11-18: Upgraded storage quota to 1 TB',
+            '2026-10-02: SSO SAML 2.0 certificate renewed',
+            '2025-02-14: Tenant provisioned on Enterprise tier'
+          ]
+        },
+        {
+          id: 'ORG-102',
+          name: 'Horizon Business School',
+          subdomain: 'horizon.tetravate.io',
+          status: 'Active',
+          plan: 'Enterprise',
+          primaryColor: '#1E3A8A',
+          adminEmail: 'm.vance@horizonbs.org',
+          users: 3190,
+          userLimit: 5000,
+          instructors: 145,
+          learners: 3045,
+          courses: 194,
+          courseLimit: 300,
+          enrollments: 19200,
+          storageUsedGB: 412,
+          storageLimitGB: 750,
+          createdAt: '2025-04-21',
+          mrr: 1990,
+          country: 'United Kingdom',
+          history: [
+            '2026-11-10: Custom domain SSL verified',
+            '2026-08-19: Added 50 new executive cohort courses'
+          ]
+        },
+        {
+          id: 'ORG-103',
+          name: 'MedCore Clinical Institute',
+          subdomain: 'medcore.tetravate.io',
+          status: 'Active',
+          plan: 'Growth',
+          primaryColor: '#0284C7',
+          adminEmail: 'dr.patel@medcore.health',
+          users: 1840,
+          userLimit: 2500,
+          instructors: 92,
+          learners: 1748,
+          courses: 126,
+          courseLimit: 200,
+          enrollments: 11430,
+          storageUsedGB: 285,
+          storageLimitGB: 500,
+          createdAt: '2025-07-09',
+          mrr: 890,
+          country: 'India',
+          history: [
+            '2026-11-15: HIPAA BAA compliance addendum signed',
+            '2026-09-01: Enabled automated CME certificates'
+          ]
+        },
+        {
+          id: 'ORG-104',
+          name: 'Vanguard Aerospace Corp',
+          subdomain: 'vanguard.tetravate.io',
+          status: 'Suspended',
+          plan: 'Growth',
+          primaryColor: '#2563EB',
+          adminEmail: 'it-ops@vanguardaero.com',
+          users: 920,
+          userLimit: 2500,
+          instructors: 48,
+          learners: 872,
+          courses: 74,
+          courseLimit: 200,
+          enrollments: 4120,
+          storageUsedGB: 190,
+          storageLimitGB: 500,
+          createdAt: '2025-09-12',
+          mrr: 890,
+          country: 'Germany',
+          history: [
+            '2026-11-12: Auto-suspended due to overdue invoice INV-8834',
+            '2026-11-05: Payment retry #2 failed'
+          ]
+        },
+        {
+          id: 'ORG-105',
+          name: 'Luminary Design Guild',
+          subdomain: 'luminary.tetravate.io',
+          status: 'Active',
+          plan: 'Starter',
+          primaryColor: '#0284C7',
+          adminEmail: 'claire@luminaryguild.io',
+          users: 410,
+          userLimit: 500,
+          instructors: 28,
+          learners: 382,
+          courses: 42,
+          courseLimit: 50,
+          enrollments: 2390,
+          storageUsedGB: 78,
+          storageLimitGB: 100,
+          createdAt: '2026-01-19',
+          mrr: 299,
+          country: 'Canada',
+          history: [
+            '2026-11-19: Approaching 80% user quota threshold'
+          ]
+        },
+        {
+          id: 'ORG-106',
+          name: 'Nordic FinTech Labs',
+          subdomain: 'nordicfin.tetravate.io',
+          status: 'Deactivated',
+          plan: 'Starter',
+          primaryColor: '#1E3A8A',
+          adminEmail: 'admin@nordicfintech.se',
+          users: 145,
+          userLimit: 500,
+          instructors: 12,
+          learners: 133,
+          courses: 19,
+          courseLimit: 50,
+          enrollments: 680,
+          storageUsedGB: 24,
+          storageLimitGB: 100,
+          createdAt: '2025-11-03',
+          mrr: 0,
+          country: 'Sweden',
+          history: [
+            '2026-10-30: Voluntary tenant archival requested by client'
+          ]
+        }
+      ],
+      platformUsers: [
+        { id: 'USR-001', name: 'Arjun Mehta', email: 'arjun.mehta@tetravate.io', role: 'Super Admin', org: 'Tetravate Global', status: 'Active', mfa: true, lastLogin: '2026-11-21 13:10 IST', ip: '103.21.124.88', loginHistory: ['2026-11-21 13:10 IST - Chennai, IN (Success)', '2026-11-20 09:42 IST - Chennai, IN (Success)'] },
+        { id: 'USR-002', name: 'Elena Rostova', email: 'elena.r@tetravate.io', role: 'Security Auditor', org: 'Tetravate Global', status: 'Active', mfa: true, lastLogin: '2026-11-21 11:45 IST', ip: '85.142.19.44', loginHistory: ['2026-11-21 11:45 IST - Frankfurt, DE (Success)'] },
+        { id: 'USR-003', name: 'Marcus Vance', email: 'm.vance@horizonbs.org', role: 'Tenant Manager', org: 'Horizon Business School', status: 'Active', mfa: true, lastLogin: '2026-11-20 22:18 IST', ip: '192.0.2.114', loginHistory: ['2026-11-20 22:18 IST - London, UK (Success)'] },
+        { id: 'USR-004', name: 'Priya Nair', email: 'priya.nair@tetravate.io', role: 'Billing Admin', org: 'Tetravate Global', status: 'Active', mfa: true, lastLogin: '2026-11-21 10:05 IST', ip: '49.207.181.12', loginHistory: ['2026-11-21 10:05 IST - Bengaluru, IN (Success)'] },
+        { id: 'USR-005', name: 'Devon Brooks', email: 'devon.b@tetravate.io', role: 'Support Lead', org: 'Tetravate Global', status: 'Suspended', mfa: false, lastLogin: '2026-11-14 16:30 IST', ip: '172.58.91.20', loginHistory: ['2026-11-14 16:30 IST - Austin, US (Suspended by Policy)'] },
+        { id: 'USR-006', name: 'Dr. Kavita Patel', email: 'dr.patel@medcore.health', role: 'Tenant Manager', org: 'MedCore Clinical Institute', status: 'Active', mfa: true, lastLogin: '2026-11-21 08:50 IST', ip: '115.96.210.45', loginHistory: ['2026-11-21 08:50 IST - Mumbai, IN (Success)'] }
+      ],
+      roles: [
+        {
+          id: 'ROLE-01',
+          name: 'Super Admin',
+          desc: 'Unrestricted root access across all tenants, billing, RBAC, and infrastructure.',
+          usersCount: 2,
+          permissions: {
+            Organizations: { view: true, create: true, edit: true, delete: true, export: true },
+            Users: { view: true, create: true, edit: true, delete: true, export: true },
+            Subscriptions: { view: true, create: true, edit: true, delete: true, export: true },
+            Billing: { view: true, create: true, edit: true, delete: true, export: true },
+            Security: { view: true, create: true, edit: true, delete: true, export: true },
+            Settings: { view: true, create: true, edit: true, delete: true, export: true }
+          }
+        },
+        {
+          id: 'ROLE-02',
+          name: 'Billing Admin',
+          desc: 'Manages subscription tiers, invoices, tax profiles, refunds, and revenue reports.',
+          usersCount: 3,
+          permissions: {
+            Organizations: { view: true, create: false, edit: false, delete: false, export: true },
+            Users: { view: true, create: false, edit: false, delete: false, export: false },
+            Subscriptions: { view: true, create: true, edit: true, delete: false, export: true },
+            Billing: { view: true, create: true, edit: true, delete: true, export: true },
+            Security: { view: false, create: false, edit: false, delete: false, export: false },
+            Settings: { view: true, create: false, edit: false, delete: false, export: false }
+          }
+        },
+        {
+          id: 'ROLE-03',
+          name: 'Security Auditor',
+          desc: 'Read-only access to audit trails, login anomalies, IP rules, and compliance logs.',
+          usersCount: 2,
+          permissions: {
+            Organizations: { view: true, create: false, edit: false, delete: false, export: true },
+            Users: { view: true, create: false, edit: false, delete: false, export: true },
+            Subscriptions: { view: false, create: false, edit: false, delete: false, export: false },
+            Billing: { view: false, create: false, edit: false, delete: false, export: false },
+            Security: { view: true, create: true, edit: true, delete: false, export: true },
+            Settings: { view: true, create: false, edit: false, delete: false, export: true }
+          }
+        },
+        {
+          id: 'ROLE-04',
+          name: 'Support Lead',
+          desc: 'Handles tenant support tickets, announcements, password resets, and diagnostics.',
+          usersCount: 5,
+          permissions: {
+            Organizations: { view: true, create: false, edit: true, delete: false, export: false },
+            Users: { view: true, create: false, edit: true, delete: false, export: false },
+            Subscriptions: { view: true, create: false, edit: false, delete: false, export: false },
+            Billing: { view: true, create: false, edit: false, delete: false, export: false },
+            Security: { view: false, create: false, edit: false, delete: false, export: false },
+            Settings: { view: false, create: false, edit: false, delete: false, export: false }
+          }
+        }
+      ],
+      plans: [
+        { id: 'PLN-STARTER', name: 'Starter Academy', price: 299, cycle: 'Monthly', userLimit: 500, courseLimit: 50, storageLimitGB: 100, status: 'Active', activeTenants: 2, features: 'Custom Subdomain, Standard Analytics, Email Support' },
+        { id: 'PLN-GROWTH', name: 'Growth Institution', price: 890, cycle: 'Monthly', userLimit: 2500, courseLimit: 200, storageLimitGB: 500, status: 'Active', activeTenants: 2, features: 'White-Label Branding, API Access, Priority SLA, Webhooks' },
+        { id: 'PLN-ENT', name: 'Enterprise Multi-Campus', price: 2490, cycle: 'Monthly', userLimit: 10000, courseLimit: 500, storageLimitGB: 1000, status: 'Active', activeTenants: 2, features: 'SAML SSO, Dedicated DB Read-Replica, Custom Domain SSL, 24/7 TAM' },
+        { id: 'PLN-LEGACY', name: 'Academic Pilot 2024', price: 149, cycle: 'Annual', userLimit: 200, courseLimit: 25, storageLimitGB: 50, status: 'Archived', activeTenants: 0, features: 'Legacy Pilot Tier (Grandfathered)' }
+      ],
+      invoices: [
+        { id: 'INV-8841', org: 'Apex Tech Academy', plan: 'Enterprise', amount: 2490, tax: 448.20, total: 2938.20, status: 'Paid', gateway: 'Stripe', date: '2026-11-18' },
+        { id: 'INV-8840', org: 'Horizon Business School', plan: 'Enterprise', amount: 1990, tax: 398.00, total: 2388.00, status: 'Paid', gateway: 'Stripe', date: '2026-11-15' },
+        { id: 'INV-8839', org: 'MedCore Clinical Institute', plan: 'Growth', amount: 890, tax: 160.20, total: 1050.20, status: 'Pending', gateway: 'Razorpay', date: '2026-11-20' },
+        { id: 'INV-8834', org: 'Vanguard Aerospace Corp', plan: 'Growth', amount: 890, tax: 169.10, total: 1059.10, status: 'Failed', gateway: 'Stripe', date: '2026-11-05' },
+        { id: 'INV-8831', org: 'Luminary Design Guild', plan: 'Starter', amount: 299, tax: 38.87, total: 337.87, status: 'Paid', gateway: 'PayPal', date: '2026-11-01' }
+      ],
+      auditLogs: [
+        { id: 'AUD-9921', timestamp: '2026-11-21 13:24:11', actor: 'Arjun Mehta', role: 'Super Admin', org: 'Apex Tech Academy', category: 'Organization Update', action: 'Increased storage limit from 750GB to 1000GB', ip: '103.21.124.88', severity: 'Info', payload: '{"tenant_id":"ORG-101","field":"storageLimitGB","old":750,"new":1000}' },
+        { id: 'AUD-9920', timestamp: '2026-11-21 12:08:45', actor: 'Elena Rostova', role: 'Security Auditor', org: 'Platform Global', category: 'Security Policy', action: 'Blocked suspicious CIDR range 185.220.101.0/24', ip: '85.142.19.44', severity: 'Warning', payload: '{"rule":"IP_BLOCK","cidr":"185.220.101.0/24","reason":"Credential stuffing burst"}' },
+        { id: 'AUD-9919', timestamp: '2026-11-21 10:42:03', actor: 'Priya Nair', role: 'Billing Admin', org: 'Vanguard Aerospace Corp', category: 'Organization Suspension', action: 'Suspended tenant due to 15-day invoice delinquency', ip: '49.207.181.12', severity: 'Critical', payload: '{"tenant_id":"ORG-104","invoice":"INV-8834","status":"Suspended"}' },
+        { id: 'AUD-9918', timestamp: '2026-11-20 19:15:30', actor: 'Unknown Actor', role: 'External', org: 'Horizon Business School', category: 'Failed Login', action: '5 consecutive failed SSO/Admin login attempts', ip: '91.132.44.19', severity: 'Critical', payload: '{"target_email":"m.vance@horizonbs.org","attempts":5,"lockout_triggered":true}' },
+        { id: 'AUD-9917', timestamp: '2026-11-20 15:30:00', actor: 'Arjun Mehta', role: 'Super Admin', org: 'Platform Global', category: 'Role & Permission', action: 'Updated Billing Admin export privileges', ip: '103.21.124.88', severity: 'Info', payload: '{"role":"Billing Admin","module":"Billing","permission":"export","value":true}' }
+      ],
+      notifications: [
+        { id: 'NTF-401', title: 'v4.18 AI Grading Assistant Rollout', audience: 'All Organizations (6)', channel: 'In-App + Email', status: 'Delivered', deliveryRate: '99.4%', scheduledFor: '2026-11-18 09:00 UTC', body: 'New rubric-aligned AI feedback tools are now available in instructor course settings.' },
+        { id: 'NTF-402', title: 'Quarterly Security & MFA Compliance Reminder', audience: 'Enterprise Tier (2)', channel: 'Email', status: 'Delivered', deliveryRate: '100%', scheduledFor: '2026-11-15 14:00 UTC', body: 'Please ensure all organization sub-admins have hardware or TOTP MFA enrolled.' },
+        { id: 'NTF-403', title: 'Scheduled Read-Replica Maintenance Window', audience: 'All Organizations (6)', channel: 'Top Banner + Email', status: 'Scheduled', deliveryRate: 'Pending', scheduledFor: '2026-11-24 02:00 UTC', body: 'Zero-downtime database failover testing scheduled for Sunday 02:00 UTC.' }
+      ],
+      templates: [
+        { id: 'TPL-1', name: 'Maintenance Window Notice', subject: '[Tetravate Status] Scheduled Infrastructure Maintenance', category: 'System' },
+        { id: 'TPL-2', name: 'Invoice Overdue Suspension Warning', subject: 'Action Required: Overdue Subscription Invoice for {{org_name}}', category: 'Billing' },
+        { id: 'TPL-3', name: 'New Feature Release Digest', subject: 'What’s New in Tetravate LMS — {{month}} Release', category: 'Product' }
+      ],
+      tickets: [
+        {
+          id: 'TKT-2094',
+          org: 'MedCore Clinical Institute',
+          subject: 'SCORM 2004 package completion tracking delay on Safari iOS',
+          priority: 'High',
+          status: 'In Progress',
+          assignee: 'Arjun Mehta',
+          createdAt: '2026-11-21 09:15',
+          messages: [
+            { sender: 'Dr. Kavita Patel (MedCore)', time: '09:15', text: 'Several clinical nursing learners reported SCORM quiz scores taking ~2 minutes to sync on iPad Safari.' },
+            { sender: 'Arjun Mehta (Super Admin)', time: '10:02', text: 'We traced this to beacon API throttling on iOS 18. Deploying a keepalive XHR fallback patch to medcore.tetravate.io today.' }
+          ]
+        },
+        {
+          id: 'TKT-2093',
+          org: 'Apex Tech Academy',
+          subject: 'Requesting custom SAML attribute mapping for Department ID',
+          priority: 'Medium',
+          status: 'Open',
+          assignee: 'Elena Rostova',
+          createdAt: '2026-11-20 17:40',
+          messages: [
+            { sender: 'Sarah Chen (Apex Tech)', time: '17:40', text: 'Can we map Okta attribute `eduPersonOrgUnitDN` directly to Tetravate Cohort tags?' }
+          ]
+        },
+        {
+          id: 'TKT-2089',
+          org: 'Vanguard Aerospace Corp',
+          subject: 'Billing wire transfer receipt uploaded for INV-8834',
+          priority: 'Escalated',
+          status: 'Escalated',
+          assignee: 'Priya Nair',
+          createdAt: '2026-11-19 14:10',
+          messages: [
+            { sender: 'IT Ops (Vanguard)', time: '14:10', text: 'We initiated SWIFT wire transfer #SW-99281. Please lift suspension once cleared.' }
+          ]
+        },
+        {
+          id: 'TKT-2082',
+          org: 'Luminary Design Guild',
+          subject: 'Custom favicon & login hero background upload',
+          priority: 'Low',
+          status: 'Resolved',
+          assignee: 'Arjun Mehta',
+          createdAt: '2026-11-16 11:20',
+          messages: [
+            { sender: 'Claire (Luminary)', time: '11:20', text: 'Need help updating our retina SVG logo.' },
+            { sender: 'Arjun Mehta (Super Admin)', time: '11:45', text: 'Updated and flushed CDN cache for luminary.tetravate.io.' }
+          ]
+        }
+      ],
+      ipRules: [
+        { id: 'IP-01', cidr: '103.21.124.0/24', type: 'Allowlist', label: 'Tetravate HQ Corporate VPN', addedBy: 'Arjun Mehta', date: '2026-08-12' },
+        { id: 'IP-02', cidr: '185.220.101.0/24', type: 'Blocklist', label: 'Tor Exit Node / Credential Stuffing', addedBy: 'Elena Rostova', date: '2026-11-21' },
+        { id: 'IP-03', cidr: '91.132.44.19/32', type: 'Blocklist', label: 'Brute-force botnet source', addedBy: 'Auto-Guard WAF', date: '2026-11-20' }
+      ],
+      settings: {
+        platformName: 'TETRAVATE LMS',
+        description: 'Enterprise Multi-Tenant Learning Management & White-Label Academy Infrastructure',
+        language: 'English (US)',
+        timezone: 'UTC+05:30 (Asia/Kolkata)',
+        dateFormat: 'YYYY-MM-DD HH:mm',
+        minPasswordLength: 12,
+        requireSpecialChar: true,
+        sessionTimeoutMins: 60,
+        maxFailedLogins: 5,
+        lockoutDurationMins: 30,
+        enforceMfaAdmins: true,
+        smtpHost: 'smtp.sendgrid.net',
+        smtpPort: '587',
+        senderEmail: 'noreply@tetravate.io',
+        storageProvider: 'AWS S3 (ap-south-1)',
+        maxUploadMB: 2048,
+        allowedFormats: ['MP4', 'PDF', 'SCORM 2004', 'ZIP', 'PNG', 'SVG', 'DOCX']
+      },
+      adminGovernance: {
+        maintenanceMode: false,
+        maintenanceMessage: 'Tetravate LMS is undergoing scheduled database optimization. We will be back online in 15 minutes.',
+        bannerEnabled: false,
+        bannerText: 'Scheduled Platform Upgrade: Zero-downtime database cluster migration on Sunday 02:00 UTC.',
+        backupFrequency: 'Every 6 Hours (Incremental) + Daily Full Snapshot',
+        retentionDays: 365,
+        lastBackup: '2026-11-21 12:00 UTC (42.8 GB Verified)'
+      },
+      gateways: {
+        stripe: true,
+        razorpay: true,
+        paypal: false,
+        taxId: 'GSTIN-29AABCT4829L1Z5 / VAT-EU99281',
+        taxRate: 18
+      }
+    };
+
+    // =========================================================================
+    // 2. THEME, WHITE-LABEL PRESET & NAVIGATION ENGINE
+    // =========================================================================
+    function toggleTheme() {
+      STATE.theme = STATE.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', STATE.theme);
+      applyBrandPreset(STATE.preset, true);
+      const icon = document.getElementById('themeIcon');
+      icon.setAttribute('data-lucide', STATE.theme === 'dark' ? 'sun' : 'moon');
+      lucide.createIcons();
+      showToast(`Switched to ${STATE.theme === 'dark' ? 'Slate Dark Mode' : 'Light Mode'}`, 'info');
+    }
+
+    function applyBrandPreset(presetKey, silent = false) {
+      STATE.preset = presetKey;
+      const p = BRAND_PRESETS[presetKey];
+      const root = document.documentElement.style;
+      const isDark = STATE.theme === 'dark';
+
+      root.setProperty('--color-primary', isDark ? p.primaryDark : p.primary);
+      root.setProperty('--color-primary-hover', p.hover);
+      root.setProperty('--color-brand-dark', p.brandDark);
+      root.setProperty('--color-primary-soft', isDark ? p.softDark : p.softLight);
+
+      document.getElementById('sidebarBrandName').textContent = p.name;
+      document.getElementById('brandLogoBox').textContent = p.letter;
+      document.getElementById('presetColorDot').style.backgroundColor = isDark ? p.primaryDark : p.primary;
+
+      if (!silent) {
+        showToast(`White-label preset applied: ${p.name} (${p.subdomain})`, 'success');
+      }
+    }
+
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      nav.innerHTML = NAV_STRUCTURE.map(group => `
+        <div>
+          <div class="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+            ${group.group}
+          </div>
+          <div class="space-y-0.5">
+            ${group.items.map(item => {
+              const active = STATE.currentModule === item.id;
+              return `
+                <button onclick="navigateTo('${item.id}')"
+                  class="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-all text-left
+                  ${active
+                    ? 'bg-brand-soft text-brand font-semibold'
+                    : 'text-ink-body hover:bg-subtle hover:text-ink-primary'}">
+                  <i data-lucide="${item.icon}" class="w-4 h-4 shrink-0 ${active ? 'text-brand' : 'text-ink-muted'}"></i>
+                  <span class="truncate">${item.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        </div>
+      `).join('');
+      lucide.createIcons();
+    }
+
+    function navigateTo(moduleId) {
+      STATE.currentModule = moduleId;
+      renderSidebar();
+      renderModule();
+      // Close mobile sidebar if open
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('mobileSidebarOverlay');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        sidebar.classList.add('-translate-x-full');
+        overlay.classList.add('hidden');
+      }
+    }
+
+    function toggleMobileSidebar() {
+      const sidebar = document.getElementById('sidebar');
+      const overlay = document.getElementById('mobileSidebarOverlay');
+      sidebar.classList.toggle('-translate-x-full');
+      overlay.classList.toggle('hidden');
+    }
+
+    function handleGlobalSearch(e) {
+      const q = e.target.value.toLowerCase().trim();
+      if (!q) return;
+      for (const grp of NAV_STRUCTURE) {
+        const match = grp.items.find(i => i.label.toLowerCase().includes(q) || i.sub.toLowerCase().includes(q));
+        if (match && e.key === 'Enter') {
+          navigateTo(match.id);
+          e.target.value = '';
+          break;
+        }
+      }
+    }
+
+    // Keyboard Shortcut Cmd/Ctrl + K
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        document.getElementById('globalSearchInput')?.focus();
+      }
+    });
+
+    // =========================================================================
+    // 3. UI HELPERS: STATUS BADGES, TOASTS, MODALS, CSV EXPORT
+    // =========================================================================
+    function statusBadge(status) {
+      const s = (status || '').toLowerCase();
+      if (['active', 'paid', 'delivered', 'resolved', 'operational', 'healthy', 'allowlist'].includes(s)) {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-success-soft text-success">
+          <span class="w-1.5 h-1.5 rounded-full bg-success"></span>${status}
+        </span>`;
+      }
+      if (['suspended', 'pending', 'in progress', 'scheduled', 'warning', 'medium', 'high'].includes(s)) {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-warning-soft text-warning">
+          <span class="w-1.5 h-1.5 rounded-full bg-warning"></span>${status}
+        </span>`;
+      }
+      if (['deactivated', 'failed', 'critical', 'escalated', 'blocklist', 'archived'].includes(s)) {
+        return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-danger-soft text-danger">
+          <span class="w-1.5 h-1.5 rounded-full bg-danger"></span>${status}
+        </span>`;
+      }
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-brand-soft text-brand">${status}</span>`;
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        success: 'border-l-4 border-l-success',
+        warning: 'border-l-4 border-l-warning',
+        error: 'border-l-4 border-l-danger',
+        info: 'border-l-4 border-l-brand'
+      };
+      const icons = {
+        success: 'check-circle-2',
+        warning: 'alert-triangle',
+        error: 'x-circle',
+        info: 'info'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto card-surface p-3.5 shadow-lg flex items-start gap-3 ${colors[type] || colors.info} transition-all`;
+      el.innerHTML = `
+        <i data-lucide="${icons[type] || 'info'}" class="w-4 h-4 mt-0.5 shrink-0 text-ink-primary"></i>
+        <div class="text-xs font-medium text-ink-primary flex-1">${message}</div>
+      `;
+      container.appendChild(el);
+      lucide.createIcons();
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transform = 'translateX(12px)';
+        setTimeout(() => el.remove(), 220);
+      }, 3400);
+    }
+
+    function openModal(title, bodyHtml, footerHtml) {
+      document.getElementById('modalTitle').textContent = title;
+      document.getElementById('modalBody').innerHTML = bodyHtml;
+      document.getElementById('modalFooter').innerHTML = footerHtml;
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      lucide.createIcons();
+    }
+
+    function closeModal() {
+      const overlay = document.getElementById('modalOverlay');
+      overlay.classList.add('hidden');
+      overlay.classList.remove('flex');
+    }
+
+    function downloadCSV(filename, rows) {
+      const csvContent = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${filename} successfully.`, 'success');
+    }
+
+    // =========================================================================
+    // 4. MODULE ROUTER & RENDERERS (ALL 14 ENTERPRISE MODULES)
+    // =========================================================================
+    function renderModule() {
+      let currentMeta = null;
+      let currentCategory = '';
+      for (const grp of NAV_STRUCTURE) {
+        const found = grp.items.find(i => i.id === STATE.currentModule);
+        if (found) {
+          currentMeta = found;
+          currentCategory = grp.group;
+          break;
+        }
+      }
+      if (!currentMeta) return;
+
+      document.getElementById('breadcrumbCategory').textContent = currentCategory;
+      document.getElementById('breadcrumbCurrent').textContent = currentMeta.label.replace(/^\d+\.\s*/, '');
+      document.getElementById('pageTitle').textContent = currentMeta.title;
+      document.getElementById('pageSubtitle').textContent = currentMeta.sub;
+
+      const actionsEl = document.getElementById('pageHeaderActions');
+      const container = document.getElementById('moduleContainer');
+      actionsEl.innerHTML = '';
+
+      switch (STATE.currentModule) {
+        case 'dashboard': renderDashboard(container, actionsEl); break;
+        case 'organizations': renderOrganizations(container, actionsEl); break;
+        case 'users': renderUsers(container, actionsEl); break;
+        case 'roles': renderRoles(container, actionsEl); break;
+        case 'analytics': renderAnalytics(container, actionsEl); break;
+        case 'subscriptions': renderSubscriptions(container, actionsEl); break;
+        case 'billing': renderBilling(container, actionsEl); break;
+        case 'audit': renderAuditLogs(container, actionsEl); break;
+        case 'health': renderSystemHealth(container, actionsEl); break;
+        case 'notifications': renderNotifications(container, actionsEl); break;
+        case 'settings': renderSettings(container, actionsEl); break;
+        case 'support': renderSupport(container, actionsEl); break;
+        case 'security': renderSecurity(container, actionsEl); break;
+        case 'administration': renderAdministration(container, actionsEl); break;
+      }
+
+      lucide.createIcons();
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 1: DASHBOARD (OVERVIEW)
+    // -------------------------------------------------------------------------
+    function renderDashboard(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreateOrgModal()" class="btn-primary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Create Organization
+        </button>
+        <button onclick="navigateTo('users'); setTimeout(openCreateUserModal, 50)" class="btn-secondary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> Add Admin
+        </button>
+        <button onclick="navigateTo('notifications'); setTimeout(openCreateAnnouncementModal, 50)" class="btn-secondary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="megaphone" class="w-4 h-4"></i> Broadcast
+        </button>
+        <button onclick="exportDashboardReport()" class="btn-secondary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> Export Report
+        </button>
+      `;
+
+      const orgs = STATE.organizations;
+      const totalOrgs = orgs.length;
+      const activeOrgs = orgs.filter(o => o.status === 'Active').length;
+      const suspendedOrgs = orgs.filter(o => o.status === 'Suspended').length;
+      const totalUsers = orgs.reduce((s, o) => s + o.users, 0);
+      const totalInstructors = orgs.reduce((s, o) => s + o.instructors, 0);
+      const totalLearners = orgs.reduce((s, o) => s + o.learners, 0);
+      const totalCourses = orgs.reduce((s, o) => s + o.courses, 0);
+      const totalEnrollments = orgs.reduce((s, o) => s + o.enrollments, 0);
+      const totalMRR = orgs.reduce((s, o) => s + o.mrr, 0);
+
+      const kpis = [
+        { label: 'Total Organizations', val: totalOrgs, delta: '+2 this month', icon: 'building-2', tone: 'brand' },
+        { label: 'Active Organizations', val: activeOrgs, delta: `${Math.round((activeOrgs/totalOrgs)*100)}% healthy`, icon: 'check-circle', tone: 'success' },
+        { label: 'Suspended Orgs', val: suspendedOrgs, delta: '1 billing hold', icon: 'pause-circle', tone: 'warning' },
+        { label: 'Total Platform Users', val: totalUsers.toLocaleString(), delta: '+14.2% MoM', icon: 'users', tone: 'brand' },
+        { label: 'Total Instructors', val: totalInstructors.toLocaleString(), delta: 'Verified faculty', icon: 'graduation-cap', tone: 'info' },
+        { label: 'Total Learners', val: totalLearners.toLocaleString(), delta: '91.4% active', icon: 'book-open', tone: 'success' },
+        { label: 'Total Courses', val: totalCourses.toLocaleString(), delta: '+48 published', icon: 'library', tone: 'brand' },
+        { label: 'Total Enrollments', val: totalEnrollments.toLocaleString(), delta: '+18.7% QoQ', icon: 'award', tone: 'success' },
+      ];
+
+      container.innerHTML = `
+        <!-- 8 Core KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          ${kpis.map(k => `
+            <div class="card-surface p-4 flex items-start justify-between">
+              <div>
+                <p class="text-xs font-medium text-ink-muted">${k.label}</p>
+                <p class="text-2xl font-display font-bold text-ink-primary mt-1">${k.val}</p>
+                <p class="text-[11px] font-medium mt-1.5 ${k.tone === 'warning' ? 'text-warning' : 'text-success'}">${k.delta}</p>
+              </div>
+              <div class="w-10 h-10 rounded-xl flex items-center justify-center bg-brand-soft text-brand shrink-0">
+                <i data-lucide="${k.icon}" class="w-5 h-5"></i>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Analytics Charts Row: Organization Growth, User Growth, Status Distribution -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+          <!-- Organization Growth Statistics -->
+          <div class="card-surface p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-[15px] font-semibold text-ink-primary">Organization Growth</h3>
+                <p class="text-xs text-ink-muted">New tenant onboarding (Last 6 months)</p>
+              </div>
+              <span class="font-mono text-xs font-semibold text-success bg-success-soft px-2 py-0.5 rounded">+38%</span>
+            </div>
+            <svg viewBox="0 0 320 140" class="w-full h-36 overflow-visible">
+              <defs>
+                <linearGradient id="orgGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="var(--color-primary)" stop-opacity="0.28"/>
+                  <stop offset="100%" stop-color="var(--color-primary)" stop-opacity="0.0"/>
+                </linearGradient>
+              </defs>
+              <line x1="0" y1="115" x2="320" y2="115" stroke="var(--color-border)" stroke-width="1"/>
+              <line x1="0" y1="65" x2="320" y2="65" stroke="var(--color-border)" stroke-dasharray="3 3" stroke-width="1"/>
+              <path d="M10,102 L70,92 L130,78 L190,62 L250,40 L310,22 L310,115 L10,115 Z" fill="url(#orgGrad)"/>
+              <polyline fill="none" stroke="var(--color-primary)" stroke-width="2.5" stroke-linecap="round" points="10,102 70,92 130,78 190,62 250,40 310,22"/>
+              ${[[10,102,'Jun'],[70,92,'Jul'],[130,78,'Aug'],[190,62,'Sep'],[250,40,'Oct'],[310,22,'Nov']].map(([x,y,m]) => `
+                <circle cx="${x}" cy="${y}" r="4" fill="var(--color-bg-surface)" stroke="var(--color-primary)" stroke-width="2.5"/>
+                <text x="${x}" y="132" text-anchor="middle" fill="var(--color-text-muted)" font-size="10" font-family="Inter">${m}</text>
+              `).join('')}
+            </svg>
+          </div>
+
+          <!-- User Growth Statistics -->
+          <div class="card-surface p-5">
+            <div class="flex items-center justify-between mb-4">
+              <div>
+                <h3 class="text-[15px] font-semibold text-ink-primary">User Growth Statistics</h3>
+                <p class="text-xs text-ink-muted">Active learners &amp; instructors (in thousands)</p>
+              </div>
+              <span class="font-mono text-xs font-semibold text-brand bg-brand-soft px-2 py-0.5 rounded">${(totalUsers/1000).toFixed(1)}k Total</span>
+            </div>
+            <div class="h-36 flex items-end justify-between gap-3 pt-4 px-2">
+              ${[
+                { m: 'Jun', v: 45, n: '5.1k' },
+                { m: 'Jul', v: 56, n: '6.4k' },
+                { m: 'Aug', v: 68, n: '7.8k' },
+                { m: 'Sep', v: 77, n: '8.9k' },
+                { m: 'Oct', v: 89, n: '10.1k' },
+                { m: 'Nov', v: 100, n: '11.3k' }
+              ].map(bar => `
+                <div class="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
+                  <span class="font-mono text-[10px] text-ink-muted opacity-80 group-hover:text-brand">${bar.n}</span>
+                  <div class="w-full rounded-t-md transition-all" style="height: ${bar.v}%; background-color: var(--color-primary);"></div>
+                  <span class="text-[10px] text-ink-muted">${bar.m}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Organization Status Distribution & Subscription Overview -->
+          <div class="card-surface p-5 flex flex-col justify-between">
+            <div>
+              <h3 class="text-[15px] font-semibold text-ink-primary">Organization Status &amp; MRR</h3>
+              <p class="text-xs text-ink-muted">Tenant lifecycle distribution &amp; tier revenue</p>
+            </div>
+
+            <div class="my-3 space-y-2.5">
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-medium text-ink-primary">Active Tenants (${activeOrgs})</span>
+                  <span class="font-mono text-success font-semibold">${Math.round((activeOrgs/totalOrgs)*100)}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-subtle overflow-hidden">
+                  <div class="h-full bg-success rounded-full" style="width: ${(activeOrgs/totalOrgs)*100}%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-medium text-ink-primary">Suspended (${suspendedOrgs})</span>
+                  <span class="font-mono text-warning font-semibold">${Math.round((suspendedOrgs/totalOrgs)*100)}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-subtle overflow-hidden">
+                  <div class="h-full bg-warning rounded-full" style="width: ${(suspendedOrgs/totalOrgs)*100}%"></div>
+                </div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs mb-1">
+                  <span class="font-medium text-ink-primary">Deactivated (${totalOrgs - activeOrgs - suspendedOrgs})</span>
+                  <span class="font-mono text-danger font-semibold">${Math.round(((totalOrgs - activeOrgs - suspendedOrgs)/totalOrgs)*100)}%</span>
+                </div>
+                <div class="w-full h-2 rounded-full bg-subtle overflow-hidden">
+                  <div class="h-full bg-danger rounded-full" style="width: ${((totalOrgs - activeOrgs - suspendedOrgs)/totalOrgs)*100}%"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-3 border-t border-borderline flex items-center justify-between">
+              <div>
+                <span class="text-[11px] text-ink-muted block">Total Monthly Recurring Revenue</span>
+                <span class="font-display font-bold text-lg text-ink-primary">$${totalMRR.toLocaleString()}/mo</span>
+              </div>
+              <button onclick="navigateTo('subscriptions')" class="text-xs font-semibold text-brand hover:underline">Manage Plans &rarr;</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Grid: Recent Registrations, Recent Activities, System Health Overview -->
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <!-- Recent Organization Registrations -->
+          <div class="card-surface xl:col-span-5 overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-borderline flex items-center justify-between">
+              <h3 class="text-[15px] font-semibold text-ink-primary">Recent Organization Registrations</h3>
+              <button onclick="navigateTo('organizations')" class="text-xs font-semibold text-brand hover:underline">View All</button>
+            </div>
+            <div class="divide-y divide-borderline flex-1">
+              ${orgs.slice(0, 4).map(org => `
+                <div class="px-5 py-3 flex items-center justify-between hover:bg-subtle/60 transition-colors">
+                  <div class="min-w-0">
+                    <p class="text-[13.5px] font-semibold text-ink-primary truncate">${org.name}</p>
+                    <p class="text-xs font-mono text-ink-muted">${org.subdomain} &bull; ${org.plan}</p>
+                  </div>
+                  <div class="text-right shrink-0 ml-3">
+                    ${statusBadge(org.status)}
+                    <p class="text-[11px] text-ink-muted mt-1">${org.createdAt}</p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Recent Platform Activities -->
+          <div class="card-surface xl:col-span-4 overflow-hidden flex flex-col">
+            <div class="px-5 py-4 border-b border-borderline flex items-center justify-between">
+              <h3 class="text-[15px] font-semibold text-ink-primary">Recent Platform Activities</h3>
+              <button onclick="navigateTo('audit')" class="text-xs font-semibold text-brand hover:underline">Audit Trail</button>
+            </div>
+            <div class="p-4 space-y-3.5 flex-1">
+              ${STATE.auditLogs.slice(0, 4).map(log => `
+                <div class="flex items-start gap-3">
+                  <div class="w-2 h-2 rounded-full mt-1.5 shrink-0 ${log.severity === 'Critical' ? 'bg-danger' : log.severity === 'Warning' ? 'bg-warning' : 'bg-brand'}"></div>
+                  <div class="min-w-0 flex-1">
+                    <p class="text-xs font-medium text-ink-primary leading-snug">${log.action}</p>
+                    <p class="text-[11px] text-ink-muted mt-0.5">${log.actor} &bull; <span class="font-mono">${log.timestamp.split(' ')[1]}</span></p>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- System Health Overview -->
+          <div class="card-surface xl:col-span-3 p-5 flex flex-col justify-between">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <h3 class="text-[15px] font-semibold text-ink-primary">System Health</h3>
+                <button onclick="navigateTo('health')" class="text-xs font-semibold text-brand hover:underline">Telemetry</button>
+              </div>
+              <div class="space-y-2.5 text-xs">
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-subtle">
+                  <span class="font-medium text-ink-primary">Core API Gateway</span>
+                  <span class="font-mono text-success font-semibold">42ms &bull; OK</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-subtle">
+                  <span class="font-medium text-ink-primary">PostgreSQL Multi-Tenant</span>
+                  <span class="font-mono text-success font-semibold">Healthy</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-subtle">
+                  <span class="font-medium text-ink-primary">SCORM &amp; Video Workers</span>
+                  <span class="font-mono text-success font-semibold">14 Active</span>
+                </div>
+                <div class="flex items-center justify-between p-2.5 rounded-lg bg-subtle">
+                  <span class="font-medium text-ink-primary">Notification Dispatcher</span>
+                  <span class="font-mono text-success font-semibold">99.9%</span>
+                </div>
+              </div>
+            </div>
+            <div class="mt-4 pt-3 border-t border-borderline flex items-center justify-between text-xs">
+              <span class="text-ink-muted">30-Day Uptime SLA</span>
+              <span class="font-mono font-bold text-success">99.98%</span>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportDashboardReport() {
+      const rows = [
+        ['Tenant ID', 'Organization', 'Subdomain', 'Status', 'Plan', 'Users', 'Courses', 'Enrollments', 'Storage (GB)', 'MRR ($)'],
+        ...STATE.organizations.map(o => [o.id, o.name, o.subdomain, o.status, o.plan, o.users, o.courses, o.enrollments, `${o.storageUsedGB}/${o.storageLimitGB}`, o.mrr])
+      ];
+      downloadCSV('tetravate-executive-overview.csv', rows);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 2: ORGANIZATION / TENANT MANAGEMENT
+    // -------------------------------------------------------------------------
+    let orgFilterSearch = '';
+    let orgFilterStatus = 'All';
+    let orgFilterPlan = 'All';
+
+    function renderOrganizations(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreateOrgModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="plus-circle" class="w-4 h-4"></i> Provision Organization
+        </button>
+      `;
+
+      const filtered = STATE.organizations.filter(o => {
+        const matchQ = o.name.toLowerCase().includes(orgFilterSearch) || o.subdomain.toLowerCase().includes(orgFilterSearch) || o.id.toLowerCase().includes(orgFilterSearch);
+        const matchS = orgFilterStatus === 'All' || o.status === orgFilterStatus;
+        const matchP = orgFilterPlan === 'All' || o.plan === orgFilterPlan;
+        return matchQ && matchS && matchP;
+      });
+
+      container.innerHTML = `
+        <!-- Filter & Search Bar -->
+        <div class="card-surface p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" value="${orgFilterSearch}" oninput="orgFilterSearch=this.value.toLowerCase(); renderModule()" placeholder="Search by organization name, subdomain, or ID..." class="input-field w-full pl-9" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select onchange="orgFilterStatus=this.value; renderModule()" class="input-field text-xs font-medium">
+              <option value="All" ${orgFilterStatus==='All'?'selected':''}>Status: All</option>
+              <option value="Active" ${orgFilterStatus==='Active'?'selected':''}>Active</option>
+              <option value="Suspended" ${orgFilterStatus==='Suspended'?'selected':''}>Suspended</option>
+              <option value="Deactivated" ${orgFilterStatus==='Deactivated'?'selected':''}>Deactivated</option>
+            </select>
+            <select onchange="orgFilterPlan=this.value; renderModule()" class="input-field text-xs font-medium">
+              <option value="All" ${orgFilterPlan==='All'?'selected':''}>Plan: All</option>
+              <option value="Enterprise" ${orgFilterPlan==='Enterprise'?'selected':''}>Enterprise</option>
+              <option value="Growth" ${orgFilterPlan==='Growth'?'selected':''}>Growth</option>
+              <option value="Starter" ${orgFilterPlan==='Starter'?'selected':''}>Starter</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Organizations Table -->
+        <div class="card-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <th class="py-3.5 px-4">Tenant / Subdomain</th>
+                  <th class="py-3.5 px-4">Plan Tier</th>
+                  <th class="py-3.5 px-4">Users / Courses</th>
+                  <th class="py-3.5 px-4">Storage Quota</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-4 text-right">Lifecycle &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${filtered.map(org => {
+                  const storagePct = Math.min(100, Math.round((org.storageUsedGB / org.storageLimitGB) * 100));
+                  return `
+                    <tr class="hover:bg-subtle/60 transition-colors">
+                      <td class="py-3.5 px-4">
+                        <div class="flex items-center gap-3">
+                          <div class="w-9 h-9 rounded-lg flex items-center justify-center text-white font-display font-bold text-sm shrink-0" style="background-color: ${org.primaryColor};">
+                            ${org.name.charAt(0)}
+                          </div>
+                          <div>
+                            <div class="font-semibold text-ink-primary flex items-center gap-2">
+                              ${org.name}
+                              <span class="font-mono text-[11px] text-ink-muted">${org.id}</span>
+                            </div>
+                            <div class="font-mono text-xs text-brand">${org.subdomain}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td class="py-3.5 px-4">
+                        <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-brand-soft text-brand">${org.plan}</span>
+                        <div class="text-[11px] text-ink-muted mt-0.5">$${org.mrr}/mo</div>
+                      </td>
+                      <td class="py-3.5 px-4">
+                        <div class="font-medium text-ink-primary">${org.users.toLocaleString()} <span class="text-ink-muted text-xs">/ ${org.userLimit.toLocaleString()} users</span></div>
+                        <div class="text-xs text-ink-muted">${org.courses} courses &bull; ${org.enrollments.toLocaleString()} enrollments</div>
+                      </td>
+                      <td class="py-3.5 px-4 w-44">
+                        <div class="flex justify-between text-xs mb-1">
+                          <span class="font-mono font-medium text-ink-primary">${org.storageUsedGB} GB</span>
+                          <span class="font-mono text-ink-muted">${storagePct}%</span>
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-subtle overflow-hidden">
+                          <div class="h-full rounded-full ${storagePct > 85 ? 'bg-warning' : 'bg-brand'}" style="width: ${storagePct}%"></div>
+                        </div>
+                      </td>
+                      <td class="py-3.5 px-4">${statusBadge(org.status)}</td>
+                      <td class="py-3.5 px-4 text-right">
+                        <div class="inline-flex items-center gap-1">
+                          <button onclick="viewOrgDetails('${org.id}')" title="View Tenant Details" class="p-1.5 rounded-lg border border-borderline hover:bg-subtle text-ink-primary">
+                            <i data-lucide="eye" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button onclick="openEditOrgModal('${org.id}')" title="Edit Settings & Branding" class="p-1.5 rounded-lg border border-borderline hover:bg-subtle text-ink-primary">
+                            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
+                          </button>
+                          ${org.status !== 'Active' ? `
+                            <button onclick="changeOrgStatus('${org.id}', 'Active')" title="Activate Organization" class="p-1.5 rounded-lg border border-borderline hover:bg-success-soft text-success">
+                              <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                            </button>
+                          ` : `
+                            <button onclick="changeOrgStatus('${org.id}', 'Suspended')" title="Suspend Organization" class="p-1.5 rounded-lg border border-borderline hover:bg-warning-soft text-warning">
+                              <i data-lucide="pause" class="w-3.5 h-3.5"></i>
+                            </button>
+                          `}
+                          <button onclick="changeOrgStatus('${org.id}', 'Deactivated')" title="Deactivate Organization" class="p-1.5 rounded-lg border border-borderline hover:bg-subtle text-ink-muted">
+                            <i data-lucide="power-off" class="w-3.5 h-3.5"></i>
+                          </button>
+                          <button onclick="deleteOrganization('${org.id}')" title="Delete Organization" class="p-1.5 rounded-lg border border-borderline hover:bg-danger-soft text-danger">
+                            <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${filtered.length === 0 ? `<div class="p-8 text-center text-sm text-ink-muted">No organizations match your current filters.</div>` : ''}
+        </div>
+      `;
+    }
+
+    function openCreateOrgModal() {
+      openModal(
+        'Provision New Tenant Organization',
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Organization Name *</label>
+              <input id="newOrgName" type="text" placeholder="e.g., Stanford Digital Campus" class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Subdomain *</label>
+              <div class="flex items-center">
+                <input id="newOrgSub" type="text" placeholder="stanford" class="input-field w-full rounded-r-none font-mono" />
+                <span class="px-2.5 py-2 text-xs font-mono bg-subtle border border-l-0 border-borderline rounded-r-lg text-ink-muted">.tetravate.io</span>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Primary Admin Email *</label>
+              <input id="newOrgEmail" type="email" placeholder="admin@stanford-lms.edu" class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Subscription Plan</label>
+              <select id="newOrgPlan" class="input-field w-full">
+                <option value="Starter">Starter ($299/mo · 500 Users)</option>
+                <option value="Growth">Growth ($890/mo · 2,500 Users)</option>
+                <option value="Enterprise" selected>Enterprise ($2,490/mo · 10,000 Users)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">White-Label Primary Hex</label>
+              <input id="newOrgColor" type="color" value="#2563EB" class="h-9 w-full rounded-lg border border-borderline cursor-pointer" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Storage Quota (GB)</label>
+              <input id="newOrgStorage" type="number" value="500" class="input-field w-full font-mono" />
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveNewOrg()" class="btn-primary px-4 py-2">Create &amp; Provision Tenant</button>
+        `
+      );
+    }
+
+    function saveNewOrg() {
+      const name = document.getElementById('newOrgName').value.trim();
+      const sub = document.getElementById('newOrgSub').value.trim().toLowerCase();
+      const email = document.getElementById('newOrgEmail').value.trim();
+      const plan = document.getElementById('newOrgPlan').value;
+      const color = document.getElementById('newOrgColor').value;
+      const storageLimit = parseInt(document.getElementById('newOrgStorage').value, 10) || 500;
+
+      if (!name || !sub || !email) {
+        showToast('Please fill in Organization Name, Subdomain, and Admin Email.', 'error');
+        return;
+      }
+
+      const planMeta = {
+        Starter: { users: 500, courses: 50, mrr: 299 },
+        Growth: { users: 2500, courses: 200, mrr: 890 },
+        Enterprise: { users: 10000, courses: 500, mrr: 2490 }
+      }[plan];
+
+      const newOrg = {
+        id: `ORG-${101 + STATE.organizations.length}`,
+        name,
+        subdomain: `${sub}.tetravate.io`,
+        status: 'Active',
+        plan,
+        primaryColor: color,
+        adminEmail: email,
+        users: 1,
+        userLimit: planMeta.users,
+        instructors: 1,
+        learners: 0,
+        courses: 0,
+        courseLimit: planMeta.courses,
+        enrollments: 0,
+        storageUsedGB: 1,
+        storageLimitGB: storageLimit,
+        createdAt: '2026-11-21',
+        mrr: planMeta.mrr,
+        country: 'Global',
+        history: ['2026-11-21: Tenant provisioned via Super Admin Control Plane']
+      };
+
+      STATE.organizations.unshift(newOrg);
+      STATE.auditLogs.unshift({
+        id: `AUD-${9922 + STATE.auditLogs.length}`,
+        timestamp: '2026-11-21 13:42:00',
+        actor: 'Arjun Mehta',
+        role: 'Super Admin',
+        org: name,
+        category: 'Organization Creation',
+        action: `Provisioned new ${plan} tenant (${sub}.tetravate.io)`,
+        ip: '103.21.124.88',
+        severity: 'Info',
+        payload: JSON.stringify(newOrg)
+      });
+
+      closeModal();
+      renderModule();
+      showToast(`Tenant "${name}" provisioned at ${sub}.tetravate.io`, 'success');
+    }
+
+    function openEditOrgModal(orgId) {
+      const org = STATE.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      openModal(
+        `Edit Organization — ${org.name}`,
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Organization Name</label>
+              <input id="editOrgName" type="text" value="${org.name}" class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Subdomain</label>
+              <input id="editOrgSub" type="text" value="${org.subdomain}" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">User Quota Limit</label>
+              <input id="editOrgUserLimit" type="number" value="${org.userLimit}" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Course Quota Limit</label>
+              <input id="editOrgCourseLimit" type="number" value="${org.courseLimit}" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Storage Limit (GB)</label>
+              <input id="editOrgStorageLimit" type="number" value="${org.storageLimitGB}" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">White-Label Primary Color</label>
+              <input id="editOrgColor" type="color" value="${org.primaryColor}" class="h-9 w-full rounded-lg border border-borderline cursor-pointer" />
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveEditedOrg('${org.id}')" class="btn-primary px-4 py-2">Save Configuration</button>
+        `
+      );
+    }
+
+    function saveEditedOrg(orgId) {
+      const org = STATE.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      org.name = document.getElementById('editOrgName').value.trim() || org.name;
+      org.subdomain = document.getElementById('editOrgSub').value.trim() || org.subdomain;
+      org.userLimit = parseInt(document.getElementById('editOrgUserLimit').value, 10) || org.userLimit;
+      org.courseLimit = parseInt(document.getElementById('editOrgCourseLimit').value, 10) || org.courseLimit;
+      org.storageLimitGB = parseInt(document.getElementById('editOrgStorageLimit').value, 10) || org.storageLimitGB;
+      org.primaryColor = document.getElementById('editOrgColor').value;
+      org.history.unshift(`2026-11-21: Updated quotas & branding by Super Admin`);
+      closeModal();
+      renderModule();
+      showToast(`Updated settings and branding for ${org.name}.`, 'success');
+    }
+
+    function viewOrgDetails(orgId) {
+      const org = STATE.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      const storagePct = Math.min(100, Math.round((org.storageUsedGB / org.storageLimitGB) * 100));
+      openModal(
+        `Tenant Inspector: ${org.name} (${org.id})`,
+        `
+          <div class="flex items-center justify-between p-4 rounded-xl bg-subtle border border-borderline">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white font-display font-bold text-xl" style="background-color: ${org.primaryColor};">
+                ${org.name.charAt(0)}
+              </div>
+              <div>
+                <h4 class="font-bold text-ink-primary text-base">${org.name}</h4>
+                <p class="font-mono text-xs text-brand">${org.subdomain}</p>
+                <p class="text-xs text-ink-muted mt-0.5">Admin: ${org.adminEmail}</p>
+              </div>
+            </div>
+            <div class="text-right">
+              ${statusBadge(org.status)}
+              <p class="font-mono text-xs text-ink-muted mt-1.5">Brand Hex: ${org.primaryColor}</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="p-3 rounded-lg border border-borderline">
+              <p class="text-[11px] text-ink-muted">Total Users</p>
+              <p class="font-display font-bold text-lg text-ink-primary">${org.users.toLocaleString()}</p>
+              <p class="text-[10px] text-ink-muted">Limit: ${org.userLimit.toLocaleString()}</p>
+            </div>
+            <div class="p-3 rounded-lg border border-borderline">
+              <p class="text-[11px] text-ink-muted">Instructors / Learners</p>
+              <p class="font-display font-bold text-lg text-ink-primary">${org.instructors} / ${org.learners.toLocaleString()}</p>
+            </div>
+            <div class="p-3 rounded-lg border border-borderline">
+              <p class="text-[11px] text-ink-muted">Active Courses</p>
+              <p class="font-display font-bold text-lg text-ink-primary">${org.courses}</p>
+              <p class="text-[10px] text-ink-muted">Limit: ${org.courseLimit}</p>
+            </div>
+            <div class="p-3 rounded-lg border border-borderline">
+              <p class="text-[11px] text-ink-muted">Enrollments</p>
+              <p class="font-display font-bold text-lg text-ink-primary">${org.enrollments.toLocaleString()}</p>
+            </div>
+          </div>
+
+          <div class="p-3.5 rounded-lg border border-borderline">
+            <div class="flex justify-between text-xs font-semibold mb-1.5">
+              <span>Storage Utilization (${org.storageUsedGB} GB of ${org.storageLimitGB} GB)</span>
+              <span class="font-mono">${storagePct}%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-subtle overflow-hidden">
+              <div class="h-full bg-brand rounded-full" style="width: ${storagePct}%"></div>
+            </div>
+          </div>
+
+          <div>
+            <h5 class="text-xs font-bold uppercase tracking-wider text-ink-muted mb-2">Organization Activity History</h5>
+            <ul class="space-y-1.5 text-xs text-ink-body bg-subtle p-3 rounded-lg border border-borderline font-mono">
+              ${org.history.map(h => `<li>&bull; ${h}</li>`).join('')}
+            </ul>
+          </div>
+        `,
+        `<button onclick="closeModal()" class="btn-primary px-4 py-2">Close Inspector</button>`
+      );
+    }
+
+    function changeOrgStatus(orgId, newStatus) {
+      const org = STATE.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      org.status = newStatus;
+      org.history.unshift(`2026-11-21: Status changed to ${newStatus}`);
+      STATE.auditLogs.unshift({
+        id: `AUD-${9922 + STATE.auditLogs.length}`,
+        timestamp: '2026-11-21 13:45:00',
+        actor: 'Arjun Mehta',
+        role: 'Super Admin',
+        org: org.name,
+        category: `Organization ${newStatus}`,
+        action: `Changed tenant status to ${newStatus}`,
+        ip: '103.21.124.88',
+        severity: newStatus === 'Active' ? 'Info' : 'Warning',
+        payload: `{"tenant_id":"${org.id}","status":"${newStatus}"}`
+      });
+      renderModule();
+      showToast(`${org.name} marked as ${newStatus}.`, newStatus === 'Active' ? 'success' : 'warning');
+    }
+
+    function deleteOrganization(orgId) {
+      const org = STATE.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      openModal(
+        'Confirm Tenant Deletion',
+        `<p class="text-sm text-ink-body">Are you sure you want to permanently delete <strong>${org.name}</strong> (<span class="font-mono">${org.subdomain}</span>)? All tenant databases, courses, and learner records will be queued for cryptographic erasure.</p>`,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="confirmDeleteOrg('${org.id}')" class="px-4 py-2 rounded-lg bg-danger text-white text-xs font-semibold">Permanently Delete</button>
+        `
+      );
+    }
+
+    function confirmDeleteOrg(orgId) {
+      STATE.organizations = STATE.organizations.filter(o => o.id !== orgId);
+      closeModal();
+      renderModule();
+      showToast('Tenant organization deleted.', 'error');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 3: PLATFORM USER MANAGEMENT
+    // -------------------------------------------------------------------------
+    let userSearch = '';
+    let userRoleFilter = 'All';
+
+    function renderUsers(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreateUserModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="user-plus" class="w-4 h-4"></i> Add Platform Administrator
+        </button>
+      `;
+
+      const filtered = STATE.platformUsers.filter(u => {
+        const mQ = u.name.toLowerCase().includes(userSearch) || u.email.toLowerCase().includes(userSearch) || u.org.toLowerCase().includes(userSearch);
+        const mR = userRoleFilter === 'All' || u.role === userRoleFilter;
+        return mQ && mR;
+      });
+
+      container.innerHTML = `
+        <div class="card-surface p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" value="${userSearch}" oninput="userSearch=this.value.toLowerCase(); renderModule()" placeholder="Search administrators by name, email, or tenant..." class="input-field w-full pl-9" />
+          </div>
+          <select onchange="userRoleFilter=this.value; renderModule()" class="input-field text-xs font-medium">
+            <option value="All" ${userRoleFilter==='All'?'selected':''}>Role: All</option>
+            <option value="Super Admin" ${userRoleFilter==='Super Admin'?'selected':''}>Super Admin</option>
+            <option value="Billing Admin" ${userRoleFilter==='Billing Admin'?'selected':''}>Billing Admin</option>
+            <option value="Security Auditor" ${userRoleFilter==='Security Auditor'?'selected':''}>Security Auditor</option>
+            <option value="Support Lead" ${userRoleFilter==='Support Lead'?'selected':''}>Support Lead</option>
+            <option value="Tenant Manager" ${userRoleFilter==='Tenant Manager'?'selected':''}>Tenant Manager</option>
+          </select>
+        </div>
+
+        <div class="card-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <th class="py-3.5 px-4">Administrator</th>
+                  <th class="py-3.5 px-4">Assigned Role</th>
+                  <th class="py-3.5 px-4">Scope / Tenant</th>
+                  <th class="py-3.5 px-4">MFA</th>
+                  <th class="py-3.5 px-4">Last Login</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-4 text-right">Account Controls</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${filtered.map(u => `
+                  <tr class="hover:bg-subtle/60">
+                    <td class="py-3.5 px-4">
+                      <div class="font-semibold text-ink-primary">${u.name}</div>
+                      <div class="text-xs text-ink-muted">${u.email}</div>
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <span class="px-2.5 py-1 rounded-md text-xs font-semibold bg-brand-soft text-brand">${u.role}</span>
+                    </td>
+                    <td class="py-3.5 px-4 text-xs text-ink-body">${u.org}</td>
+                    <td class="py-3.5 px-4">
+                      ${u.mfa
+                        ? '<span class="font-mono text-xs text-success font-semibold">Enabled</span>'
+                        : '<span class="font-mono text-xs text-warning font-semibold">Disabled</span>'}
+                    </td>
+                    <td class="py-3.5 px-4">
+                      <div class="font-mono text-xs text-ink-primary">${u.lastLogin}</div>
+                      <div class="font-mono text-[11px] text-ink-muted">IP: ${u.ip}</div>
+                    </td>
+                    <td class="py-3.5 px-4">${statusBadge(u.status)}</td>
+                    <td class="py-3.5 px-4 text-right">
+                      <div class="inline-flex items-center gap-1">
+                        <button onclick="viewUserHistory('${u.id}')" title="View Login History" class="p-1.5 rounded-lg border border-borderline hover:bg-subtle text-ink-primary">
+                          <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="resetUserPassword('${u.id}')" title="Send Password Reset" class="p-1.5 rounded-lg border border-borderline hover:bg-subtle text-ink-primary">
+                          <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="toggleUserStatus('${u.id}')" title="Toggle Active / Suspended" class="p-1.5 rounded-lg border border-borderline hover:bg-warning-soft text-warning">
+                          <i data-lucide="user-check" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button onclick="deleteUser('${u.id}')" title="Remove User" class="p-1.5 rounded-lg border border-borderline hover:bg-danger-soft text-danger">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openCreateUserModal() {
+      openModal(
+        'Create Platform Administrator',
+        `
+          <div class="space-y-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Full Name *</label>
+              <input id="newUserName" type="text" placeholder="e.g., Rohan Kulkarni" class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Corporate Email *</label>
+              <input id="newUserEmail" type="email" placeholder="rohan.k@tetravate.io" class="input-field w-full" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-ink-primary mb-1">Platform Role</label>
+                <select id="newUserRole" class="input-field w-full">
+                  ${STATE.roles.map(r => `<option value="${r.name}">${r.name}</option>`).join('')}
+                  <option value="Tenant Manager">Tenant Manager</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-ink-primary mb-1">Organization Scope</label>
+                <select id="newUserOrg" class="input-field w-full">
+                  <option value="Tetravate Global">Tetravate Global</option>
+                  ${STATE.organizations.map(o => `<option value="${o.name}">${o.name}</option>`).join('')}
+                </select>
+              </div>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveNewUser()" class="btn-primary px-4 py-2">Create Account &amp; Send Invite</button>
+        `
+      );
+    }
+
+    function saveNewUser() {
+      const name = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim();
+      const role = document.getElementById('newUserRole').value;
+      const org = document.getElementById('newUserOrg').value;
+      if (!name || !email) {
+        showToast('Name and Email are required.', 'error');
+        return;
+      }
+      STATE.platformUsers.unshift({
+        id: `USR-00${STATE.platformUsers.length + 1}`,
+        name, email, role, org,
+        status: 'Active',
+        mfa: true,
+        lastLogin: 'Never (Invite Sent)',
+        ip: '—',
+        loginHistory: ['2026-11-21: Account created & onboarding link dispatched']
+      });
+      closeModal();
+      renderModule();
+      showToast(`Administrator ${name} created and invited.`, 'success');
+    }
+
+    function viewUserHistory(id) {
+      const u = STATE.platformUsers.find(x => x.id === id);
+      if (!u) return;
+      openModal(
+        `Login & Activity History — ${u.name}`,
+        `
+          <div class="p-3 rounded-lg bg-subtle border border-borderline text-xs flex justify-between">
+            <span>Role: <strong>${u.role}</strong></span>
+            <span>Scope: <strong>${u.org}</strong></span>
+            <span>Status: <strong>${u.status}</strong></span>
+          </div>
+          <div class="space-y-2">
+            <h4 class="text-xs font-bold uppercase text-ink-muted">Authentication Trail</h4>
+            <ul class="space-y-1.5 text-xs font-mono bg-subtle p-3 rounded-lg border border-borderline">
+              ${u.loginHistory.map(item => `<li>&bull; ${item}</li>`).join('')}
+            </ul>
+          </div>
+        `,
+        `<button onclick="closeModal()" class="btn-primary px-4 py-2">Close</button>`
+      );
+    }
+
+    function resetUserPassword(id) {
+      const u = STATE.platformUsers.find(x => x.id === id);
+      if (!u) return;
+      showToast(`Encrypted password reset link sent to ${u.email}.`, 'info');
+    }
+
+    function toggleUserStatus(id) {
+      const u = STATE.platformUsers.find(x => x.id === id);
+      if (!u) return;
+      u.status = u.status === 'Active' ? 'Suspended' : 'Active';
+      renderModule();
+      showToast(`${u.name} status updated to ${u.status}.`, 'warning');
+    }
+
+    function deleteUser(id) {
+      STATE.platformUsers = STATE.platformUsers.filter(x => x.id !== id);
+      renderModule();
+      showToast('Platform user removed.', 'error');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 4: GLOBAL ROLES & PERMISSIONS MANAGEMENT (RBAC MATRIX)
+    // -------------------------------------------------------------------------
+    let selectedRoleIndex = 0;
+
+    function renderRoles(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreateRoleModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="shield-plus" class="w-4 h-4"></i> Create Global Role
+        </button>
+      `;
+
+      const role = STATE.roles[selectedRoleIndex] || STATE.roles[0];
+      const modules = Object.keys(role.permissions);
+      const actions = ['view', 'create', 'edit', 'delete', 'export'];
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- Roles List -->
+          <div class="lg:col-span-4 space-y-3">
+            ${STATE.roles.map((r, idx) => `
+              <div onclick="selectedRoleIndex=${idx}; renderModule()"
+                class="card-surface p-4 cursor-pointer transition-all ${idx === selectedRoleIndex ? 'ring-2 ring-brand bg-brand-soft/30' : 'hover:bg-subtle/60'}">
+                <div class="flex items-center justify-between">
+                  <h3 class="text-[15px] font-semibold text-ink-primary">${r.name}</h3>
+                  <span class="font-mono text-xs px-2 py-0.5 rounded bg-subtle border border-borderline text-ink-muted">${r.usersCount} users</span>
+                </div>
+                <p class="text-xs text-ink-muted mt-1.5 leading-relaxed">${r.desc}</p>
+              </div>
+            `).join('')}
+          </div>
+
+          <!-- Interactive RBAC Matrix -->
+          <div class="lg:col-span-8 card-surface overflow-hidden">
+            <div class="px-5 py-4 border-b border-borderline flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-subtle">
+              <div>
+                <h3 class="text-[15px] font-bold text-ink-primary">RBAC Matrix: ${role.name}</h3>
+                <p class="text-xs text-ink-muted">Toggle module-level and action-level permissions</p>
+              </div>
+              <button onclick="showToast('RBAC policy saved and propagated to edge auth gateways.', 'success')" class="btn-primary px-3.5 py-1.5">
+                Save Policy Changes
+              </button>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-borderline text-[11px] font-semibold uppercase tracking-wider text-ink-muted bg-subtle/50">
+                    <th class="py-3 px-5">Platform Module</th>
+                    ${actions.map(a => `<th class="py-3 px-4 text-center">${a}</th>`).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-borderline text-sm">
+                  ${modules.map(mod => `
+                    <tr class="hover:bg-subtle/50">
+                      <td class="py-3.5 px-5 font-semibold text-ink-primary text-[13px]">${mod}</td>
+                      ${actions.map(act => {
+                        const checked = role.permissions[mod][act];
+                        return `
+                          <td class="py-3.5 px-4 text-center">
+                            <input type="checkbox" ${checked ? 'checked' : ''}
+                              onchange="toggleRolePerm('${mod}', '${act}', this.checked)"
+                              class="w-4 h-4 rounded border-borderline text-brand focus:ring-brand cursor-pointer" />
+                          </td>
+                        `;
+                      }).join('')}
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleRolePerm(mod, act, val) {
+      STATE.roles[selectedRoleIndex].permissions[mod][act] = val;
+    }
+
+    function openCreateRoleModal() {
+      openModal(
+        'Create Custom Global Role',
+        `
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Role Name *</label>
+              <input id="newRoleName" type="text" placeholder="e.g., Compliance Officer" class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Description</label>
+              <textarea id="newRoleDesc" rows="2" placeholder="Define scope of administrative authority..." class="input-field w-full"></textarea>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveNewRole()" class="btn-primary px-4 py-2">Create Role</button>
+        `
+      );
+    }
+
+    function saveNewRole() {
+      const name = document.getElementById('newRoleName').value.trim();
+      const desc = document.getElementById('newRoleDesc').value.trim() || 'Custom platform governance role.';
+      if (!name) return;
+      STATE.roles.push({
+        id: `ROLE-0${STATE.roles.length + 1}`,
+        name,
+        desc,
+        usersCount: 0,
+        permissions: {
+          Organizations: { view: true, create: false, edit: false, delete: false, export: true },
+          Users: { view: true, create: false, edit: false, delete: false, export: false },
+          Subscriptions: { view: true, create: false, edit: false, delete: false, export: false },
+          Billing: { view: false, create: false, edit: false, delete: false, export: false },
+          Security: { view: true, create: false, edit: false, delete: false, export: true },
+          Settings: { view: false, create: false, edit: false, delete: false, export: false }
+        }
+      });
+      selectedRoleIndex = STATE.roles.length - 1;
+      closeModal();
+      renderModule();
+      showToast(`Global role "${name}" created.`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 5: PLATFORM ANALYTICS & REPORTS
+    // -------------------------------------------------------------------------
+    let analyticsOrgFilter = 'All';
+    let analyticsRange = 'Last 30 Days';
+
+    function renderAnalytics(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="exportAnalyticsCSV()" class="btn-primary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export CSV
+        </button>
+        <button onclick="window.print()" class="btn-secondary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i> Export PDF / Print
+        </button>
+      `;
+
+      const filteredOrgs = analyticsOrgFilter === 'All'
+        ? STATE.organizations
+        : STATE.organizations.filter(o => o.name === analyticsOrgFilter);
+
+      container.innerHTML = `
+        <!-- Filter Controls -->
+        <div class="card-surface p-4 flex flex-wrap items-center justify-between gap-3 no-print">
+          <div class="flex flex-wrap items-center gap-3">
+            <div>
+              <label class="text-[11px] font-semibold text-ink-muted block mb-1">Date Window</label>
+              <select onchange="analyticsRange=this.value; renderModule()" class="input-field text-xs font-medium">
+                <option ${analyticsRange==='Last 7 Days'?'selected':''}>Last 7 Days</option>
+                <option ${analyticsRange==='Last 30 Days'?'selected':''}>Last 30 Days</option>
+                <option ${analyticsRange==='Quarter to Date'?'selected':''}>Quarter to Date</option>
+                <option ${analyticsRange==='Fiscal Year 2026'?'selected':''}>Fiscal Year 2026</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[11px] font-semibold text-ink-muted block mb-1">Organization Filter</label>
+              <select onchange="analyticsOrgFilter=this.value; renderModule()" class="input-field text-xs font-medium">
+                <option value="All">All Organizations (${STATE.organizations.length})</option>
+                ${STATE.organizations.map(o => `<option value="${o.name}" ${analyticsOrgFilter===o.name?'selected':''}>${o.name}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <span class="font-mono text-xs text-ink-muted">Showing telemetry for: <strong class="text-ink-primary">${analyticsRange}</strong></span>
+        </div>
+
+        <!-- Course & Enrollment Summary Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">Avg. Course Completion Rate</p>
+            <p class="text-2xl font-display font-bold text-success mt-1">84.6%</p>
+            <p class="text-[11px] text-ink-muted mt-1">+3.2% vs prior period</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">Active vs Inactive Orgs</p>
+            <p class="text-2xl font-display font-bold text-ink-primary mt-1">4 : 2</p>
+            <p class="text-[11px] text-ink-muted mt-1">66.7% active engagement</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">New Enrollments (${analyticsRange})</p>
+            <p class="text-2xl font-display font-bold text-brand mt-1">9,412</p>
+            <p class="text-[11px] text-ink-muted mt-1">Across 773 active courses</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">Certificates Issued</p>
+            <p class="text-2xl font-display font-bold text-ink-primary mt-1">6,180</p>
+            <p class="text-[11px] text-ink-muted mt-1">Verifiable QR credentials</p>
+          </div>
+        </div>
+
+        <!-- Organization-Wise Usage Report Table -->
+        <div class="card-surface overflow-hidden">
+          <div class="px-5 py-4 border-b border-borderline">
+            <h3 class="text-[15px] font-semibold text-ink-primary">Organization-Wise Utilization &amp; Enrollment Report</h3>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase text-ink-muted">
+                  <th class="py-3 px-4">Organization</th>
+                  <th class="py-3 px-4">Active Users</th>
+                  <th class="py-3 px-4">Instructors</th>
+                  <th class="py-3 px-4">Courses</th>
+                  <th class="py-3 px-4">Enrollments</th>
+                  <th class="py-3 px-4">Storage Used</th>
+                  <th class="py-3 px-4">Subscription</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${filteredOrgs.map(o => `
+                  <tr class="hover:bg-subtle/50">
+                    <td class="py-3 px-4 font-semibold text-ink-primary">${o.name}</td>
+                    <td class="py-3 px-4 font-mono">${o.users.toLocaleString()}</td>
+                    <td class="py-3 px-4 font-mono">${o.instructors}</td>
+                    <td class="py-3 px-4 font-mono">${o.courses}</td>
+                    <td class="py-3 px-4 font-mono font-semibold text-brand">${o.enrollments.toLocaleString()}</td>
+                    <td class="py-3 px-4 font-mono">${o.storageUsedGB} GB / ${o.storageLimitGB} GB</td>
+                    <td class="py-3 px-4">${statusBadge(o.status)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportAnalyticsCSV() {
+      const rows = [
+        ['Organization', 'Plan', 'Status', 'Users', 'Instructors', 'Learners', 'Courses', 'Enrollments', 'StorageGB'],
+        ...STATE.organizations.map(o => [o.name, o.plan, o.status, o.users, o.instructors, o.learners, o.courses, o.enrollments, o.storageUsedGB])
+      ];
+      downloadCSV('tetravate-platform-analytics.csv', rows);
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 6: SUBSCRIPTION & PLAN MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderSubscriptions(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreatePlanModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Create Subscription Plan
+        </button>
+      `;
+
+      container.innerHTML = `
+        <!-- Subscription Plans Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+          ${STATE.plans.map(plan => `
+            <div class="card-surface p-5 flex flex-col justify-between ${plan.status === 'Archived' ? 'opacity-70' : ''}">
+              <div>
+                <div class="flex items-center justify-between mb-2">
+                  <span class="font-mono text-xs text-ink-muted">${plan.id}</span>
+                  ${statusBadge(plan.status)}
+                </div>
+                <h3 class="text-base font-bold text-ink-primary">${plan.name}</h3>
+                <div class="mt-2 flex items-baseline gap-1">
+                  <span class="text-2xl font-display font-bold text-brand">$${plan.price}</span>
+                  <span class="text-xs text-ink-muted">/ ${plan.cycle}</span>
+                </div>
+                <div class="mt-4 space-y-2 text-xs text-ink-body border-t border-borderline pt-3">
+                  <div class="flex justify-between"><span>User Limit:</span><strong class="font-mono">${plan.userLimit.toLocaleString()}</strong></div>
+                  <div class="flex justify-between"><span>Course Limit:</span><strong class="font-mono">${plan.courseLimit}</strong></div>
+                  <div class="flex justify-between"><span>Storage Quota:</span><strong class="font-mono">${plan.storageLimitGB} GB</strong></div>
+                  <div class="flex justify-between"><span>Assigned Tenants:</span><strong class="font-mono text-brand">${plan.activeTenants}</strong></div>
+                </div>
+                <p class="mt-3 text-[11px] text-ink-muted leading-relaxed">${plan.features}</p>
+              </div>
+              <div class="mt-4 pt-3 border-t border-borderline flex items-center gap-2">
+                <button onclick="togglePlanArchive('${plan.id}')" class="btn-secondary w-full py-1.5 text-xs">
+                  ${plan.status === 'Active' ? 'Archive Plan' : 'Restore Plan'}
+                </button>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Organization Plan Assignments & Upgrades/Downgrades -->
+        <div class="card-surface overflow-hidden">
+          <div class="px-5 py-4 border-b border-borderline flex items-center justify-between">
+            <div>
+              <h3 class="text-[15px] font-semibold text-ink-primary">Tenant Subscription Assignments &amp; Renewals</h3>
+              <p class="text-xs text-ink-muted">Upgrade, downgrade, or reassign plans across registered organizations</p>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase text-ink-muted">
+                  <th class="py-3 px-4">Organization</th>
+                  <th class="py-3 px-4">Current Plan</th>
+                  <th class="py-3 px-4">MRR</th>
+                  <th class="py-3 px-4">Next Renewal</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Change Plan Tier</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${STATE.organizations.map(org => `
+                  <tr>
+                    <td class="py-3 px-4 font-semibold text-ink-primary">${org.name}</td>
+                    <td class="py-3 px-4"><span class="px-2.5 py-0.5 rounded bg-brand-soft text-brand text-xs font-semibold">${org.plan}</span></td>
+                    <td class="py-3 px-4 font-mono">$${org.mrr}/mo</td>
+                    <td class="py-3 px-4 font-mono text-xs text-ink-muted">2026-12-18</td>
+                    <td class="py-3 px-4">${statusBadge(org.status)}</td>
+                    <td class="py-3 px-4 text-right">
+                      <select onchange="assignOrgPlan('${org.id}', this.value)" class="input-field text-xs py-1">
+                        <option value="Starter" ${org.plan==='Starter'?'selected':''}>Starter ($299/mo)</option>
+                        <option value="Growth" ${org.plan==='Growth'?'selected':''}>Growth ($890/mo)</option>
+                        <option value="Enterprise" ${org.plan==='Enterprise'?'selected':''}>Enterprise ($2,490/mo)</option>
+                      </select>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function assignOrgPlan(orgId, newPlan) {
+      const org = STATE.organizations.find(o => o.id === orgId);
+      if (!org) return;
+      const pricing = { Starter: 299, Growth: 890, Enterprise: 2490 };
+      const limits = { Starter: [500, 50, 100], Growth: [2500, 200, 500], Enterprise: [10000, 500, 1000] };
+      org.plan = newPlan;
+      org.mrr = pricing[newPlan];
+      [org.userLimit, org.courseLimit, org.storageLimitGB] = limits[newPlan];
+      renderModule();
+      showToast(`Updated ${org.name} to ${newPlan} plan ($${org.mrr}/mo).`, 'success');
+    }
+
+    function togglePlanArchive(planId) {
+      const p = STATE.plans.find(x => x.id === planId);
+      if (!p) return;
+      p.status = p.status === 'Active' ? 'Archived' : 'Active';
+      renderModule();
+      showToast(`Plan "${p.name}" marked as ${p.status}.`, 'info');
+    }
+
+    function openCreatePlanModal() {
+      openModal(
+        'Create Subscription Plan',
+        `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Plan Title *</label>
+              <input id="newPlanName" type="text" placeholder="e.g., Sovereign Cloud" class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Monthly Price (USD) *</label>
+              <input id="newPlanPrice" type="number" value="4990" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">User Limit</label>
+              <input id="newPlanUsers" type="number" value="25000" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Course Limit</label>
+              <input id="newPlanCourses" type="number" value="1500" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Storage Limit (GB)</label>
+              <input id="newPlanStorage" type="number" value="2500" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Billing Cycle</label>
+              <select id="newPlanCycle" class="input-field w-full">
+                <option value="Monthly">Monthly</option>
+                <option value="Annual">Annual</option>
+              </select>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveNewPlan()" class="btn-primary px-4 py-2">Publish Plan</button>
+        `
+      );
+    }
+
+    function saveNewPlan() {
+      const name = document.getElementById('newPlanName').value.trim();
+      const price = parseInt(document.getElementById('newPlanPrice').value, 10) || 999;
+      if (!name) return;
+      STATE.plans.push({
+        id: `PLN-${STATE.plans.length + 10}`,
+        name,
+        price,
+        cycle: document.getElementById('newPlanCycle').value,
+        userLimit: parseInt(document.getElementById('newPlanUsers').value, 10) || 5000,
+        courseLimit: parseInt(document.getElementById('newPlanCourses').value, 10) || 500,
+        storageLimitGB: parseInt(document.getElementById('newPlanStorage').value, 10) || 1000,
+        status: 'Active',
+        activeTenants: 0,
+        features: 'Custom Enterprise SLA, Dedicated VPC, Priority Support'
+      });
+      closeModal();
+      renderModule();
+      showToast(`Subscription plan "${name}" published.`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 7: BILLING & TRANSACTION MANAGEMENT
+    // -------------------------------------------------------------------------
+    let invoiceStatusFilter = 'All';
+
+    function renderBilling(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openGenerateInvoiceModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="file-plus-2" class="w-4 h-4"></i> Generate Invoice
+        </button>
+      `;
+
+      const filtered = STATE.invoices.filter(i => invoiceStatusFilter === 'All' || i.status === invoiceStatusFilter);
+
+      container.innerHTML = `
+        <!-- Revenue & Gateway Summary -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="card-surface p-5">
+            <p class="text-xs text-ink-muted">Gross Collected Revenue (MTD)</p>
+            <p class="text-2xl font-display font-bold text-success mt-1">$5,664.07</p>
+            <p class="text-xs text-ink-muted mt-1">3 settled invoices &bull; $1,050.20 pending</p>
+          </div>
+          <div class="card-surface p-5">
+            <p class="text-xs text-ink-muted">Tax &amp; Compliance Configuration</p>
+            <p class="font-mono text-xs font-semibold text-ink-primary mt-1.5">${STATE.gateways.taxId}</p>
+            <div class="flex items-center justify-between mt-2">
+              <span class="text-xs text-ink-muted">Default GST/VAT Rate: <strong>${STATE.gateways.taxRate}%</strong></span>
+              <button onclick="showToast('Tax compliance profile verified.', 'info')" class="text-xs font-semibold text-brand hover:underline">Configure</button>
+            </div>
+          </div>
+          <div class="card-surface p-5">
+            <p class="text-xs text-ink-muted mb-2">Active Payment Gateways</p>
+            <div class="flex flex-wrap gap-2">
+              ${['stripe', 'razorpay', 'paypal'].map(gw => `
+                <button onclick="STATE.gateways['${gw}']=!STATE.gateways['${gw}']; renderModule(); showToast('Toggled ${gw.toUpperCase()} gateway','info')"
+                  class="px-3 py-1.5 rounded-lg border text-xs font-semibold uppercase flex items-center gap-1.5
+                  ${STATE.gateways[gw] ? 'border-success bg-success-soft text-success' : 'border-borderline bg-subtle text-ink-muted'}">
+                  <span class="w-2 h-2 rounded-full ${STATE.gateways[gw] ? 'bg-success' : 'bg-ink-muted'}"></span>
+                  ${gw}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+
+        <!-- Invoices & Transactions Table -->
+        <div class="card-surface overflow-hidden">
+          <div class="px-5 py-4 border-b border-borderline flex flex-wrap items-center justify-between gap-3">
+            <h3 class="text-[15px] font-semibold text-ink-primary">Invoices &amp; Payment Ledger</h3>
+            <div class="flex items-center gap-1.5">
+              ${['All', 'Paid', 'Pending', 'Failed'].map(st => `
+                <button onclick="invoiceStatusFilter='${st}'; renderModule()"
+                  class="px-3 py-1 rounded-lg text-xs font-semibold ${invoiceStatusFilter===st ? 'bg-brand text-white' : 'bg-subtle text-ink-body hover:text-ink-primary'}">
+                  ${st}
+                </button>
+              `).join('')}
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase text-ink-muted">
+                  <th class="py-3 px-4">Invoice ID</th>
+                  <th class="py-3 px-4">Organization</th>
+                  <th class="py-3 px-4">Subtotal + Tax</th>
+                  <th class="py-3 px-4">Total</th>
+                  <th class="py-3 px-4">Gateway</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${filtered.map(inv => `
+                  <tr class="hover:bg-subtle/50">
+                    <td class="py-3 px-4 font-mono font-semibold text-ink-primary">${inv.id}</td>
+                    <td class="py-3 px-4">
+                      <div class="font-medium text-ink-primary">${inv.org}</div>
+                      <div class="text-xs text-ink-muted">${inv.plan} &bull; ${inv.date}</div>
+                    </td>
+                    <td class="py-3 px-4 font-mono text-xs text-ink-muted">$${inv.amount.toFixed(2)} + $${inv.tax.toFixed(2)}</td>
+                    <td class="py-3 px-4 font-mono font-bold text-ink-primary">$${inv.total.toFixed(2)}</td>
+                    <td class="py-3 px-4 text-xs font-medium">${inv.gateway}</td>
+                    <td class="py-3 px-4">${statusBadge(inv.status)}</td>
+                    <td class="py-3 px-4 text-right space-x-1">
+                      ${inv.status === 'Paid' ? `
+                        <button onclick="issueRefund('${inv.id}')" class="btn-secondary px-2.5 py-1 text-xs text-warning">Refund</button>
+                      ` : `
+                        <button onclick="markInvoicePaid('${inv.id}')" class="btn-secondary px-2.5 py-1 text-xs text-success">Mark Paid</button>
+                      `}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function markInvoicePaid(id) {
+      const inv = STATE.invoices.find(i => i.id === id);
+      if (inv) inv.status = 'Paid';
+      renderModule();
+      showToast(`Invoice ${id} marked as Paid.`, 'success');
+    }
+
+    function issueRefund(id) {
+      showToast(`Refund initiated for ${id} via original payment rail.`, 'warning');
+    }
+
+    function openGenerateInvoiceModal() {
+      openModal(
+        'Generate Manual Tenant Invoice',
+        `
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Organization</label>
+              <select id="invOrg" class="input-field w-full">
+                ${STATE.organizations.map(o => `<option value="${o.name}">${o.name}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-ink-primary mb-1">Amount (USD)</label>
+                <input id="invAmount" type="number" value="1200" class="input-field w-full font-mono" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-ink-primary mb-1">Payment Gateway</label>
+                <select id="invGateway" class="input-field w-full">
+                  <option>Stripe</option>
+                  <option>Razorpay</option>
+                  <option>PayPal</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="createInvoice()" class="btn-primary px-4 py-2">Issue Invoice</button>
+        `
+      );
+    }
+
+    function createInvoice() {
+      const org = document.getElementById('invOrg').value;
+      const amt = parseFloat(document.getElementById('invAmount').value) || 500;
+      const tax = +(amt * 0.18).toFixed(2);
+      STATE.invoices.unshift({
+        id: `INV-${8842 + STATE.invoices.length}`,
+        org,
+        plan: 'Custom / Add-on',
+        amount: amt,
+        tax,
+        total: +(amt + tax).toFixed(2),
+        status: 'Pending',
+        gateway: document.getElementById('invGateway').value,
+        date: '2026-11-21'
+      });
+      closeModal();
+      renderModule();
+      showToast(`Invoice generated and emailed to ${org}.`, 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 8: AUDIT LOGS & SECURITY MONITORING
+    // -------------------------------------------------------------------------
+    let auditSearch = '';
+    let auditCatFilter = 'All';
+
+    function renderAuditLogs(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="downloadCSV('tetravate-audit-logs.csv', [['ID','Timestamp','Actor','Org','Category','Action','IP'], ...STATE.auditLogs.map(l=>[l.id,l.timestamp,l.actor,l.org,l.category,l.action,l.ip])])" class="btn-secondary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="download" class="w-4 h-4"></i> Export Audit Trail
+        </button>
+      `;
+
+      const filtered = STATE.auditLogs.filter(l => {
+        const mQ = l.action.toLowerCase().includes(auditSearch) || l.actor.toLowerCase().includes(auditSearch) || l.org.toLowerCase().includes(auditSearch);
+        const mC = auditCatFilter === 'All' || l.category === auditCatFilter;
+        return mQ && mC;
+      });
+
+      container.innerHTML = `
+        <div class="card-surface p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-ink-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" value="${auditSearch}" oninput="auditSearch=this.value.toLowerCase(); renderModule()" placeholder="Filter by admin, organization, or event..." class="input-field w-full pl-9" />
+          </div>
+          <select onchange="auditCatFilter=this.value; renderModule()" class="input-field text-xs font-medium">
+            <option value="All">Event Type: All</option>
+            <option value="Organization Creation">Organization Creation</option>
+            <option value="Organization Update">Organization Update</option>
+            <option value="Organization Suspension">Organization Suspension</option>
+            <option value="Role & Permission">Role &amp; Permission</option>
+            <option value="Security Policy">Security Policy</option>
+            <option value="Failed Login">Failed Login</option>
+          </select>
+        </div>
+
+        <div class="card-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase text-ink-muted">
+                  <th class="py-3 px-4">Timestamp (UTC)</th>
+                  <th class="py-3 px-4">Administrator</th>
+                  <th class="py-3 px-4">Organization</th>
+                  <th class="py-3 px-4">Event Category</th>
+                  <th class="py-3 px-4">Activity Description</th>
+                  <th class="py-3 px-4">Severity</th>
+                  <th class="py-3 px-4 text-right">Payload</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${filtered.map(l => `
+                  <tr class="hover:bg-subtle/50">
+                    <td class="py-3 px-4 font-mono text-xs text-ink-muted whitespace-nowrap">${l.timestamp}</td>
+                    <td class="py-3 px-4">
+                      <div class="font-semibold text-ink-primary">${l.actor}</div>
+                      <div class="font-mono text-[11px] text-ink-muted">${l.ip}</div>
+                    </td>
+                    <td class="py-3 px-4 text-xs font-medium text-ink-body">${l.org}</td>
+                    <td class="py-3 px-4"><span class="px-2 py-0.5 rounded bg-subtle border border-borderline text-xs font-medium">${l.category}</span></td>
+                    <td class="py-3 px-4 text-ink-primary">${l.action}</td>
+                    <td class="py-3 px-4">${statusBadge(l.severity)}</td>
+                    <td class="py-3 px-4 text-right">
+                      <button onclick="inspectAuditRecord('${l.id}')" class="btn-secondary px-2.5 py-1 text-xs font-mono">Inspect</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function inspectAuditRecord(id) {
+      const l = STATE.auditLogs.find(x => x.id === id);
+      if (!l) return;
+      openModal(
+        `Forensic Audit Record — ${l.id}`,
+        `
+          <div class="grid grid-cols-2 gap-3 text-xs bg-subtle p-3.5 rounded-lg border border-borderline">
+            <div><span class="text-ink-muted">Timestamp:</span> <strong class="font-mono">${l.timestamp}</strong></div>
+            <div><span class="text-ink-muted">Source IP:</span> <strong class="font-mono">${l.ip}</strong></div>
+            <div><span class="text-ink-muted">Actor:</span> <strong>${l.actor} (${l.role})</strong></div>
+            <div><span class="text-ink-muted">Target Tenant:</span> <strong>${l.org}</strong></div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink-muted mb-1">Immutable JSON Event Payload</label>
+            <pre class="p-3.5 rounded-lg bg-slate-900 text-emerald-400 font-mono text-xs overflow-x-auto">${JSON.stringify(JSON.parse(l.payload), null, 2)}</pre>
+          </div>
+        `,
+        `<button onclick="closeModal()" class="btn-primary px-4 py-2">Close Record</button>`
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 9: SYSTEM HEALTH & MONITORING
+    // -------------------------------------------------------------------------
+    function renderSystemHealth(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="renderModule(); showToast('Telemetry metrics refreshed from Prometheus nodes.', 'info')" class="btn-secondary px-3.5 py-2 flex items-center gap-1.5">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i> Refresh Telemetry
+        </button>
+      `;
+
+      const services = [
+        { name: 'REST & GraphQL API Service', status: 'Operational', metric: '42 ms p95 latency', icon: 'cpu' },
+        { name: 'PostgreSQL Multi-Tenant Cluster', status: 'Healthy', metric: '34% connection pool', icon: 'database' },
+        { name: 'Kubernetes Worker Nodes (12)', status: 'Operational', metric: '48% CPU · 61% RAM', icon: 'server' },
+        { name: 'Redis & Background Job Queue', status: 'Operational', metric: '0 delayed jobs', icon: 'layers' },
+        { name: 'Notification & SMTP Relay', status: 'Operational', metric: '99.94% delivery', icon: 'send' },
+        { name: 'S3 Object Storage & CDN', status: 'Operational', metric: '1.63 TB / 5.0 TB', icon: 'hard-drive' },
+      ];
+
+      container.innerHTML = `
+        <!-- Service Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${services.map(s => `
+            <div class="card-surface p-4 flex items-start justify-between">
+              <div class="flex items-start gap-3">
+                <div class="w-10 h-10 rounded-xl bg-brand-soft text-brand flex items-center justify-center shrink-0">
+                  <i data-lucide="${s.icon}" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <h4 class="text-sm font-semibold text-ink-primary">${s.name}</h4>
+                  <p class="font-mono text-xs text-ink-muted mt-1">${s.metric}</p>
+                </div>
+              </div>
+              ${statusBadge(s.status)}
+            </div>
+          `).join('')}
+        </div>
+
+        <!-- Latency & Error Rate + Incident Log -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div class="card-surface p-5">
+            <div class="flex items-center justify-between mb-3">
+              <div>
+                <h3 class="text-[15px] font-semibold text-ink-primary">API Response Time &amp; Error Rate</h3>
+                <p class="text-xs text-ink-muted">24-hour p95 latency (ms) &bull; Error rate: 0.02%</p>
+              </div>
+              <span class="font-mono text-xs font-bold text-success bg-success-soft px-2.5 py-1 rounded">Uptime: 99.98%</span>
+            </div>
+            <svg viewBox="0 0 360 110" class="w-full h-32">
+              <polyline fill="none" stroke="var(--color-success)" stroke-width="2.5" points="0,75 40,68 80,72 120,55 160,64 200,50 240,58 280,45 320,48 360,42"/>
+              <line x1="0" y1="95" x2="360" y2="95" stroke="var(--color-border)"/>
+              <text x="5" y="108" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">00:00 UTC</text>
+              <text x="165" y="108" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">12:00 UTC</text>
+              <text x="305" y="108" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">NOW (42ms)</text>
+            </svg>
+          </div>
+
+          <div class="card-surface p-5">
+            <h3 class="text-[15px] font-semibold text-ink-primary mb-3">Recent System Incidents</h3>
+            <div class="space-y-3 text-xs">
+              <div class="p-3 rounded-lg bg-subtle border border-borderline">
+                <div class="flex justify-between font-semibold text-ink-primary">
+                  <span>INC-042: Elevated SCORM Transcoding Queue</span>
+                  <span class="text-success font-mono">Resolved (14m)</span>
+                </div>
+                <p class="text-ink-muted mt-1">Auto-scaled media worker pods from 6 to 14 during peak Monday morning uploads.</p>
+              </div>
+              <div class="p-3 rounded-lg bg-subtle border border-borderline">
+                <div class="flex justify-between font-semibold text-ink-primary">
+                  <span>INC-041: EU-Central Edge CDN Cache Purge</span>
+                  <span class="text-success font-mono">Resolved (4m)</span>
+                </div>
+                <p class="text-ink-muted mt-1">Completed zero-impact edge routing update for Horizon Business School assets.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 10: PLATFORM NOTIFICATIONS MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderNotifications(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreateAnnouncementModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="send" class="w-4 h-4"></i> New Announcement
+        </button>
+      `;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- History & Scheduled Announcements -->
+          <div class="lg:col-span-8 card-surface overflow-hidden">
+            <div class="px-5 py-4 border-b border-borderline">
+              <h3 class="text-[15px] font-semibold text-ink-primary">Announcements &amp; Delivery History</h3>
+            </div>
+            <div class="divide-y divide-borderline">
+              ${STATE.notifications.map(n => `
+                <div class="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:bg-subtle/50">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h4 class="font-semibold text-ink-primary text-sm">${n.title}</h4>
+                      ${statusBadge(n.status)}
+                    </div>
+                    <p class="text-xs text-ink-body mt-1">${n.body}</p>
+                    <p class="text-[11px] font-mono text-ink-muted mt-1.5">Audience: ${n.audience} &bull; Channel: ${n.channel} &bull; ${n.scheduledFor}</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-mono text-xs font-semibold text-success">${n.deliveryRate}</span>
+                    <button onclick="deleteNotification('${n.id}')" class="p-1.5 rounded-lg border border-borderline hover:bg-danger-soft text-danger">
+                      <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                    </button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+
+          <!-- Notification Templates -->
+          <div class="lg:col-span-4 card-surface p-5 space-y-3">
+            <h3 class="text-[15px] font-semibold text-ink-primary">Reusable Notification Templates</h3>
+            <p class="text-xs text-ink-muted">Standardized multi-tenant communication blueprints</p>
+            <div class="space-y-2.5 pt-1">
+              ${STATE.templates.map(t => `
+                <div class="p-3 rounded-lg bg-subtle border border-borderline">
+                  <div class="flex justify-between items-center">
+                    <span class="text-xs font-bold text-ink-primary">${t.name}</span>
+                    <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-brand-soft text-brand">${t.category}</span>
+                  </div>
+                  <p class="text-[11px] text-ink-muted mt-1 truncate">${t.subject}</p>
+                  <button onclick="openCreateAnnouncementModal('${t.name}')" class="mt-2 text-xs font-semibold text-brand hover:underline">Use Template &rarr;</button>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openCreateAnnouncementModal(prefillTitle = '') {
+      openModal(
+        'Compose Platform Announcement',
+        `
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Announcement Title *</label>
+              <input id="ntfTitle" type="text" value="${prefillTitle}" placeholder="e.g., New SCORM 2004 Analytics Engine Live" class="input-field w-full" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-ink-primary mb-1">Target Audience</label>
+                <select id="ntfAudience" class="input-field w-full">
+                  <option value="All Organizations (6)">Platform-Wide (All Organizations)</option>
+                  ${STATE.organizations.map(o => `<option value="${o.name}">${o.name}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-ink-primary mb-1">Delivery Schedule</label>
+                <select id="ntfSchedule" class="input-field w-full">
+                  <option value="Delivered">Send Immediately</option>
+                  <option value="Scheduled">Schedule for Next Maintenance Window</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Message Body *</label>
+              <textarea id="ntfBody" rows="3" placeholder="Write clear operational details for tenant administrators..." class="input-field w-full"></textarea>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="sendAnnouncement()" class="btn-primary px-4 py-2">Dispatch Notification</button>
+        `
+      );
+    }
+
+    function sendAnnouncement() {
+      const title = document.getElementById('ntfTitle').value.trim();
+      const body = document.getElementById('ntfBody').value.trim();
+      if (!title || !body) {
+        showToast('Title and message body are required.', 'error');
+        return;
+      }
+      const status = document.getElementById('ntfSchedule').value;
+      STATE.notifications.unshift({
+        id: `NTF-${404 + STATE.notifications.length}`,
+        title,
+        audience: document.getElementById('ntfAudience').value,
+        channel: 'In-App + Email',
+        status,
+        deliveryRate: status === 'Delivered' ? '99.8%' : 'Pending',
+        scheduledFor: '2026-11-21 13:50 UTC',
+        body
+      });
+      closeModal();
+      renderModule();
+      showToast(`Announcement "${title}" ${status === 'Delivered' ? 'sent' : 'scheduled'}.`, 'success');
+    }
+
+    function deleteNotification(id) {
+      STATE.notifications = STATE.notifications.filter(n => n.id !== id);
+      renderModule();
+      showToast('Announcement deleted.', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 11: PLATFORM SETTINGS
+    // -------------------------------------------------------------------------
+    let settingsTab = 'general';
+
+    function renderSettings(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="showToast('Global platform settings saved and synced across nodes.', 'success')" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="save" class="w-4 h-4"></i> Save All Settings
+        </button>
+      `;
+
+      const s = STATE.settings;
+      const tabs = [
+        { id: 'general', label: 'General & Localization' },
+        { id: 'security', label: 'Auth & Password Policy' },
+        { id: 'smtp', label: 'SMTP & Email Templates' },
+        { id: 'storage', label: 'Storage & File Limits' },
+      ];
+
+      container.innerHTML = `
+        <div class="card-surface overflow-hidden">
+          <div class="px-5 pt-3 border-b border-borderline bg-subtle flex flex-wrap gap-2">
+            ${tabs.map(t => `
+              <button onclick="settingsTab='${t.id}'; renderModule()"
+                class="px-4 py-2.5 text-xs font-semibold border-b-2 transition-colors
+                ${settingsTab === t.id ? 'border-brand text-brand' : 'border-transparent text-ink-muted hover:text-ink-primary'}">
+                ${t.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="p-6">
+            ${settingsTab === 'general' ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Platform Name</label>
+                  <input type="text" value="${s.platformName}" onchange="STATE.settings.platformName=this.value" class="input-field w-full" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Default Language</label>
+                  <select class="input-field w-full">
+                    <option selected>English (US)</option>
+                    <option>English (UK)</option>
+                    <option>German (DE)</option>
+                    <option>Spanish (ES)</option>
+                  </select>
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Platform Description</label>
+                  <input type="text" value="${s.description}" class="input-field w-full" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Default Timezone</label>
+                  <input type="text" value="${s.timezone}" class="input-field w-full font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Date &amp; Time Format</label>
+                  <input type="text" value="${s.dateFormat}" class="input-field w-full font-mono" />
+                </div>
+              </div>
+            ` : ''}
+
+            ${settingsTab === 'security' ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Minimum Password Length</label>
+                  <input type="number" value="${s.minPasswordLength}" class="input-field w-full font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Session Idle Timeout (Minutes)</label>
+                  <input type="number" value="${s.sessionTimeoutMins}" class="input-field w-full font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Max Failed Login Attempts</label>
+                  <input type="number" value="${s.maxFailedLogins}" class="input-field w-full font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Account Lockout Duration (Minutes)</label>
+                  <input type="number" value="${s.lockoutDurationMins}" class="input-field w-full font-mono" />
+                </div>
+                <div class="md:col-span-2 flex items-center justify-between p-3.5 rounded-lg bg-subtle border border-borderline">
+                  <div>
+                    <p class="text-xs font-bold text-ink-primary">Enforce Hardware / TOTP Multi-Factor Authentication (MFA)</p>
+                    <p class="text-[11px] text-ink-muted">Mandatory for all Super Admins and Tenant Managers</p>
+                  </div>
+                  <input type="checkbox" checked class="w-4 h-4 text-brand rounded" />
+                </div>
+              </div>
+            ` : ''}
+
+            ${settingsTab === 'smtp' ? `
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-4 max-w-4xl">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">SMTP Relay Host</label>
+                  <input type="text" value="${s.smtpHost}" class="input-field w-full font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">SMTP Port (TLS)</label>
+                  <input type="text" value="${s.smtpPort}" class="input-field w-full font-mono" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Verified Sender Email</label>
+                  <input type="email" value="${s.senderEmail}" class="input-field w-full font-mono" />
+                </div>
+                <div class="md:col-span-3">
+                  <button onclick="showToast('Test SMTP handshake succeeded (250 OK).', 'success')" class="btn-secondary px-3.5 py-2 text-xs">
+                    Send Test SMTP Email
+                  </button>
+                </div>
+              </div>
+            ` : ''}
+
+            ${settingsTab === 'storage' ? `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl">
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Cloud Object Storage Provider</label>
+                  <select class="input-field w-full">
+                    <option selected>AWS S3 (ap-south-1)</option>
+                    <option>Google Cloud Storage (Multi-Region)</option>
+                    <option>Azure Blob Storage</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-ink-primary mb-1">Max Single File Upload (MB)</label>
+                  <input type="number" value="${s.maxUploadMB}" class="input-field w-full font-mono" />
+                </div>
+                <div class="md:col-span-2">
+                  <label class="block text-xs font-semibold text-ink-primary mb-1.5">Allowed Content MIME / File Formats</label>
+                  <div class="flex flex-wrap gap-2">
+                    ${s.allowedFormats.map(f => `<span class="px-2.5 py-1 rounded-md bg-brand-soft text-brand font-mono text-xs font-semibold">${f}</span>`).join('')}
+                  </div>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      `;
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 12: SUPPORT & HELPDESK MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderSupport(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openCreateTicketModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="plus" class="w-4 h-4"></i> Create Support Ticket
+        </button>
+      `;
+
+      const unresolved = STATE.tickets.filter(t => t.status !== 'Resolved').length;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">Unresolved Tenant Tickets</p>
+            <p class="text-2xl font-display font-bold text-warning mt-1">${unresolved}</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">First Response SLA (Enterprise)</p>
+            <p class="text-2xl font-display font-bold text-success mt-1">18 mins</p>
+          </div>
+          <div class="card-surface p-4">
+            <p class="text-xs text-ink-muted">CSAT Resolution Score</p>
+            <p class="text-2xl font-display font-bold text-brand mt-1">4.9 / 5.0</p>
+          </div>
+        </div>
+
+        <div class="card-surface overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse">
+              <thead>
+                <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase text-ink-muted">
+                  <th class="py-3 px-4">Ticket ID</th>
+                  <th class="py-3 px-4">Organization &amp; Subject</th>
+                  <th class="py-3 px-4">Priority</th>
+                  <th class="py-3 px-4">Assignee</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-4 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-borderline text-[13px]">
+                ${STATE.tickets.map(t => `
+                  <tr class="hover:bg-subtle/50">
+                    <td class="py-3.5 px-4 font-mono font-semibold text-ink-primary">${t.id}</td>
+                    <td class="py-3.5 px-4">
+                      <div class="font-semibold text-ink-primary">${t.subject}</div>
+                      <div class="text-xs text-ink-muted">${t.org} &bull; ${t.createdAt}</div>
+                    </td>
+                    <td class="py-3.5 px-4">${statusBadge(t.priority)}</td>
+                    <td class="py-3.5 px-4 text-xs font-medium">${t.assignee}</td>
+                    <td class="py-3.5 px-4">${statusBadge(t.status)}</td>
+                    <td class="py-3.5 px-4 text-right">
+                      <button onclick="openTicketThread('${t.id}')" class="btn-secondary px-3 py-1.5 text-xs">Open Thread</button>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function openTicketThread(ticketId) {
+      const t = STATE.tickets.find(x => x.id === ticketId);
+      if (!t) return;
+      openModal(
+        `${t.id}: ${t.org}`,
+        `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-borderline">
+            <span class="text-sm font-bold text-ink-primary">${t.subject}</span>
+            <select onchange="updateTicketStatus('${t.id}', this.value)" class="input-field text-xs py-1">
+              <option ${t.status==='Open'?'selected':''}>Open</option>
+              <option ${t.status==='In Progress'?'selected':''}>In Progress</option>
+              <option ${t.status==='Escalated'?'selected':''}>Escalated</option>
+              <option ${t.status==='Resolved'?'selected':''}>Resolved</option>
+            </select>
+          </div>
+          <div class="space-y-2.5 max-h-60 overflow-y-auto py-1">
+            ${t.messages.map(m => `
+              <div class="p-3 rounded-lg bg-subtle border border-borderline text-xs">
+                <div class="flex justify-between font-semibold text-ink-primary mb-1">
+                  <span>${m.sender}</span>
+                  <span class="font-mono text-ink-muted">${m.time}</span>
+                </div>
+                <p class="text-ink-body">${m.text}</p>
+              </div>
+            `).join('')}
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-ink-primary mb-1">Reply to Organization</label>
+            <textarea id="ticketReplyInput" rows="2" placeholder="Write response..." class="input-field w-full"></textarea>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Close</button>
+          <button onclick="postTicketReply('${t.id}')" class="btn-primary px-4 py-2">Send Reply</button>
+        `
+      );
+    }
+
+    function updateTicketStatus(id, status) {
+      const t = STATE.tickets.find(x => x.id === id);
+      if (t) t.status = status;
+      renderModule();
+      showToast(`Ticket ${id} status changed to ${status}.`, 'info');
+    }
+
+    function postTicketReply(id) {
+      const msg = document.getElementById('ticketReplyInput').value.trim();
+      if (!msg) return;
+      const t = STATE.tickets.find(x => x.id === id);
+      if (t) {
+        t.messages.push({ sender: 'Arjun Mehta (Super Admin)', time: 'Just now', text: msg });
+        if (t.status === 'Open') t.status = 'In Progress';
+      }
+      closeModal();
+      renderModule();
+      showToast(`Reply dispatched to ${t.org}.`, 'success');
+    }
+
+    function openCreateTicketModal() {
+      openModal(
+        'Log New Support Ticket',
+        `
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Organization</label>
+              <select id="newTktOrg" class="input-field w-full">
+                ${STATE.organizations.map(o => `<option value="${o.name}">${o.name}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Subject *</label>
+              <input id="newTktSub" type="text" placeholder="Describe issue or complaint..." class="input-field w-full" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Priority</label>
+              <select id="newTktPrio" class="input-field w-full">
+                <option>Low</option>
+                <option selected>Medium</option>
+                <option>High</option>
+                <option>Escalated</option>
+              </select>
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveNewTicket()" class="btn-primary px-4 py-2">Create Ticket</button>
+        `
+      );
+    }
+
+    function saveNewTicket() {
+      const sub = document.getElementById('newTktSub').value.trim();
+      if (!sub) return;
+      STATE.tickets.unshift({
+        id: `TKT-${2095 + STATE.tickets.length}`,
+        org: document.getElementById('newTktOrg').value,
+        subject: sub,
+        priority: document.getElementById('newTktPrio').value,
+        status: 'Open',
+        assignee: 'Arjun Mehta',
+        createdAt: '2026-11-21 13:55',
+        messages: [{ sender: 'Super Admin', time: '13:55', text: sub }]
+      });
+      closeModal();
+      renderModule();
+      showToast('Support ticket created.', 'success');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 13: PLATFORM SECURITY MANAGEMENT
+    // -------------------------------------------------------------------------
+    function renderSecurity(container, actionsEl) {
+      actionsEl.innerHTML = `
+        <button onclick="openAddIpRuleModal()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="shield-alert" class="w-4 h-4"></i> Add IP / CIDR Rule
+        </button>
+      `;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+          <!-- IP Restrictions (Allowlist / Blocklist) -->
+          <div class="lg:col-span-7 card-surface overflow-hidden">
+            <div class="px-5 py-4 border-b border-borderline">
+              <h3 class="text-[15px] font-semibold text-ink-primary">IP Access Restrictions &amp; WAF Rules</h3>
+              <p class="text-xs text-ink-muted">Control CIDR network access to the Super Admin Control Plane</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="border-b border-borderline bg-subtle text-[11px] font-semibold uppercase text-ink-muted">
+                    <th class="py-3 px-4">CIDR / IP</th>
+                    <th class="py-3 px-4">Rule Type</th>
+                    <th class="py-3 px-4">Description</th>
+                    <th class="py-3 px-4 text-right">Remove</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-borderline text-[13px]">
+                  ${STATE.ipRules.map(r => `
+                    <tr>
+                      <td class="py-3 px-4 font-mono font-semibold text-ink-primary">${r.cidr}</td>
+                      <td class="py-3 px-4">${statusBadge(r.type)}</td>
+                      <td class="py-3 px-4 text-xs text-ink-body">${r.label}</td>
+                      <td class="py-3 px-4 text-right">
+                        <button onclick="removeIpRule('${r.id}')" class="p-1.5 rounded-lg border border-borderline hover:bg-danger-soft text-danger">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Security Policies & Threat Alerts -->
+          <div class="lg:col-span-5 card-surface p-5 space-y-4">
+            <h3 class="text-[15px] font-semibold text-ink-primary">Active Threat &amp; Session Policies</h3>
+            <div class="space-y-3 text-xs">
+              <div class="p-3 rounded-lg bg-subtle border border-borderline flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-ink-primary">Geo-Velocity Anomaly Detection</p>
+                  <p class="text-ink-muted">Block impossible travel admin logins</p>
+                </div>
+                <input type="checkbox" checked onchange="showToast('Security policy updated.','info')" class="w-4 h-4 text-brand rounded" />
+              </div>
+              <div class="p-3 rounded-lg bg-subtle border border-borderline flex items-center justify-between">
+                <div>
+                  <p class="font-semibold text-ink-primary">Automatic Brute-Force Lockout</p>
+                  <p class="text-ink-muted">Lock account for 30m after 5 failed attempts</p>
+                </div>
+                <input type="checkbox" checked onchange="showToast('Lockout rule updated.','info')" class="w-4 h-4 text-brand rounded" />
+              </div>
+              <div class="p-3 rounded-lg bg-danger-soft/50 border border-danger/30">
+                <p class="font-semibold text-danger">2 Unauthorized Access Attempts Blocked (24h)</p>
+                <p class="text-ink-body mt-1">Source IP <span class="font-mono">91.132.44.19</span> auto-quarantined after credential stuffing probe on <span class="font-mono">horizon.tetravate.io</span>.</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function openAddIpRuleModal() {
+      openModal(
+        'Add IP Allowlist / Blocklist Rule',
+        `
+          <div class="space-y-3">
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">IPv4 / CIDR Block *</label>
+              <input id="newIpCidr" type="text" placeholder="e.g., 203.0.113.0/24" class="input-field w-full font-mono" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Action</label>
+              <select id="newIpType" class="input-field w-full">
+                <option value="Allowlist">Allowlist (Permit)</option>
+                <option value="Blocklist">Blocklist (Deny)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Reason / Label</label>
+              <input id="newIpLabel" type="text" placeholder="e.g., Bangalore Engineering Office" class="input-field w-full" />
+            </div>
+          </div>
+        `,
+        `
+          <button onclick="closeModal()" class="btn-secondary px-4 py-2">Cancel</button>
+          <button onclick="saveIpRule()" class="btn-primary px-4 py-2">Apply WAF Rule</button>
+        `
+      );
+    }
+
+    function saveIpRule() {
+      const cidr = document.getElementById('newIpCidr').value.trim();
+      if (!cidr) return;
+      STATE.ipRules.unshift({
+        id: `IP-0${STATE.ipRules.length + 1}`,
+        cidr,
+        type: document.getElementById('newIpType').value,
+        label: document.getElementById('newIpLabel').value.trim() || 'Custom Admin Rule',
+        addedBy: 'Arjun Mehta',
+        date: '2026-11-21'
+      });
+      closeModal();
+      renderModule();
+      showToast(`IP rule ${cidr} enforced across edge firewalls.`, 'success');
+    }
+
+    function removeIpRule(id) {
+      STATE.ipRules = STATE.ipRules.filter(r => r.id !== id);
+      renderModule();
+      showToast('IP firewall rule removed.', 'info');
+    }
+
+    // -------------------------------------------------------------------------
+    // MODULE 14: PLATFORM ADMINISTRATION & GOVERNANCE
+    // -------------------------------------------------------------------------
+    function renderAdministration(container, actionsEl) {
+      const gov = STATE.adminGovernance;
+      actionsEl.innerHTML = `
+        <button onclick="triggerManualBackup()" class="btn-primary px-4 py-2 flex items-center gap-1.5">
+          <i data-lucide="database-backup" class="w-4 h-4"></i> Trigger Instant Snapshot
+        </button>
+      `;
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <!-- Maintenance Mode & Global Banner -->
+          <div class="card-surface p-5 space-y-4">
+            <h3 class="text-[15px] font-semibold text-ink-primary">Maintenance Mode &amp; Global Announcements</h3>
+
+            <div class="p-3.5 rounded-xl bg-subtle border border-borderline flex items-center justify-between">
+              <div>
+                <p class="text-xs font-bold text-ink-primary">Platform Maintenance Mode</p>
+                <p class="text-[11px] text-ink-muted">Temporarily pauses learner logins while keeping Super Admin active</p>
+              </div>
+              <input type="checkbox" ${gov.maintenanceMode ? 'checked' : ''} onchange="toggleMaintenanceMode(this.checked)" class="w-4 h-4 text-brand rounded cursor-pointer" />
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Maintenance Notice Message</label>
+              <textarea rows="2" onchange="STATE.adminGovernance.maintenanceMessage=this.value" class="input-field w-full text-xs">${gov.maintenanceMessage}</textarea>
+            </div>
+
+            <div class="pt-3 border-t border-borderline space-y-2.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold text-ink-primary">Live Top Announcement Banner</span>
+                <input type="checkbox" ${gov.bannerEnabled ? 'checked' : ''} onchange="toggleTopBanner(this.checked)" class="w-4 h-4 text-brand rounded cursor-pointer" />
+              </div>
+              <input type="text" id="govBannerInput" value="${gov.bannerText}" onchange="updateBannerText(this.value)" class="input-field w-full text-xs" />
+            </div>
+          </div>
+
+          <!-- Automated Backups & Data Retention Policies -->
+          <div class="card-surface p-5 space-y-4">
+            <h3 class="text-[15px] font-semibold text-ink-primary">Disaster Recovery, Backups &amp; Data Retention</h3>
+
+            <div class="p-3.5 rounded-xl bg-success-soft/50 border border-success/30 text-xs">
+              <div class="font-semibold text-success flex items-center gap-1.5">
+                <i data-lucide="check-circle-2" class="w-4 h-4"></i> Last Verified Multi-Region Backup
+              </div>
+              <p class="font-mono text-ink-primary mt-1">${gov.lastBackup}</p>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Automated Backup Schedule</label>
+              <select onchange="STATE.adminGovernance.backupFrequency=this.value; showToast('Backup schedule updated.','success')" class="input-field w-full text-xs">
+                <option selected>Every 6 Hours (Incremental) + Daily Full Snapshot</option>
+                <option>Hourly Point-in-Time Recovery (PITR)</option>
+                <option>Daily Snapshot at 01:00 UTC</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-xs font-semibold text-ink-primary mb-1">Audit &amp; Deleted Tenant Data Retention (Days)</label>
+              <div class="flex items-center gap-3">
+                <input type="number" value="${gov.retentionDays}" onchange="STATE.adminGovernance.retentionDays=this.value" class="input-field w-32 font-mono" />
+                <span class="text-xs text-ink-muted">GDPR / SOC2 compliant cryptographic purge window</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function toggleMaintenanceMode(enabled) {
+      STATE.adminGovernance.maintenanceMode = enabled;
+      const badge = document.getElementById('headerMaintenanceBadge');
+      if (enabled) {
+        badge.classList.remove('hidden');
+        badge.classList.add('inline-flex');
+        showToast('Maintenance Mode ACTIVATED across tenant portals.', 'warning');
+      } else {
+        badge.classList.add('hidden');
+        badge.classList.remove('inline-flex');
+        showToast('Maintenance Mode deactivated. All portals live.', 'success');
+      }
+    }
+
+    function toggleTopBanner(enabled) {
+      STATE.adminGovernance.bannerEnabled = enabled;
+      const banner = document.getElementById('globalTopBanner');
+      document.getElementById('globalTopBannerText').textContent = STATE.adminGovernance.bannerText;
+      if (enabled) {
+        banner.classList.remove('hidden');
+        showToast('Platform-wide announcement banner published.', 'info');
+      } else {
+        banner.classList.add('hidden');
+      }
+    }
+
+    function updateBannerText(val) {
+      STATE.adminGovernance.bannerText = val;
+      document.getElementById('globalTopBannerText').textContent = val;
+    }
+
+    function triggerManualBackup() {
+      STATE.adminGovernance.lastBackup = `2026-11-21 ${new Date().toTimeString().slice(0,5)} UTC (43.1 GB Verified)`;
+      renderModule();
+      showToast('Full multi-tenant cluster snapshot completed and encrypted.', 'success');
+    }
+
+    // =========================================================================
+    // 5. INITIALIZE APPLICATION
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', () => {
+      renderSidebar();
+      renderModule();
+      lucide.createIcons();
+    });
+  </script>
+</body>
+</html>

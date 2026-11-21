@@ -1,0 +1,2819 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TETRAVATE LMS — Organization Admin Portal (V1.0)</title>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter, JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS via CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            display: ['"Plus Jakarta Sans"', 'Inter', 'sans-serif'],
+            sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    /* =====================================================================
+       TETRAVATE LMS — ORGANIZATION ADMIN PALETTE (V1.0)
+       ===================================================================== */
+    :root {
+      --color-admin-navy: #1E3A8A;
+      --color-primary: #2563EB;
+      --color-primary-hover: #1D4ED8;
+      --color-primary-soft: #EFF6FF;
+      --color-primary-border: #BFDBFE;
+
+      --color-bg-canvas: #F4F6F9;
+      --color-bg-surface: #FFFFFF;
+      --color-bg-subtle: #F8FAFC;
+      --color-border: #E2E8F0;
+      --color-border-strong: #CBD5E1;
+
+      --color-text-primary: #0F172A;
+      --color-text-body: #334155;
+      --color-text-muted: #64748B;
+
+      --color-success: #16A34A;
+      --color-success-soft: #DCFCE7;
+      --color-success-border: #BBF7D0;
+
+      --color-warning: #D97706;
+      --color-warning-soft: #FEF3C7;
+      --color-warning-border: #FDE68A;
+
+      --color-error: #DC2626;
+      --color-error-soft: #FEE2E2;
+      --color-error-border: #FECACA;
+
+      --color-info: #0284C7;
+      --color-info-soft: #E0F2FE;
+      --color-info-border: #BAE6FD;
+
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
+      --shadow-modal: 0 24px 56px -12px rgba(15, 23, 42, 0.22), 0 0 0 1px rgba(15, 23, 42, 0.06);
+    }
+
+    html[data-theme="dark"] {
+      --color-admin-navy: #1E40AF;
+      --color-primary: #3B82F6;
+      --color-primary-hover: #60A5FA;
+      --color-primary-soft: rgba(59, 130, 246, 0.16);
+      --color-primary-border: rgba(59, 130, 246, 0.35);
+
+      --color-bg-canvas: #0B1120;
+      --color-bg-surface: #111827;
+      --color-bg-subtle: #1E293B;
+      --color-border: #1E293B;
+      --color-border-strong: #334155;
+
+      --color-text-primary: #F1F5F9;
+      --color-text-body: #CBD5E1;
+      --color-text-muted: #94A3B8;
+
+      --color-success: #22C55E;
+      --color-success-soft: rgba(34, 197, 94, 0.16);
+      --color-success-border: rgba(34, 197, 94, 0.32);
+
+      --color-warning: #F59E0B;
+      --color-warning-soft: rgba(245, 158, 11, 0.16);
+      --color-warning-border: rgba(245, 158, 11, 0.32);
+
+      --color-error: #EF4444;
+      --color-error-soft: rgba(239, 68, 68, 0.16);
+      --color-error-border: rgba(239, 68, 68, 0.32);
+
+      --color-info: #38BDF8;
+      --color-info-soft: rgba(56, 189, 248, 0.16);
+      --color-info-border: rgba(56, 189, 248, 0.32);
+
+      --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.3), 0 6px 16px -4px rgba(0, 0, 0, 0.35);
+      --shadow-modal: 0 24px 56px -12px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    body {
+      background-color: var(--color-bg-canvas);
+      color: var(--color-text-body);
+      font-family: 'Inter', sans-serif;
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .font-display { font-family: 'Plus Jakarta Sans', 'Inter', sans-serif; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    .surface-card {
+      background-color: var(--color-bg-surface);
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+      font-weight: 600;
+      transition: background-color 0.15s ease, transform 0.1s ease;
+    }
+    .btn-primary:hover { background-color: var(--color-primary-hover); }
+    .btn-primary:active { transform: scale(0.99); }
+
+    .btn-secondary {
+      background-color: var(--color-bg-surface);
+      color: var(--color-text-primary);
+      border: 1px solid var(--color-border);
+      font-weight: 500;
+      transition: background-color 0.15s ease;
+    }
+    .btn-secondary:hover { background-color: var(--color-bg-subtle); }
+
+    .btn-danger {
+      background-color: var(--color-error);
+      color: #FFFFFF;
+      font-weight: 600;
+    }
+    .btn-danger:hover { filter: brightness(0.92); }
+
+    .pill-navy {
+      background-color: var(--color-admin-navy);
+      color: #FFFFFF;
+    }
+    .pill-primary {
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+      border: 1px solid var(--color-primary-border);
+    }
+    .pill-success {
+      background-color: var(--color-success-soft);
+      color: var(--color-success);
+      border: 1px solid var(--color-success-border);
+    }
+    .pill-warning {
+      background-color: var(--color-warning-soft);
+      color: var(--color-warning);
+      border: 1px solid var(--color-warning-border);
+    }
+    .pill-error {
+      background-color: var(--color-error-soft);
+      color: var(--color-error);
+      border: 1px solid var(--color-error-border);
+    }
+    .pill-info {
+      background-color: var(--color-info-soft);
+      color: var(--color-info);
+      border: 1px solid var(--color-info-border);
+    }
+
+    .input-field {
+      background-color: var(--color-bg-subtle);
+      border: 1px solid var(--color-border);
+      color: var(--color-text-primary);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px var(--color-primary-soft);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--color-border-strong); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-[#2563EB] selection:text-white">
+
+  <!-- Mobile Sidebar Backdrop -->
+  <div id="mobileBackdrop" onclick="toggleMobileSidebar()" class="fixed inset-0 bg-slate-900/50 backdrop-blur-xs z-30 hidden lg:hidden"></div>
+
+  <!-- =======================================================================
+       1. TOP GLOBAL HEADER (Single-Organization Scoped)
+       ======================================================================= -->
+  <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 flex items-center justify-between gap-3"
+          style="background-color: var(--color-bg-surface); border-bottom: 1px solid var(--color-border);">
+
+    <!-- Left: Mobile Toggle + Brand & Organization Identity -->
+    <div class="flex items-center gap-3 min-w-0">
+      <button onclick="toggleMobileSidebar()" class="lg:hidden p-2 rounded-lg border cursor-pointer"
+              style="border-color: var(--color-border); color: var(--color-text-primary);" aria-label="Open Navigation">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+
+      <!-- Organization Identity (Strictly single-tenant Organization Admin) -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div id="headerOrgLogo" class="w-8 h-8 rounded-lg flex items-center justify-center text-white font-display font-bold text-[14px] shrink-0"
+             style="background-color: var(--color-admin-navy);">
+          AT
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <span id="headerOrgName" class="font-display font-bold text-[14.5px] truncate" style="color: var(--color-text-primary);">
+              Apex Tech Institute
+            </span>
+            <span class="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md font-mono text-[10px] font-semibold uppercase tracking-wider pill-navy">
+              Organization Admin
+            </span>
+          </div>
+          <span id="headerBreadcrumb" class="text-[11.5px] block truncate" style="color: var(--color-text-muted);">
+            MAIN / Dashboard Overview
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Global Search -->
+    <div class="hidden md:flex items-center flex-1 max-w-md mx-4">
+      <div class="relative w-full">
+        <svg class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="color: var(--color-text-muted);">
+          <circle cx="11" cy="11" r="8" />
+          <path d="M21 21l-4.35-4.35" />
+        </svg>
+        <input
+          id="topQuickSearch"
+          type="text"
+          onkeyup="if(event.key==='Enter') handleTopSearch(this.value)"
+          placeholder="Search users, courses, or assessments (Press Enter)..."
+          class="w-full h-9 pl-9 pr-3 rounded-xl input-field text-[13px]"
+        />
+      </div>
+    </div>
+
+    <!-- Right: Palette Spec, Daylight/Dark Toggle, Notifications Shortcut, Admin Profile -->
+    <div class="flex items-center gap-2 shrink-0">
+      <!-- Palette Spec Button -->
+      <button
+        onclick="togglePaletteDrawer()"
+        class="h-9 px-3 rounded-xl btn-secondary text-[12.5px] flex items-center gap-1.5 cursor-pointer"
+        title="Inspect Organization Admin Color Palette"
+      >
+        <span class="flex items-center -space-x-1">
+          <span class="w-2.5 h-2.5 rounded-full bg-[#1E3A8A] ring-1 ring-white"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-[#2563EB] ring-1 ring-white"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-[#16A34A] ring-1 ring-white"></span>
+          <span class="w-2.5 h-2.5 rounded-full bg-[#D97706] ring-1 ring-white"></span>
+        </span>
+        <span class="hidden sm:inline">Palette Spec</span>
+      </button>
+
+      <!-- Daylight / Slate Dark Toggle -->
+      <button
+        onclick="toggleThemeMode()"
+        class="h-9 px-2.5 rounded-xl btn-secondary text-[12.5px] flex items-center gap-1.5 cursor-pointer"
+        title="Toggle Daylight / Slate Dark Mode"
+      >
+        <span id="themeIcon">☀️</span>
+        <span id="themeLabel" class="hidden lg:inline">Daylight</span>
+      </button>
+
+      <!-- Bell Shortcut to Notifications -->
+      <button
+        onclick="navigateTo('notifications')"
+        class="relative h-9 w-9 rounded-xl btn-secondary flex items-center justify-center cursor-pointer"
+        aria-label="Notification Management"
+        title="Notification Management"
+      >
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+        </svg>
+        <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#D97706]"></span>
+      </button>
+
+      <!-- Admin Profile -->
+      <div class="flex items-center gap-2 pl-1.5">
+        <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-display font-semibold text-[12px]"
+             style="background-color: var(--color-primary);">
+          RK
+        </div>
+        <div class="hidden xl:block text-left">
+          <span class="text-[12.5px] font-semibold block leading-none" style="color: var(--color-text-primary);">Rohan Kapoor</span>
+          <span class="text-[11px] block mt-0.5" style="color: var(--color-text-muted);">Org Administrator</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       MAIN LAYOUT SHELL (256px Exact 13-Page Sidebar + Workspace)
+       ======================================================================= -->
+  <div class="flex-1 flex min-h-0">
+
+    <!-- =====================================================================
+         2. LEFT NAVIGATION RAIL (Exact 5 Groups & 13 Screens)
+         ===================================================================== -->
+    <aside id="leftSidebar" class="fixed lg:sticky top-16 left-0 z-40 h-[calc(100vh-4rem)] w-[256px] shrink-0 flex flex-col justify-between transition-transform duration-200 -translate-x-full lg:translate-x-0"
+           style="background-color: var(--color-bg-surface); border-right: 1px solid var(--color-border);">
+
+      <div class="p-3.5 overflow-y-auto space-y-5">
+        <!-- TETRAVATE Prussian Navy Brand Header -->
+        <div class="px-3 py-2.5 rounded-xl flex items-center justify-between"
+             style="background-color: var(--color-admin-navy); color: #FFFFFF;">
+          <div class="flex items-center gap-2">
+            <span class="w-6 h-6 rounded-md bg-white/15 flex items-center justify-center font-display font-bold text-[13px]">T</span>
+            <span class="font-display font-bold text-[14px] tracking-wide">TETRAVATE</span>
+          </div>
+          <span class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-white/15 text-blue-100">V1.0</span>
+        </div>
+
+        <!-- GROUP 1: MAIN -->
+        <div>
+          <div class="px-3 mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider" style="color: var(--color-text-muted);">
+            MAIN
+          </div>
+          <nav class="space-y-0.5">
+            <button id="nav-dashboard" onclick="navigateTo('dashboard')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+              <span>Dashboard</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- GROUP 2: ORGANIZATION MANAGEMENT -->
+        <div>
+          <div class="px-3 mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider" style="color: var(--color-text-muted);">
+            ORGANIZATION MANAGEMENT
+          </div>
+          <nav class="space-y-0.5">
+            <button id="nav-users" onclick="navigateTo('users')" class="nav-link w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+                <span>Users</span>
+              </span>
+              <span id="badge-users-count" class="font-mono text-[10.5px] px-1.5 py-0.2 rounded pill-primary tabular-nums">8</span>
+            </button>
+
+            <button id="nav-instructors" onclick="navigateTo('instructors')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 14l9-5-9-5-9 5 9 5zm0 0l6.16-3.422a12.083 12.083 0 01.665 6.479A11.952 11.952 0 0012 20.055a11.952 11.952 0 00-6.824-2.998 12.078 12.078 0 01.665-6.479L12 14z"/></svg>
+              <span>Instructors</span>
+            </button>
+
+            <button id="nav-courses" onclick="navigateTo('courses')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              <span>Courses</span>
+            </button>
+
+            <button id="nav-content" onclick="navigateTo('content')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+              <span>Learning Content</span>
+            </button>
+
+            <button id="nav-enrollments" onclick="navigateTo('enrollments')" class="nav-link w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
+                <span>Enrollments</span>
+              </span>
+              <span id="badge-pending-enroll" class="font-mono text-[10.5px] px-1.5 py-0.2 rounded pill-warning tabular-nums">2</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- GROUP 3: LEARNING -->
+        <div>
+          <div class="px-3 mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider" style="color: var(--color-text-muted);">
+            LEARNING
+          </div>
+          <nav class="space-y-0.5">
+            <button id="nav-progress" onclick="navigateTo('progress')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+              <span>Learning Progress</span>
+            </button>
+
+            <button id="nav-assessments" onclick="navigateTo('assessments')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+              <span>Assessments</span>
+            </button>
+
+            <button id="nav-evaluation" onclick="navigateTo('evaluation')" class="nav-link w-full flex items-center justify-between px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <span class="flex items-center gap-2.5">
+                <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>Evaluation &amp; Grading</span>
+              </span>
+              <span id="badge-pending-eval" class="font-mono text-[10.5px] px-1.5 py-0.2 rounded pill-warning tabular-nums">2</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- GROUP 4: INSIGHTS -->
+        <div>
+          <div class="px-3 mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider" style="color: var(--color-text-muted);">
+            INSIGHTS
+          </div>
+          <nav class="space-y-0.5">
+            <button id="nav-analytics" onclick="navigateTo('analytics')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+              <span>Analytics &amp; Reports</span>
+            </button>
+          </nav>
+        </div>
+
+        <!-- GROUP 5: SYSTEM -->
+        <div>
+          <div class="px-3 mb-1.5 font-mono text-[10.5px] font-semibold uppercase tracking-wider" style="color: var(--color-text-muted);">
+            SYSTEM
+          </div>
+          <nav class="space-y-0.5">
+            <button id="nav-notifications" onclick="navigateTo('notifications')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
+              <span>Notifications</span>
+            </button>
+
+            <button id="nav-settings" onclick="navigateTo('settings')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><circle cx="12" cy="12" r="3"/></svg>
+              <span>Organization Settings</span>
+            </button>
+
+            <button id="nav-billing" onclick="navigateTo('billing')" class="nav-link w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-[13px] font-medium cursor-pointer">
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"/></svg>
+              <span>Subscription &amp; Billing</span>
+            </button>
+          </nav>
+        </div>
+      </div>
+
+      <!-- Bottom Seat Utilization Summary -->
+      <div class="p-3.5 text-[11.5px]" style="border-top: 1px solid var(--color-border);">
+        <div class="flex items-center justify-between mb-1">
+          <span style="color: var(--color-text-muted);">Org Seat Capacity</span>
+          <span class="font-mono font-semibold tabular-nums" style="color: var(--color-text-primary);">420 / 500</span>
+        </div>
+        <div class="h-1.5 w-full rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+          <div class="h-full rounded-full" style="width: 84%; background-color: var(--color-primary);"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- =====================================================================
+         3. MAIN WORKSPACE (ALL 13 SCREENS)
+         ===================================================================== -->
+    <main class="flex-1 min-w-0 max-w-[1400px] mx-auto px-4 sm:px-7 py-6">
+
+      <!-- ===================================================================
+           SCREEN 1: DASHBOARD
+           =================================================================== -->
+      <section id="screen-dashboard" class="screen-panel space-y-6">
+        <!-- Header + Quick Actions -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">
+              Organization Dashboard
+            </h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">
+              Real-time overview of learners, instructors, courses, and pending approvals.
+            </p>
+          </div>
+          <!-- Quick Actions: Create Course, Add Learner, Add Instructor -->
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="openModal('modal-add-user', 'Learner')" class="h-9 px-3.5 rounded-xl btn-secondary text-[13px] cursor-pointer">
+              + Add Learner
+            </button>
+            <button onclick="openModal('modal-invite-instructor')" class="h-9 px-3.5 rounded-xl btn-secondary text-[13px] cursor-pointer">
+              + Add Instructor
+            </button>
+            <button onclick="openModal('modal-create-course')" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">
+              + Create Course
+            </button>
+          </div>
+        </div>
+
+        <!-- 5 KPI Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+          <div class="surface-card rounded-2xl p-4">
+            <span class="text-[12px] font-medium block" style="color: var(--color-text-muted);">Total Learners</span>
+            <span id="kpi-total-learners" class="font-display font-bold text-[24px] tabular-nums mt-1 block" style="color: var(--color-text-primary);">420</span>
+            <span class="text-[11.5px] font-medium mt-1 block" style="color: var(--color-success);">+18 this month</span>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4">
+            <span class="text-[12px] font-medium block" style="color: var(--color-text-muted);">Total Instructors</span>
+            <span id="kpi-total-instructors" class="font-display font-bold text-[24px] tabular-nums mt-1 block" style="color: var(--color-text-primary);">24</span>
+            <span class="text-[11.5px] font-medium mt-1 block" style="color: var(--color-info);">92% active faculty</span>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4">
+            <span class="text-[12px] font-medium block" style="color: var(--color-text-muted);">Total Active Courses</span>
+            <span id="kpi-active-courses" class="font-display font-bold text-[24px] tabular-nums mt-1 block" style="color: var(--color-text-primary);">18</span>
+            <span class="text-[11.5px] font-medium mt-1 block" style="color: var(--color-primary);">3 draft courses</span>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4">
+            <span class="text-[12px] font-medium block" style="color: var(--color-text-muted);">Total Enrollments</span>
+            <span id="kpi-total-enrollments" class="font-display font-bold text-[24px] tabular-nums mt-1 block" style="color: var(--color-text-primary);">1,284</span>
+            <span class="text-[11.5px] font-medium mt-1 block" style="color: var(--color-success);">+94 this week</span>
+          </div>
+
+          <div class="surface-card rounded-2xl p-4">
+            <div class="flex items-center justify-between">
+              <span class="text-[12px] font-medium" style="color: var(--color-text-muted);">Completion Rate</span>
+              <span class="font-mono font-bold text-[15px] tabular-nums" style="color: var(--color-success);">78.4%</span>
+            </div>
+            <div class="mt-2.5 h-2 w-full rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+              <div class="h-full rounded-full" style="width: 78.4%; background-color: var(--color-success);"></div>
+            </div>
+            <span class="text-[11.5px] mt-2 block" style="color: var(--color-text-muted);">Target benchmark: 75%</span>
+          </div>
+        </div>
+
+        <!-- Middle Row: Learner Activity Chart (7 cols) + Pending Approvals (5 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Learner Activity SVG Chart -->
+          <div class="lg:col-span-7 surface-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Learner Activity &amp; Lesson Completions</h2>
+                <p class="text-[12.5px]" style="color: var(--color-text-muted);">Daily active learners vs. completed modules (Last 7 Days)</p>
+              </div>
+              <div class="flex items-center gap-3 text-[12px]">
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-[#2563EB]"></span>Active Learners</span>
+                <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-xs bg-[#16A34A]"></span>Completions</span>
+              </div>
+            </div>
+
+            <div class="w-full overflow-x-auto">
+              <svg class="w-full h-52 min-w-[460px]" viewBox="0 0 600 200" fill="none">
+                <!-- Horizontal Gridlines -->
+                <line x1="40" y1="25" x2="580" y2="25" stroke="var(--color-border)" stroke-dasharray="3 3" />
+                <line x1="40" y1="70" x2="580" y2="70" stroke="var(--color-border)" stroke-dasharray="3 3" />
+                <line x1="40" y1="115" x2="580" y2="115" stroke="var(--color-border)" stroke-dasharray="3 3" />
+                <line x1="40" y1="160" x2="580" y2="160" stroke="var(--color-border)" />
+
+                <!-- Y-Axis Labels -->
+                <text x="10" y="29" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">400</text>
+                <text x="10" y="74" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">300</text>
+                <text x="10" y="119" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">200</text>
+                <text x="10" y="164" fill="var(--color-text-muted)" font-size="10" font-family="JetBrains Mono">100</text>
+
+                <!-- Bars (Mon-Sun) -->
+                <g>
+                  <rect x="65" y="55" width="22" height="105" rx="4" fill="#2563EB" />
+                  <rect x="91" y="92" width="22" height="68" rx="4" fill="#16A34A" />
+                  <text x="76" y="180" fill="var(--color-text-muted)" font-size="11">Mon</text>
+                </g>
+                <g>
+                  <rect x="140" y="42" width="22" height="118" rx="4" fill="#2563EB" />
+                  <rect x="166" y="80" width="22" height="80" rx="4" fill="#16A34A" />
+                  <text x="151" y="180" fill="var(--color-text-muted)" font-size="11">Tue</text>
+                </g>
+                <g>
+                  <rect x="215" y="34" width="22" height="126" rx="4" fill="#2563EB" />
+                  <rect x="241" y="74" width="22" height="86" rx="4" fill="#16A34A" />
+                  <text x="226" y="180" fill="var(--color-text-muted)" font-size="11">Wed</text>
+                </g>
+                <g>
+                  <rect x="290" y="48" width="22" height="112" rx="4" fill="#2563EB" />
+                  <rect x="316" y="85" width="22" height="75" rx="4" fill="#16A34A" />
+                  <text x="301" y="180" fill="var(--color-text-muted)" font-size="11">Thu</text>
+                </g>
+                <g>
+                  <rect x="365" y="28" width="22" height="132" rx="4" fill="#2563EB" />
+                  <rect x="391" y="64" width="22" height="96" rx="4" fill="#16A34A" />
+                  <text x="376" y="180" fill="var(--color-text-muted)" font-size="11">Fri</text>
+                </g>
+                <g>
+                  <rect x="440" y="78" width="22" height="82" rx="4" fill="#2563EB" />
+                  <rect x="466" y="108" width="22" height="52" rx="4" fill="#16A34A" />
+                  <text x="451" y="180" fill="var(--color-text-muted)" font-size="11">Sat</text>
+                </g>
+                <g>
+                  <rect x="515" y="68" width="22" height="92" rx="4" fill="#2563EB" />
+                  <rect x="541" y="98" width="22" height="62" rx="4" fill="#16A34A" />
+                  <text x="526" y="180" fill="var(--color-text-muted)" font-size="11">Sun</text>
+                </g>
+              </svg>
+            </div>
+          </div>
+
+          <!-- Pending Approvals & Actions -->
+          <div class="lg:col-span-5 surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <div>
+                  <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Pending Approvals</h2>
+                  <p class="text-[12.5px]" style="color: var(--color-text-muted);">Enrollment requests &amp; grade sign-offs</p>
+                </div>
+                <span id="dashPendingPill" class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold pill-warning">3 Pending</span>
+              </div>
+
+              <div id="dashPendingApprovalsList" class="space-y-2.5">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <button onclick="navigateTo('enrollments')" class="w-full py-2 rounded-xl btn-secondary text-[12.5px] cursor-pointer">
+              Open Full Approval Queue →
+            </button>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Course Performance Overview (6 cols) + Recent Activities & Upcoming Deadlines (6 cols) -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <!-- Course Performance Overview -->
+          <div class="lg:col-span-6 surface-card rounded-2xl overflow-hidden">
+            <div class="px-5 py-4 flex items-center justify-between" style="border-bottom: 1px solid var(--color-border);">
+              <h2 class="font-display font-bold text-[15.5px]" style="color: var(--color-text-primary);">Course Performance Overview</h2>
+              <button onclick="navigateTo('courses')" class="text-[12.5px] font-semibold cursor-pointer" style="color: var(--color-primary);">All Courses →</button>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-[13px]">
+                <thead>
+                  <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                    <th class="py-2.5 px-5">Course</th>
+                    <th class="py-2.5 px-4">Enrolled</th>
+                    <th class="py-2.5 px-5">Completion</th>
+                  </tr>
+                </thead>
+                <tbody id="dashCoursePerfBody" class="divide-y" style="border-color: var(--color-border);">
+                  <!-- Populated by JS -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Recent Activities + Upcoming Deadlines -->
+          <div class="lg:col-span-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div class="surface-card rounded-2xl p-5 space-y-3">
+              <h3 class="font-display font-bold text-[15px]" style="color: var(--color-text-primary);">Recent Activities</h3>
+              <div id="dashRecentActivities" class="space-y-3 text-[12.5px]">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+
+            <div class="surface-card rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h3 class="font-display font-bold text-[15px]" style="color: var(--color-text-primary);">Upcoming Deadlines</h3>
+                <span class="w-2 h-2 rounded-full bg-[#D97706]"></span>
+              </div>
+              <div id="dashUpcomingDeadlines" class="space-y-3 text-[12.5px]">
+                <!-- Populated by JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 2: USER MANAGEMENT
+           =================================================================== -->
+      <section id="screen-users" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">User Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Manage Organization Admins, Instructors, and Learners within your organization.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <button onclick="openModal('modal-bulk-csv')" class="h-9 px-3.5 rounded-xl btn-secondary text-[13px] cursor-pointer">
+              Bulk Import (CSV/Excel)
+            </button>
+            <button onclick="openModal('modal-add-user')" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">
+              + Add User
+            </button>
+          </div>
+        </div>
+
+        <!-- Search & Filter Bar -->
+        <div class="surface-card rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <input id="userSearchInput" type="text" oninput="renderUsersTable()" placeholder="Search by name, email, or department..." class="flex-1 h-9 px-3.5 rounded-xl input-field text-[13px]" />
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="userRoleFilter" onchange="renderUsersTable()" class="h-9 px-3 rounded-xl input-field text-[13px]">
+              <option value="ALL">All Roles</option>
+              <option value="Organization Admin">Organization Admin</option>
+              <option value="Instructor">Instructor</option>
+              <option value="Learner">Learner</option>
+            </select>
+            <select id="userStatusFilter" onchange="renderUsersTable()" class="h-9 px-3 rounded-xl input-field text-[13px]">
+              <option value="ALL">All Statuses</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Users Directory Table -->
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3.5 px-5">User</th>
+                  <th class="py-3.5 px-4">Role</th>
+                  <th class="py-3.5 px-4">Department</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-4">Last Active</th>
+                  <th class="py-3.5 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="usersTableBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 3: INSTRUCTOR MANAGEMENT
+           =================================================================== -->
+      <section id="screen-instructors" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Instructor Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Invite faculty, monitor workload utilization, assign courses, and review learner feedback.</p>
+          </div>
+          <button onclick="openModal('modal-invite-instructor')" class="h-9 px-4 rounded-xl btn-primary text-[13px] self-start sm:self-auto cursor-pointer">
+            + Invite Instructor
+          </button>
+        </div>
+
+        <div id="instructorsGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 4: COURSE MANAGEMENT
+           =================================================================== -->
+      <section id="screen-courses" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Course Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Create, publish, categorize, set prerequisites, and assign instructors to courses.</p>
+          </div>
+          <button onclick="openModal('modal-create-course')" class="h-9 px-4 rounded-xl btn-primary text-[13px] self-start sm:self-auto cursor-pointer">
+            + Create Course
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="surface-card rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+          <input id="courseSearchInput" type="text" oninput="renderCoursesTable()" placeholder="Search course title or code..." class="flex-1 h-9 px-3.5 rounded-xl input-field text-[13px]" />
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="courseCategoryFilter" onchange="renderCoursesTable()" class="h-9 px-3 rounded-xl input-field text-[13px]">
+              <option value="ALL">All Categories</option>
+              <option value="Cloud & AI">Cloud &amp; AI</option>
+              <option value="Cybersecurity">Cybersecurity</option>
+              <option value="Data Engineering">Data Engineering</option>
+              <option value="Leadership">Leadership</option>
+            </select>
+            <select id="courseStatusFilter" onchange="renderCoursesTable()" class="h-9 px-3 rounded-xl input-field text-[13px]">
+              <option value="ALL">All Statuses</option>
+              <option value="Published">Published</option>
+              <option value="Draft">Draft</option>
+              <option value="Archived">Archived</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3.5 px-5">Course &amp; Prerequisites</th>
+                  <th class="py-3.5 px-4">Category</th>
+                  <th class="py-3.5 px-4">Instructor</th>
+                  <th class="py-3.5 px-4">Duration &amp; Visibility</th>
+                  <th class="py-3.5 px-4">Enrollments</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-5 text-right">Manage</th>
+                </tr>
+              </thead>
+              <tbody id="coursesTableBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 5: LEARNING CONTENT MANAGEMENT
+           =================================================================== -->
+      <section id="screen-content" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Learning Content Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Organize modules, upload videos/PDFs/slides, add external links, reorder lessons, and track usage.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="contentCourseSelect" onchange="renderContentBuilder()" class="h-9 px-3.5 rounded-xl input-field text-[13px] font-medium">
+              <!-- Populated by JS -->
+            </select>
+            <button onclick="openModal('modal-add-content')" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">
+              + Add Lesson / Material
+            </button>
+          </div>
+        </div>
+
+        <div id="contentModulesContainer" class="space-y-5">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 6: ENROLLMENT MANAGEMENT
+           =================================================================== -->
+      <section id="screen-enrollments" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Enrollment Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Enroll individuals or cohort groups, manage deadlines, and approve self-enrollment requests.</p>
+          </div>
+          <button onclick="openModal('modal-enroll-learners')" class="h-9 px-4 rounded-xl btn-primary text-[13px] self-start sm:self-auto cursor-pointer">
+            + Enroll Learners / Group
+          </button>
+        </div>
+
+        <!-- Pending Enrollment Requests -->
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4 flex items-center justify-between" style="border-bottom: 1px solid var(--color-border);">
+            <div class="flex items-center gap-2">
+              <h2 class="font-display font-bold text-[15.5px]" style="color: var(--color-text-primary);">Pending Enrollment Requests</h2>
+              <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold pill-warning">Approval Required</span>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3 px-5">Learner</th>
+                  <th class="py-3 px-4">Requested Course</th>
+                  <th class="py-3 px-4">Requested Date</th>
+                  <th class="py-3 px-5 text-right">Decision</th>
+                </tr>
+              </thead>
+              <tbody id="pendingEnrollmentsBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Active Enrollment Records -->
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4" style="border-bottom: 1px solid var(--color-border);">
+            <h2 class="font-display font-bold text-[15.5px]" style="color: var(--color-text-primary);">Active Enrollment Records</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3 px-5">Learner / Group</th>
+                  <th class="py-3 px-4">Course</th>
+                  <th class="py-3 px-4">Enrolled On</th>
+                  <th class="py-3 px-4">Deadline</th>
+                  <th class="py-3 px-4">Status</th>
+                  <th class="py-3 px-5 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody id="activeEnrollmentsBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 7: LEARNING PROGRESS MANAGEMENT
+           =================================================================== -->
+      <section id="screen-progress" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Learning Progress Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Track completed vs. pending lessons, time spent learning, and flag inactive learners.</p>
+          </div>
+          <button onclick="showToast('Exported Learning Progress CSV report')" class="h-9 px-4 rounded-xl btn-secondary text-[13px] self-start sm:self-auto cursor-pointer">
+            Export Progress Report (CSV)
+          </button>
+        </div>
+
+        <!-- Filters -->
+        <div class="surface-card rounded-2xl p-4 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <input id="progressSearchInput" type="text" oninput="renderProgressTable()" placeholder="Filter by learner name..." class="flex-1 h-9 px-3.5 rounded-xl input-field text-[13px]" />
+          <select id="progressCourseFilter" onchange="renderProgressTable()" class="h-9 px-3 rounded-xl input-field text-[13px]">
+            <option value="ALL">All Courses</option>
+            <option value="CS-402">CS-402: Cloud &amp; AI Systems</option>
+            <option value="SE-218">SE-218: Zero-Trust Security</option>
+            <option value="DE-305">DE-305: Real-Time Data Pipelines</option>
+          </select>
+          <select id="progressStatusFilter" onchange="renderProgressTable()" class="h-9 px-3 rounded-xl input-field text-[13px]">
+            <option value="ALL">All Progress States</option>
+            <option value="On Track">On Track</option>
+            <option value="Completed">Completed</option>
+            <option value="Inactive">Inactive Learner (&gt;14d)</option>
+          </select>
+        </div>
+
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3.5 px-5">Learner</th>
+                  <th class="py-3.5 px-4">Course</th>
+                  <th class="py-3.5 px-4">Lessons (Done / Pending)</th>
+                  <th class="py-3.5 px-4">Time Spent</th>
+                  <th class="py-3.5 px-4">Completion</th>
+                  <th class="py-3.5 px-4">Activity Status</th>
+                  <th class="py-3.5 px-5 text-right">History</th>
+                </tr>
+              </thead>
+              <tbody id="progressTableBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 8: ASSESSMENT MANAGEMENT
+           =================================================================== -->
+      <section id="screen-assessments" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Assessment Management</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Create quizzes and exams, configure pass marks, attempts, schedules, and manage question banks.</p>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <button onclick="toggleAssessmentTab('bank')" id="btn-tab-bank" class="h-9 px-3.5 rounded-xl btn-secondary text-[13px] cursor-pointer">
+              Question Bank (48)
+            </button>
+            <button onclick="openModal('modal-create-assessment')" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">
+              + Create Assessment
+            </button>
+          </div>
+        </div>
+
+        <!-- Sub-tabs: Assessments List vs Question Bank -->
+        <div class="flex items-center gap-4 border-b" style="border-color: var(--color-border);">
+          <button id="assess-sub-list" onclick="toggleAssessmentTab('list')" class="pb-2.5 text-[13.5px] font-semibold border-b-2 cursor-pointer" style="border-color: var(--color-primary); color: var(--color-primary);">
+            Scheduled Assessments
+          </button>
+          <button id="assess-sub-bank" onclick="toggleAssessmentTab('bank')" class="pb-2.5 text-[13.5px] font-semibold border-b-2 cursor-pointer" style="border-color: transparent; color: var(--color-text-muted);">
+            Organization Question Bank
+          </button>
+        </div>
+
+        <!-- Panel A: Assessments Table -->
+        <div id="assessment-panel-list" class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3.5 px-5">Assessment Title</th>
+                  <th class="py-3.5 px-4">Course</th>
+                  <th class="py-3.5 px-4">Marks / Pass %</th>
+                  <th class="py-3.5 px-4">Duration &amp; Attempts</th>
+                  <th class="py-3.5 px-4">Schedule</th>
+                  <th class="py-3.5 px-5 text-right">Submissions</th>
+                </tr>
+              </thead>
+              <tbody id="assessmentsTableBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Panel B: Question Bank -->
+        <div id="assessment-panel-bank" class="hidden surface-card rounded-2xl p-5 space-y-4">
+          <div class="flex items-center justify-between">
+            <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Reusable Question Bank</h2>
+            <button onclick="showToast('Added new MCQ item to Question Bank')" class="h-8 px-3 rounded-lg btn-primary text-[12px] cursor-pointer">+ Add Question</button>
+          </div>
+          <div id="questionBankList" class="space-y-2.5 text-[13px]">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 9: EVALUATION & GRADING
+           =================================================================== -->
+      <section id="screen-evaluation" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Evaluation &amp; Grading</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Review learner submissions, verify instructor grading activity, publish results, or allow re-evaluation.</p>
+          </div>
+          <button onclick="publishAllGradedResults()" class="h-9 px-4 rounded-xl btn-primary text-[13px] self-start sm:self-auto cursor-pointer">
+            Publish Verified Results
+          </button>
+        </div>
+
+        <!-- Grading Criteria & Instructor Activity Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div class="surface-card rounded-2xl p-4">
+            <span class="font-mono text-[11px] uppercase" style="color: var(--color-text-muted);">Passing Threshold</span>
+            <p class="font-display font-bold text-[18px] mt-1" style="color: var(--color-text-primary);">70% Minimum Score</p>
+            <span class="text-[12px]" style="color: var(--color-text-muted);">Distinction awarded at ≥ 90%</span>
+          </div>
+          <div class="surface-card rounded-2xl p-4">
+            <span class="font-mono text-[11px] uppercase" style="color: var(--color-text-muted);">Instructor Grading SLA</span>
+            <p class="font-display font-bold text-[18px] mt-1" style="color: var(--color-success);">18.4 hrs Avg Turnaround</p>
+            <span class="text-[12px]" style="color: var(--color-text-muted);">Dr. Vikram Sethi · 34 graded this week</span>
+          </div>
+          <div class="surface-card rounded-2xl p-4">
+            <span class="font-mono text-[11px] uppercase" style="color: var(--color-text-muted);">Re-evaluation Policy</span>
+            <p class="font-display font-bold text-[18px] mt-1" style="color: var(--color-primary);">Enabled (1 Request / Exam)</p>
+            <span class="text-[12px]" style="color: var(--color-text-muted);">Admin &amp; Lead Instructor sign-off</span>
+          </div>
+        </div>
+
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3.5 px-5">Learner</th>
+                  <th class="py-3.5 px-4">Assessment / Lab</th>
+                  <th class="py-3.5 px-4">Evaluator</th>
+                  <th class="py-3.5 px-4">Score</th>
+                  <th class="py-3.5 px-4">Result Status</th>
+                  <th class="py-3.5 px-5 text-right">Actions</th>
+                </tr>
+              </thead>
+              <tbody id="evaluationTableBody" class="divide-y" style="border-color: var(--color-border);">
+                <!-- Populated by JS -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 10: ANALYTICS & REPORTS
+           =================================================================== -->
+      <section id="screen-analytics" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Analytics &amp; Reports</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Organization-wide learning performance, engagement trends, and exportable compliance reports.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <select id="analyticsDateRange" onchange="showToast('Updated report range: ' + this.value)" class="h-9 px-3 rounded-xl input-field text-[13px]">
+              <option>Last 30 Days</option>
+              <option>Last 7 Days</option>
+              <option>Current Quarter (Q4 2026)</option>
+              <option>Year to Date</option>
+            </select>
+            <button onclick="showToast('Exported Analytics Report as CSV')" class="h-9 px-3.5 rounded-xl btn-secondary text-[13px] cursor-pointer">Export CSV</button>
+            <button onclick="showToast('Generated Executive PDF Report')" class="h-9 px-3.5 rounded-xl btn-primary text-[13px] cursor-pointer">Export PDF</button>
+          </div>
+        </div>
+
+        <!-- 2-Column Analytical Visuals -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Active vs Inactive Learners -->
+          <div class="surface-card rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Active vs. Inactive Learners</h2>
+              <span class="font-mono text-[12px] pill-success px-2.5 py-0.5 rounded-full">91.4% Active</span>
+            </div>
+            <div class="flex items-center gap-6 pt-2">
+              <svg class="w-36 h-36 shrink-0" viewBox="0 0 120 120">
+                <circle cx="60" cy="60" r="46" fill="none" stroke="var(--color-border)" stroke-width="14" />
+                <circle cx="60" cy="60" r="46" fill="none" stroke="#16A34A" stroke-width="14" stroke-dasharray="264 289" transform="rotate(-90 60 60)" />
+                <circle cx="60" cy="60" r="46" fill="none" stroke="#DC2626" stroke-width="14" stroke-dasharray="25 289" stroke-dashoffset="-264" transform="rotate(-90 60 60)" />
+                <text x="60" y="64" text-anchor="middle" fill="var(--color-text-primary)" font-family="Plus Jakarta Sans" font-weight="700" font-size="16">420</text>
+              </svg>
+              <div class="space-y-3 flex-1 text-[13px]">
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#16A34A]"></span>Active (&lt;7 days)</span>
+                  <strong class="font-mono tabular-nums" style="color: var(--color-text-primary);">384</strong>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#D97706]"></span>Low Activity (7–14d)</span>
+                  <strong class="font-mono tabular-nums" style="color: var(--color-text-primary);">22</strong>
+                </div>
+                <div class="flex items-center justify-between">
+                  <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-[#DC2626]"></span>Inactive (&gt;14 days)</span>
+                  <strong class="font-mono tabular-nums" style="color: var(--color-error);">14</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Course Engagement & Instructor Performance -->
+          <div class="surface-card rounded-2xl p-5 space-y-4">
+            <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Course Engagement &amp; Completion Breakdown</h2>
+            <div class="space-y-3.5 text-[13px]">
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium" style="color: var(--color-text-primary);">CS-402 · Distributed Cloud &amp; AI Systems</span>
+                  <span class="font-mono font-semibold" style="color: var(--color-success);">86%</span>
+                </div>
+                <div class="h-2 w-full rounded-full" style="background-color: var(--color-bg-subtle);"><div class="h-full rounded-full bg-[#16A34A]" style="width: 86%;"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium" style="color: var(--color-text-primary);">SE-218 · Zero-Trust Security Architecture</span>
+                  <span class="font-mono font-semibold" style="color: var(--color-primary);">79%</span>
+                </div>
+                <div class="h-2 w-full rounded-full" style="background-color: var(--color-bg-subtle);"><div class="h-full rounded-full bg-[#2563EB]" style="width: 79%;"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between mb-1">
+                  <span class="font-medium" style="color: var(--color-text-primary);">DE-305 · Real-Time Streaming Pipelines</span>
+                  <span class="font-mono font-semibold" style="color: var(--color-warning);">68%</span>
+                </div>
+                <div class="h-2 w-full rounded-full" style="background-color: var(--color-bg-subtle);"><div class="h-full rounded-full bg-[#D97706]" style="width: 68%;"></div></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 11: NOTIFICATION MANAGEMENT
+           =================================================================== -->
+      <section id="screen-notifications" class="screen-panel hidden space-y-6">
+        <div>
+          <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Notification Management</h1>
+          <p class="text-[13.5px]" style="color: var(--color-text-muted);">Broadcast organization announcements, configure automated deadline reminders, and audit notification history.</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <!-- Announcement Composer -->
+          <div class="lg:col-span-7 surface-card rounded-2xl p-6 space-y-4">
+            <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Send Organization Announcement</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Target Audience</label>
+                <select id="notifAudienceSelect" class="w-full h-9 px-3 rounded-xl input-field text-[13px]">
+                  <option>All Organization Users (444)</option>
+                  <option>Learners Only (420)</option>
+                  <option>Instructors Only (24)</option>
+                  <option>Course: CS-402 Enrolled Cohort</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Notification Type</label>
+                <select id="notifTypeSelect" class="w-full h-9 px-3 rounded-xl input-field text-[13px]">
+                  <option>General Announcement</option>
+                  <option>Assessment Deadline Reminder</option>
+                  <option>Course Schedule Update</option>
+                  <option>System Maintenance Notice</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[12px] font-medium mb-1">Subject</label>
+              <input id="notifSubjectInput" type="text" placeholder="e.g., Q4 Assessment Window & Lab Sandbox Maintenance" class="w-full h-9 px-3.5 rounded-xl input-field text-[13px]" />
+            </div>
+            <div>
+              <label class="block text-[12px] font-medium mb-1">Message</label>
+              <textarea id="notifMessageInput" rows="3" placeholder="Write your announcement message..." class="w-full p-3.5 rounded-xl input-field text-[13px]"></textarea>
+            </div>
+            <div class="flex justify-end">
+              <button onclick="sendAnnouncementNotification()" class="h-9 px-5 rounded-xl btn-primary text-[13px] cursor-pointer">
+                Broadcast Notification
+              </button>
+            </div>
+          </div>
+
+          <!-- Automated Trigger Preferences -->
+          <div class="lg:col-span-5 surface-card rounded-2xl p-6 space-y-4">
+            <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Automated Notification Rules</h2>
+            <div class="space-y-3 text-[13px]">
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <span>Enrollment Confirmation Alerts</span>
+                <input type="checkbox" checked onchange="showToast('Updated enrollment notification rule')" class="accent-[#2563EB] w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <span>48-Hour Assessment Deadline Reminders</span>
+                <input type="checkbox" checked onchange="showToast('Updated deadline reminder rule')" class="accent-[#2563EB] w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <span>Course Content Publication Notices</span>
+                <input type="checkbox" checked onchange="showToast('Updated course update rule')" class="accent-[#2563EB] w-4 h-4" />
+              </label>
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <span>Inactive Learner Nudges (14 Days)</span>
+                <input type="checkbox" checked onchange="showToast('Updated inactivity nudge rule')" class="accent-[#2563EB] w-4 h-4" />
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- Notification History -->
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4" style="border-bottom: 1px solid var(--color-border);">
+            <h2 class="font-display font-bold text-[15.5px]" style="color: var(--color-text-primary);">Notification History</h2>
+          </div>
+          <div id="notificationHistoryList" class="divide-y text-[13px]" style="border-color: var(--color-border);">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 12: ORGANIZATION SETTINGS
+           =================================================================== -->
+      <section id="screen-settings" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Organization Settings</h1>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Configure organization profile, branding, localization, access rules, and password policies.</p>
+          </div>
+          <button onclick="saveOrganizationSettings()" class="h-9 px-5 rounded-xl btn-primary text-[13px] self-start sm:self-auto cursor-pointer">
+            Save Organization Settings
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <!-- Profile & Branding -->
+          <div class="surface-card rounded-2xl p-6 space-y-4">
+            <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Organization Profile &amp; Branding</h2>
+            <div>
+              <label class="block text-[12px] font-medium mb-1">Organization Name</label>
+              <input id="settingsOrgNameInput" type="text" value="Apex Tech Institute" class="w-full h-9 px-3.5 rounded-xl input-field text-[13px]" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Contact Email</label>
+                <input type="email" value="admin@apextech.edu" class="w-full h-9 px-3.5 rounded-xl input-field text-[13px]" />
+              </div>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Support Phone</label>
+                <input type="text" value="+91 422 248 9100" class="w-full h-9 px-3.5 rounded-xl input-field text-[13px]" />
+              </div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Time Zone</label>
+                <select class="w-full h-9 px-3 rounded-xl input-field text-[13px]">
+                  <option>(UTC+05:30) Asia/Kolkata (IST)</option>
+                  <option>(UTC+00:00) Europe/London (GMT)</option>
+                  <option>(UTC-05:00) America/New_York (EST)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[12px] font-medium mb-1">Default Language</label>
+                <select class="w-full h-9 px-3 rounded-xl input-field text-[13px]">
+                  <option>English (US / International)</option>
+                  <option>English (UK)</option>
+                  <option>Hindi</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Access & Security Policies -->
+          <div class="surface-card rounded-2xl p-6 space-y-4">
+            <h2 class="font-display font-bold text-[16px]" style="color: var(--color-text-primary);">Learning Preferences &amp; Security Policies</h2>
+            <div class="space-y-3 text-[13px]">
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <div>
+                  <span class="font-medium block" style="color: var(--color-text-primary);">Require Admin Approval for Self-Enrollment</span>
+                  <span class="text-[11.5px]" style="color: var(--color-text-muted);">Routes learner course requests to Enrollments queue</span>
+                </div>
+                <input type="checkbox" checked class="accent-[#2563EB] w-4 h-4" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <div>
+                  <span class="font-medium block" style="color: var(--color-text-primary);">Enable Course Learner Feedback</span>
+                  <span class="text-[11.5px]" style="color: var(--color-text-muted);">Displays post-course ratings on Instructor profiles</span>
+                </div>
+                <input type="checkbox" checked class="accent-[#2563EB] w-4 h-4" />
+              </label>
+
+              <label class="flex items-center justify-between p-3 rounded-xl border cursor-pointer" style="border-color: var(--color-border);">
+                <div>
+                  <span class="font-medium block" style="color: var(--color-text-primary);">Enforce Strong Password &amp; 90-Day Rotation</span>
+                  <span class="text-[11.5px]" style="color: var(--color-text-muted);">Minimum 12 characters with mixed case &amp; symbols</span>
+                </div>
+                <input type="checkbox" checked class="accent-[#2563EB] w-4 h-4" />
+              </label>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================================================================
+           SCREEN 13: SUBSCRIPTION & BILLING (V1 VIEW-ONLY SCOPE)
+           =================================================================== -->
+      <section id="screen-billing" class="screen-panel hidden space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="font-display font-bold text-[24px] tracking-tight" style="color: var(--color-text-primary);">Subscription &amp; Billing</h1>
+              <span class="px-2.5 py-0.5 rounded-full font-mono text-[11px] font-semibold pill-primary">V1 View-Only</span>
+            </div>
+            <p class="text-[13.5px]" style="color: var(--color-text-muted);">Monitor organization seat capacity, active course limits, renewal dates, and past invoices.</p>
+          </div>
+          <button onclick="openModal('modal-request-upgrade')" class="h-9 px-4 rounded-xl btn-primary text-[13px] self-start sm:self-auto cursor-pointer">
+            Request Plan Upgrade
+          </button>
+        </div>
+
+        <!-- Current Plan & Resource Meters -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          <div class="surface-card rounded-2xl p-6 space-y-3" style="border-top: 3px solid var(--color-admin-navy);">
+            <span class="font-mono text-[11px] uppercase tracking-wider" style="color: var(--color-primary);">Current Plan</span>
+            <h2 class="font-display font-bold text-[22px]" style="color: var(--color-text-primary);">Enterprise Organization</h2>
+            <p class="text-[13px]" style="color: var(--color-text-muted);">Annual Institutional License · All 13 Core LMS Modules Included</p>
+            <div class="pt-2 flex items-center justify-between text-[12.5px]">
+              <span style="color: var(--color-text-muted);">Renewal Date:</span>
+              <span class="px-2.5 py-0.5 rounded-full font-mono font-semibold pill-warning">Oct 01, 2027</span>
+            </div>
+          </div>
+
+          <div class="surface-card rounded-2xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[13px] font-medium" style="color: var(--color-text-muted);">Licensed User Seats</span>
+              <span class="font-mono font-bold text-[15px]" style="color: var(--color-text-primary);">444 / 500</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+              <div class="h-full rounded-full bg-[#2563EB]" style="width: 88.8%;"></div>
+            </div>
+            <p class="text-[12px]" style="color: var(--color-text-muted);">56 seats remaining before tier limit</p>
+          </div>
+
+          <div class="surface-card rounded-2xl p-6 space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-[13px] font-medium" style="color: var(--color-text-muted);">Active Course Limit</span>
+              <span class="font-mono font-bold text-[15px]" style="color: var(--color-text-primary);">18 / 50</span>
+            </div>
+            <div class="h-2.5 w-full rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+              <div class="h-full rounded-full bg-[#16A34A]" style="width: 36%;"></div>
+            </div>
+            <p class="text-[12px]" style="color: var(--color-text-muted);">32 active course slots available</p>
+          </div>
+        </div>
+
+        <!-- Billing History Table -->
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="px-5 py-4" style="border-bottom: 1px solid var(--color-border);">
+            <h2 class="font-display font-bold text-[15.5px]" style="color: var(--color-text-primary);">Billing &amp; Invoice History</h2>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-[13px]">
+              <thead>
+                <tr class="font-mono text-[11px] uppercase" style="background-color: var(--color-bg-subtle); color: var(--color-text-muted); border-bottom: 1px solid var(--color-border);">
+                  <th class="py-3.5 px-5">Invoice ID</th>
+                  <th class="py-3.5 px-4">Billing Date</th>
+                  <th class="py-3.5 px-4">Plan Period</th>
+                  <th class="py-3.5 px-4">Amount</th>
+                  <th class="py-3.5 px-4">Status</th>
+                  <th class="py-3.5 px-5 text-right">Invoice</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y" style="border-color: var(--color-border);">
+                <tr>
+                  <td class="py-3.5 px-5 font-mono font-semibold" style="color: var(--color-text-primary);">INV-2026-1001</td>
+                  <td class="py-3.5 px-4">Oct 01, 2026</td>
+                  <td class="py-3.5 px-4">Oct 2026 – Sep 2027 (Annual)</td>
+                  <td class="py-3.5 px-4 font-mono font-semibold">$4,800.00</td>
+                  <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold pill-success">Paid</span></td>
+                  <td class="py-3.5 px-5 text-right"><button onclick="showToast('Downloaded Invoice INV-2026-1001.pdf')" class="text-[12.5px] font-semibold cursor-pointer" style="color: var(--color-primary);">Download PDF</button></td>
+                </tr>
+                <tr>
+                  <td class="py-3.5 px-5 font-mono font-semibold" style="color: var(--color-text-primary);">INV-2025-1001</td>
+                  <td class="py-3.5 px-4">Oct 01, 2025</td>
+                  <td class="py-3.5 px-4">Oct 2025 – Sep 2026 (Annual)</td>
+                  <td class="py-3.5 px-4 font-mono font-semibold">$4,200.00</td>
+                  <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold pill-success">Paid</span></td>
+                  <td class="py-3.5 px-5 text-right"><button onclick="showToast('Downloaded Invoice INV-2025-1001.pdf')" class="text-[12.5px] font-semibold cursor-pointer" style="color: var(--color-primary);">Download PDF</button></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- =======================================================================
+       SLIDE-OVER PALETTE SPEC DRAWER
+       ======================================================================= -->
+  <div id="paletteBackdrop" onclick="togglePaletteDrawer()" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-40 hidden"></div>
+  <aside id="paletteDrawer" class="fixed top-0 right-0 z-50 h-screen w-full max-w-md shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col"
+         style="background-color: var(--color-bg-surface); border-left: 1px solid var(--color-border);">
+    <div class="px-6 py-4 flex items-center justify-between" style="border-bottom: 1px solid var(--color-border);">
+      <div>
+        <span class="font-mono text-[10.5px] uppercase tracking-wider" style="color: var(--color-primary);">V1.0 Design Tokens</span>
+        <h2 class="font-display font-bold text-[18px]" style="color: var(--color-text-primary);">Organization Admin Palette</h2>
+      </div>
+      <button onclick="togglePaletteDrawer()" class="p-1.5 rounded-lg cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+    </div>
+    <div class="p-6 overflow-y-auto space-y-3 text-[12.5px]" id="paletteSwatchesList">
+      <!-- Populated by JS -->
+    </div>
+  </aside>
+
+  <!-- =======================================================================
+       SLIDE-OVER USER / LEARNER PROFILE & HISTORY DRAWER
+       ======================================================================= -->
+  <div id="detailDrawerBackdrop" onclick="closeDetailDrawer()" class="fixed inset-0 bg-slate-900/45 backdrop-blur-xs z-40 hidden"></div>
+  <aside id="detailDrawer" class="fixed top-0 right-0 z-50 h-screen w-full max-w-md shadow-2xl transform translate-x-full transition-transform duration-200 flex flex-col"
+         style="background-color: var(--color-bg-surface); border-left: 1px solid var(--color-border);">
+    <div class="px-6 py-4 flex items-center justify-between" style="border-bottom: 1px solid var(--color-border);">
+      <h2 id="detailDrawerTitle" class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">User Profile</h2>
+      <button onclick="closeDetailDrawer()" class="p-1.5 rounded-lg cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+    </div>
+    <div id="detailDrawerBody" class="p-6 overflow-y-auto space-y-5 text-[13px]">
+      <!-- Populated dynamically -->
+    </div>
+  </aside>
+
+  <!-- =======================================================================
+       INTERACTIVE MODALS (ADD USER, BULK CSV, INVITE INSTRUCTOR, CREATE COURSE,
+       ADD CONTENT, MATERIAL PREVIEW, ENROLL, CREATE ASSESSMENT, GRADE, UPGRADE, DELETE)
+       ======================================================================= -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-slate-900/55 backdrop-blur-xs items-center justify-center p-4">
+
+    <!-- MODAL: ADD / EDIT USER -->
+    <div id="modal-add-user" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 id="userModalHeading" class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Add Organization User</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Full Name</label>
+          <input id="newUserName" type="text" placeholder="e.g., Kavya Krishnan" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Work / Institutional Email</label>
+          <input id="newUserEmail" type="email" placeholder="kavya.k@apextech.edu" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Assign Role</label>
+            <select id="newUserRole" class="w-full h-9 px-3 rounded-xl input-field">
+              <option value="Learner">Learner</option>
+              <option value="Instructor">Instructor</option>
+              <option value="Organization Admin">Organization Admin</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Department</label>
+            <input id="newUserDept" type="text" value="Cloud Engineering" class="w-full h-9 px-3 rounded-xl input-field" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveNewUser()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Save User</button>
+      </div>
+    </div>
+
+    <!-- MODAL: BULK CSV IMPORT -->
+    <div id="modal-bulk-csv" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Bulk Import Users (CSV / Excel)</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="p-6 rounded-xl border-2 border-dashed text-center space-y-2" style="border-color: var(--color-primary-border); background-color: var(--color-primary-soft);">
+        <p class="font-semibold text-[13.5px]" style="color: var(--color-primary);">org_users_batch_nov2026.csv (Ready)</p>
+        <p class="text-[12px]" style="color: var(--color-text-muted);">Detected 2 valid records: 2 Learners · 0 validation errors</p>
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="executeBulkCsvImport()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Import 2 Users</button>
+      </div>
+    </div>
+
+    <!-- MODAL: INVITE INSTRUCTOR -->
+    <div id="modal-invite-instructor" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Invite Instructor</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Instructor Full Name</label>
+          <input id="invInstName" type="text" placeholder="Dr. Meera Krishnan" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Email Address</label>
+          <input id="invInstEmail" type="email" placeholder="meera.k@apextech.edu" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Primary Specialization</label>
+          <input id="invInstSpec" type="text" value="Distributed Systems & Cloud" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveInvitedInstructor()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Send Invite</button>
+      </div>
+    </div>
+
+    <!-- MODAL: CREATE COURSE -->
+    <div id="modal-create-course" class="modal-box hidden w-full max-w-lg rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Create New Course</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Course Code</label>
+            <input id="newCourseCode" type="text" value="CS-415" class="w-full h-9 px-3 rounded-xl input-field font-mono" />
+          </div>
+          <div class="col-span-2">
+            <label class="block font-medium mb-1">Course Title</label>
+            <input id="newCourseTitle" type="text" placeholder="e.g., Kubernetes Production Operations" class="w-full h-9 px-3 rounded-xl input-field" />
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Category</label>
+            <select id="newCourseCategory" class="w-full h-9 px-3 rounded-xl input-field">
+              <option value="Cloud & AI">Cloud &amp; AI</option>
+              <option value="Cybersecurity">Cybersecurity</option>
+              <option value="Data Engineering">Data Engineering</option>
+              <option value="Leadership">Leadership</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Assign Instructor</label>
+            <select id="newCourseInstructor" class="w-full h-9 px-3 rounded-xl input-field">
+              <option value="Dr. Vikram Sethi">Dr. Vikram Sethi</option>
+              <option value="Ananya Deshmukh">Ananya Deshmukh</option>
+              <option value="Rohan Kulkarni">Rohan Kulkarni</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Duration</label>
+            <input id="newCourseDuration" type="text" value="6 Weeks" class="w-full h-9 px-3 rounded-xl input-field" />
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Visibility</label>
+            <select id="newCourseVisibility" class="w-full h-9 px-3 rounded-xl input-field">
+              <option value="Org-Wide">Org-Wide</option>
+              <option value="Invite Only">Invite Only</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Prerequisite</label>
+            <input id="newCoursePrereq" type="text" value="None" class="w-full h-9 px-3 rounded-xl input-field" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveNewCourse()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Create Course</button>
+      </div>
+    </div>
+
+    <!-- MODAL: ADD LESSON / MATERIAL -->
+    <div id="modal-add-content" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Add Lesson / Learning Material</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Target Module</label>
+          <select id="newLessonModuleIdx" class="w-full h-9 px-3 rounded-xl input-field">
+            <option value="0">Module 01: Core Architecture Foundations</option>
+            <option value="1">Module 02: Production Deployment &amp; Scaling</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Lesson / Material Title</label>
+          <input id="newLessonTitle" type="text" placeholder="e.g., Raft Consensus Architecture Deck" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Material Type</label>
+            <select id="newLessonType" class="w-full h-9 px-3 rounded-xl input-field">
+              <option value="Video">Video Lecture</option>
+              <option value="PDF">PDF Document</option>
+              <option value="Presentation">Presentation Slides</option>
+              <option value="External Link">External Link</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Duration / Size</label>
+            <input id="newLessonMeta" type="text" value="18 mins" class="w-full h-9 px-3 rounded-xl input-field" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveNewLessonMaterial()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Add Material</button>
+      </div>
+    </div>
+
+    <!-- MODAL: MATERIAL PREVIEW -->
+    <div id="modal-preview-material" class="modal-box hidden w-full max-w-lg rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 id="previewMatTitle" class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Material Preview</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div id="previewMatBody" class="p-6 rounded-xl border text-center space-y-2" style="background-color: var(--color-bg-subtle); border-color: var(--color-border);">
+      </div>
+      <div class="flex justify-end">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Close Preview</button>
+      </div>
+    </div>
+
+    <!-- MODAL: ENROLL LEARNERS / GROUP -->
+    <div id="modal-enroll-learners" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Enroll Learner or Cohort Group</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Learner or Cohort Group</label>
+          <select id="enrollTargetInput" class="w-full h-9 px-3 rounded-xl input-field">
+            <option>Cohort Group: Autumn 2026 Cloud Engineers (32 Learners)</option>
+            <option>Aarav Nair (aarav.n@apextech.edu)</option>
+            <option>Meera Krishnan (meera.k@apextech.edu)</option>
+            <option>Siddharth Kulkarni (sid.k@apextech.edu)</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Target Course</label>
+          <select id="enrollCourseInput" class="w-full h-9 px-3 rounded-xl input-field">
+            <option>CS-402: Distributed Cloud &amp; AI Systems</option>
+            <option>SE-218: Zero-Trust Security Architecture</option>
+            <option>DE-305: Real-Time Data Pipelines</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Completion Deadline</label>
+          <input id="enrollDeadlineInput" type="date" value="2026-12-20" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveNewEnrollment()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Confirm Enrollment</button>
+      </div>
+    </div>
+
+    <!-- MODAL: CREATE ASSESSMENT -->
+    <div id="modal-create-assessment" class="modal-box hidden w-full max-w-lg rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Create Quiz / Assessment</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Assessment Title</label>
+          <input id="newAssessTitle" type="text" placeholder="e.g., Module 04 Consensus & Sharding Exam" class="w-full h-9 px-3 rounded-xl input-field" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Assigned Course</label>
+            <select id="newAssessCourse" class="w-full h-9 px-3 rounded-xl input-field">
+              <option>CS-402</option>
+              <option>SE-218</option>
+              <option>DE-305</option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Question Types</label>
+            <select class="w-full h-9 px-3 rounded-xl input-field">
+              <option>MCQ + True/False + Short Answer</option>
+              <option>Multiple Choice Only</option>
+              <option>Practical Case Evaluation</option>
+            </select>
+          </div>
+        </div>
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block font-medium mb-1">Total Marks / Pass %</label>
+            <input id="newAssessPass" type="text" value="100 / 70%" class="w-full h-9 px-3 rounded-xl input-field font-mono" />
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Duration</label>
+            <input id="newAssessDuration" type="text" value="45 mins" class="w-full h-9 px-3 rounded-xl input-field" />
+          </div>
+          <div>
+            <label class="block font-medium mb-1">Max Attempts</label>
+            <input id="newAssessAttempts" type="number" value="2" class="w-full h-9 px-3 rounded-xl input-field font-mono" />
+          </div>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveNewAssessment()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Schedule Assessment</button>
+      </div>
+    </div>
+
+    <!-- MODAL: GRADE / RE-EVALUATE SUBMISSION -->
+    <div id="modal-grade-submission" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 id="gradeModalHeading" class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Evaluate Submission</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Score (Out of 100)</label>
+          <input id="gradeScoreInput" type="number" min="0" max="100" value="88" class="w-full h-9 px-3 rounded-xl input-field font-mono" />
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Evaluator Remarks</label>
+          <textarea rows="3" class="w-full p-3 rounded-xl input-field">Strong architectural breakdown and accurate fault-tolerance invariants.</textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="saveSubmissionGrade()" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Save Grade</button>
+      </div>
+    </div>
+
+    <!-- MODAL: REQUEST PLAN UPGRADE (V1 VIEW-ONLY BILLING) -->
+    <div id="modal-request-upgrade" class="modal-box hidden w-full max-w-md rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <div class="flex items-center justify-between pb-2" style="border-bottom: 1px solid var(--color-border);">
+        <h3 class="font-display font-bold text-[17px]" style="color: var(--color-text-primary);">Request Plan Upgrade</h3>
+        <button onclick="closeAllModals()" class="cursor-pointer" style="color: var(--color-text-muted);">✕</button>
+      </div>
+      <div class="space-y-3 text-[13px]">
+        <div>
+          <label class="block font-medium mb-1">Desired Seat Tier</label>
+          <select class="w-full h-9 px-3 rounded-xl input-field">
+            <option>Enterprise 1,000 Seats + 100 Active Courses</option>
+            <option>Enterprise Unlimited Campus License</option>
+          </select>
+        </div>
+        <div>
+          <label class="block font-medium mb-1">Notes for Account Manager</label>
+          <textarea rows="2" class="w-full p-3 rounded-xl input-field" placeholder="Expected onboarding date or additional requirements..."></textarea>
+        </div>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="closeAllModals(); showToast('Upgrade inquiry submitted to TETRAVATE Account Team')" class="h-9 px-4 rounded-xl btn-primary text-[13px] cursor-pointer">Submit Request</button>
+      </div>
+    </div>
+
+    <!-- MODAL: DELETE CONFIRMATION -->
+    <div id="modal-confirm-delete" class="modal-box hidden w-full max-w-sm rounded-2xl p-6 space-y-4" style="background-color: var(--color-bg-surface); box-shadow: var(--shadow-modal); border: 1px solid var(--color-border);">
+      <h3 class="font-display font-bold text-[17px]" style="color: var(--color-error);">Confirm Removal</h3>
+      <p id="deleteConfirmText" class="text-[13px]" style="color: var(--color-text-body);">Are you sure you want to delete this record? This action cannot be undone.</p>
+      <div class="flex justify-end gap-2 pt-2">
+        <button onclick="closeAllModals()" class="h-9 px-4 rounded-xl btn-secondary text-[13px] cursor-pointer">Cancel</button>
+        <button onclick="executeConfirmedDelete()" class="h-9 px-4 rounded-xl btn-danger text-[13px] cursor-pointer">Delete</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toastBanner" class="hidden fixed bottom-5 right-5 z-50 items-center gap-2.5 px-4 py-3 rounded-xl text-[13px] font-medium text-white shadow-xl"
+       style="background-color: #0F172A; border: 1px solid #334155;">
+    <span class="w-2 h-2 rounded-full bg-[#16A34A]"></span>
+    <span id="toastMessage">Saved</span>
+  </div>
+
+  <!-- =====================================================================
+       ORGANIZATION ADMIN DATA STORE & INTERACTIVE ROUTER
+       ===================================================================== -->
+  <script>
+    const SCREEN_META = {
+      dashboard:     { group: 'MAIN', label: 'Dashboard Overview' },
+      users:         { group: 'ORGANIZATION MANAGEMENT', label: 'Users Directory' },
+      instructors:   { group: 'ORGANIZATION MANAGEMENT', label: 'Instructors & Workload' },
+      courses:       { group: 'ORGANIZATION MANAGEMENT', label: 'Course Management' },
+      content:       { group: 'ORGANIZATION MANAGEMENT', label: 'Learning Content' },
+      enrollments:   { group: 'ORGANIZATION MANAGEMENT', label: 'Enrollment Management' },
+      progress:      { group: 'LEARNING', label: 'Learning Progress' },
+      assessments:   { group: 'LEARNING', label: 'Assessments & Question Bank' },
+      evaluation:    { group: 'LEARNING', label: 'Evaluation & Grading' },
+      analytics:     { group: 'INSIGHTS', label: 'Analytics & Reports' },
+      notifications: { group: 'SYSTEM', label: 'Notification Management' },
+      settings:      { group: 'SYSTEM', label: 'Organization Settings' },
+      billing:       { group: 'SYSTEM', label: 'Subscription & Billing (V1 View-Only)' }
+    };
+
+    const PALETTE_TOKENS = [
+      { name: 'Prussian Navy (Admin)', hex: '#1E3A8A', role: 'Admin badge & sidebar brand header' },
+      { name: 'Royal Cobalt Blue', hex: '#2563EB', role: 'Primary CTAs & active nav indicator' },
+      { name: 'Deep Cobalt Hover', hex: '#1D4ED8', role: 'Button hover states' },
+      { name: 'Ice Cobalt Tint', hex: '#EFF6FF', role: 'Active sidebar pill & subtle tints' },
+      { name: 'Cool Alabaster Slate', hex: '#F4F6F9', role: 'Main workspace background canvas' },
+      { name: 'Pure White Surface', hex: '#FFFFFF', role: 'Cards, tables, sidebar, modals' },
+      { name: 'Midnight Navy Ink', hex: '#0F172A', role: 'Primary headings & KPI metrics' },
+      { name: 'Charcoal Slate Ink', hex: '#334155', role: 'Table rows & body copy' },
+      { name: 'Sage Emerald', hex: '#16A34A', role: 'Active status, passed & completion bars' },
+      { name: 'Warm Amber', hex: '#D97706', role: 'Pending approvals, drafts & renewals' },
+      { name: 'Crimson Alert', hex: '#DC2626', role: 'Inactive learners, failed & delete alerts' },
+      { name: 'Crisp Cerulean', hex: '#0284C7', role: 'Instructor role badges & system info' }
+    ];
+
+    // Mock Organization State
+    const orgState = {
+      theme: 'light',
+      activeScreen: 'dashboard',
+      pendingDelete: null,
+      activeEvalId: null,
+      users: [
+        { id: 'u1', name: 'Rohan Kapoor', email: 'rohan.k@apextech.edu', role: 'Organization Admin', dept: 'Administration', status: 'Active', lastActive: 'Online now', coursesCount: 0, progressAvg: '—' },
+        { id: 'u2', name: 'Dr. Vikram Sethi', email: 'vikram.s@apextech.edu', role: 'Instructor', dept: 'Cloud & AI', status: 'Active', lastActive: '12 mins ago', coursesCount: 3, progressAvg: '—' },
+        { id: 'u3', name: 'Ananya Deshmukh', email: 'ananya.d@apextech.edu', role: 'Instructor', dept: 'Data Systems', status: 'Active', lastActive: '1 hr ago', coursesCount: 2, progressAvg: '—' },
+        { id: 'u4', name: 'Aarav Nair', email: 'aarav.n@apextech.edu', role: 'Learner', dept: 'Cloud Engineering', status: 'Active', lastActive: '5 mins ago', coursesCount: 3, progressAvg: '86%' },
+        { id: 'u5', name: 'Meera Krishnan', email: 'meera.k@apextech.edu', role: 'Learner', dept: 'Security Ops', status: 'Active', lastActive: '2 hrs ago', coursesCount: 2, progressAvg: '92%' },
+        { id: 'u6', name: 'Siddharth Kulkarni', email: 'sid.k@apextech.edu', role: 'Learner', dept: 'Data Engineering', status: 'Active', lastActive: 'Yesterday', coursesCount: 2, progressAvg: '74%' },
+        { id: 'u7', name: 'Devika Menon', email: 'devika.m@apextech.edu', role: 'Learner', dept: 'Cloud Engineering', status: 'Inactive', lastActive: '18 days ago', coursesCount: 1, progressAvg: '32%' },
+        { id: 'u8', name: 'Pranav Joshi', email: 'pranav.j@apextech.edu', role: 'Learner', dept: 'Platform Ops', status: 'Inactive', lastActive: '21 days ago', coursesCount: 2, progressAvg: '25%' }
+      ],
+      instructors: [
+        { id: 'i1', name: 'Dr. Vikram Sethi', email: 'vikram.s@apextech.edu', spec: 'Distributed Cloud & AI', courses: ['CS-402', 'AI-310', 'CS-412'], workload: 82, rating: '4.9 / 5.0', status: 'Active' },
+        { id: 'i2', name: 'Ananya Deshmukh', email: 'ananya.d@apextech.edu', spec: 'Real-Time Data Pipelines', courses: ['DE-305', 'DE-401'], workload: 65, rating: '4.8 / 5.0', status: 'Active' },
+        { id: 'i3', name: 'Rohan Kulkarni', email: 'rohan.kul@apextech.edu', spec: 'Zero-Trust Cybersecurity', courses: ['SE-218'], workload: 45, rating: '4.7 / 5.0', status: 'Active' }
+      ],
+      courses: [
+        { id: 'c1', code: 'CS-402', title: 'Distributed Cloud & AI Systems', category: 'Cloud & AI', instructor: 'Dr. Vikram Sethi', duration: '8 Weeks', visibility: 'Org-Wide', prereq: 'CS-201', enrolled: 164, completion: 86, status: 'Published' },
+        { id: 'c2', code: 'SE-218', title: 'Zero-Trust Security Architecture', category: 'Cybersecurity', instructor: 'Rohan Kulkarni', duration: '6 Weeks', visibility: 'Org-Wide', prereq: 'None', enrolled: 128, completion: 79, status: 'Published' },
+        { id: 'c3', code: 'DE-305', title: 'Real-Time Streaming Pipelines', category: 'Data Engineering', instructor: 'Ananya Deshmukh', duration: '6 Weeks', visibility: 'Org-Wide', prereq: 'SQL-101', enrolled: 112, completion: 68, status: 'Published' },
+        { id: 'c4', code: 'AI-310', title: 'Enterprise LLM Governance', category: 'Cloud & AI', instructor: 'Dr. Vikram Sethi', duration: '4 Weeks', visibility: 'Invite Only', prereq: 'CS-402', enrolled: 42, completion: 0, status: 'Draft' }
+      ],
+      modulesByCourse: {
+        'CS-402': [
+          {
+            title: 'Module 01: Core Architecture Foundations',
+            lessons: [
+              { id: 'l1', title: '1.1 Distributed Consensus & Raft Quorum', type: 'Video', meta: '24 mins', views: 158, active: true },
+              { id: 'l2', title: '1.2 Fault-Tolerant Storage Blueprint', type: 'PDF', meta: '2.4 MB', views: 149, active: true }
+            ]
+          },
+          {
+            title: 'Module 02: Production Deployment & Scaling',
+            lessons: [
+              { id: 'l3', title: '2.1 Vector Index Sharding Slides', type: 'Presentation', meta: '36 Slides', views: 134, active: true },
+              { id: 'l4', title: '2.2 CNCF Cloud Native Reference Guide', type: 'External Link', meta: 'cncf.io', views: 118, active: true }
+            ]
+          }
+        ],
+        'SE-218': [
+          {
+            title: 'Module 01: Identity & mTLS Mesh',
+            lessons: [
+              { id: 'l5', title: '1.1 SPIFFE & Workload Identity', type: 'Video', meta: '19 mins', views: 121, active: true }
+            ]
+          }
+        ],
+        'DE-305': [
+          {
+            title: 'Module 01: Kafka & Stream Processing',
+            lessons: [
+              { id: 'l6', title: '1.1 Exactly-Once Semantics Handbook', type: 'PDF', meta: '3.1 MB', views: 104, active: true }
+            ]
+          }
+        ]
+      },
+      pendingApprovals: [
+        { id: 'pa1', type: 'Enrollment Request', subject: 'Aarav Nair → AI-310 Enterprise LLM Governance', time: '25 mins ago' },
+        { id: 'pa2', type: 'Grade Sign-Off', subject: 'Meera Krishnan · SE-218 mTLS Policy Audit (94%)', time: '1 hr ago' },
+        { id: 'pa3', type: 'Enrollment Request', subject: 'Siddharth Kulkarni → CS-402 Cloud & AI', time: '3 hrs ago' }
+      ],
+      pendingEnrollments: [
+        { id: 'pe1', learner: 'Aarav Nair', course: 'AI-310: Enterprise LLM Governance', date: 'Nov 21, 2026' },
+        { id: 'pe2', learner: 'Siddharth Kulkarni', course: 'CS-402: Distributed Cloud & AI Systems', date: 'Nov 21, 2026' }
+      ],
+      activeEnrollments: [
+        { id: 'ae1', target: 'Aarav Nair', course: 'CS-402: Distributed Cloud & AI Systems', enrolledOn: 'Oct 05, 2026', deadline: 'Dec 15, 2026', status: 'Active' },
+        { id: 'ae2', target: 'Cohort: Security Ops (28 Learners)', course: 'SE-218: Zero-Trust Security Architecture', enrolledOn: 'Oct 12, 2026', deadline: 'Dec 20, 2026', status: 'Active' },
+        { id: 'ae3', target: 'Meera Krishnan', course: 'DE-305: Real-Time Streaming Pipelines', enrolledOn: 'Sep 20, 2026', deadline: 'Nov 15, 2026', status: 'Completed' }
+      ],
+      progressRecords: [
+        { learner: 'Aarav Nair', course: 'CS-402', done: 12, pending: 2, timeSpent: '18h 40m', pct: 86, status: 'On Track', history: ['Completed 2.1 Vector Index Sharding (Today)', 'Passed Quiz 02 with 92% (Nov 18)'] },
+        { learner: 'Meera Krishnan', course: 'SE-218', done: 10, pending: 0, timeSpent: '15h 10m', pct: 100, status: 'Completed', history: ['Earned Course Completion Certificate (Nov 19)'] },
+        { learner: 'Siddharth Kulkarni', course: 'DE-305', done: 8, pending: 4, timeSpent: '11h 25m', pct: 67, status: 'On Track', history: ['Submitted Stream Partitioning Lab (Nov 17)'] },
+        { learner: 'Devika Menon', course: 'CS-402', done: 4, pending: 10, timeSpent: '4h 15m', pct: 29, status: 'Inactive', history: ['Last login 18 days ago — Automated nudge queued'] }
+      ],
+      assessments: [
+        { id: 'a1', title: 'Mid-Term Distributed Consensus Exam', course: 'CS-402', marksPass: '100 / 70%', durationAttempts: '60 mins · 2 Attempts', schedule: 'Nov 25, 2026', submissions: 142 },
+        { id: 'a2', title: 'Zero-Trust Policy & mTLS Quiz', course: 'SE-218', marksPass: '50 / 75%', durationAttempts: '30 mins · 3 Attempts', schedule: 'Nov 28, 2026', submissions: 118 },
+        { id: 'a3', title: 'Kafka Partitioning & Watermarks Test', course: 'DE-305', marksPass: '100 / 70%', durationAttempts: '45 mins · 2 Attempts', schedule: 'Dec 02, 2026', submissions: 96 }
+      ],
+      questionBank: [
+        { q: 'What is the minimum quorum required in a 5-node Raft cluster?', type: 'MCQ', category: 'CS-402', marks: 5 },
+        { q: 'SPIFFE IDs cryptographically attest workload identity independent of IP address.', type: 'True / False', category: 'SE-218', marks: 2 },
+        { q: 'Explain how watermark lateness thresholds prevent unbounded state growth.', type: 'Short Answer', category: 'DE-305', marks: 10 }
+      ],
+      evaluations: [
+        { id: 'ev1', learner: 'Aarav Nair', assessment: 'Lab 04: Vector Sharding Benchmark', evaluator: 'Dr. Vikram Sethi', score: null, status: 'Pending Evaluation' },
+        { id: 'ev2', learner: 'Siddharth Kulkarni', assessment: 'Kafka Watermarks Lab', evaluator: 'Ananya Deshmukh', score: null, status: 'Pending Evaluation' },
+        { id: 'ev3', learner: 'Meera Krishnan', assessment: 'SE-218 mTLS Policy Audit', evaluator: 'Rohan Kulkarni', score: 94, status: 'Passed' },
+        { id: 'ev4', learner: 'Pranav Joshi', assessment: 'CS-402 Quorum Quiz', evaluator: 'Dr. Vikram Sethi', score: 58, status: 'Failed' }
+      ],
+      notificationHistory: [
+        { subject: 'Autumn Cohort Lab Sandbox Maintenance Window', audience: 'All Organization Users (444)', type: 'System Notice', sentAt: 'Today, 09:00 AM' },
+        { subject: 'Reminder: CS-402 Mid-Term Assessment Opens Nov 25', audience: 'Course: CS-402 Enrolled Cohort', type: 'Deadline Reminder', sentAt: 'Yesterday, 04:30 PM' }
+      ]
+    };
+
+    // =====================================================================
+    // NAVIGATION ROUTER (ALL 13 SCREENS)
+    // =====================================================================
+    function navigateTo(screenId) {
+      orgState.activeScreen = screenId;
+      document.querySelectorAll('.screen-panel').forEach(el => el.classList.add('hidden'));
+      const target = document.getElementById(`screen-${screenId}`);
+      if (target) target.classList.remove('hidden');
+
+      // Update Sidebar Active State
+      document.querySelectorAll('.nav-link').forEach(btn => {
+        btn.style.backgroundColor = 'transparent';
+        btn.style.color = 'var(--color-text-body)';
+        btn.style.fontWeight = '500';
+      });
+      const activeNav = document.getElementById(`nav-${screenId}`);
+      if (activeNav) {
+        activeNav.style.backgroundColor = 'var(--color-primary-soft)';
+        activeNav.style.color = 'var(--color-primary)';
+        activeNav.style.fontWeight = '600';
+      }
+
+      // Update Top Breadcrumb
+      const meta = SCREEN_META[screenId];
+      if (meta) {
+        document.getElementById('headerBreadcrumb').textContent = `${meta.group} / ${meta.label}`;
+      }
+
+      // Close mobile sidebar if open
+      const sidebar = document.getElementById('leftSidebar');
+      if (!sidebar.classList.contains('-translate-x-full') && window.innerWidth < 1024) {
+        toggleMobileSidebar();
+      }
+    }
+
+    function handleTopSearch(query) {
+      if (!query.trim()) return;
+      navigateTo('users');
+      document.getElementById('userSearchInput').value = query;
+      renderUsersTable();
+    }
+
+    // =====================================================================
+    // RENDERERS FOR EACH MODULE
+    // =====================================================================
+    function renderDashboard() {
+      // Pending Approvals
+      const pendingList = document.getElementById('dashPendingApprovalsList');
+      document.getElementById('dashPendingPill').textContent = `${orgState.pendingApprovals.length} Pending`;
+      pendingList.innerHTML = orgState.pendingApprovals.length ? orgState.pendingApprovals.map(item => `
+        <div class="p-3 rounded-xl border flex items-center justify-between gap-2" style="background-color: var(--color-bg-subtle); border-color: var(--color-border);">
+          <div class="min-w-0">
+            <span class="font-mono text-[10.5px] font-semibold" style="color: var(--color-warning);">${item.type}</span>
+            <p class="text-[12.5px] font-medium truncate" style="color: var(--color-text-primary);">${item.subject}</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button onclick="resolveDashboardApproval('${item.id}', true)" class="px-2.5 py-1 rounded-lg pill-success text-[11px] font-semibold cursor-pointer">Approve</button>
+            <button onclick="resolveDashboardApproval('${item.id}', false)" class="px-2 py-1 rounded-lg pill-error text-[11px] font-semibold cursor-pointer">Reject</button>
+          </div>
+        </div>
+      `).join('') : `<p class="text-[12.5px] py-4 text-center" style="color: var(--color-text-muted);">All pending approvals cleared.</p>`;
+
+      // Course Performance Table
+      document.getElementById('dashCoursePerfBody').innerHTML = orgState.courses.filter(c => c.status === 'Published').map(c => `
+        <tr>
+          <td class="py-3 px-5">
+            <p class="font-semibold" style="color: var(--color-text-primary);">${c.title}</p>
+            <span class="font-mono text-[11px]" style="color: var(--color-text-muted);">${c.code} · ${c.instructor}</span>
+          </td>
+          <td class="py-3 px-4 font-mono tabular-nums">${c.enrolled}</td>
+          <td class="py-3 px-5">
+            <div class="flex items-center gap-2">
+              <div class="w-20 h-1.5 rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+                <div class="h-full rounded-full bg-[#16A34A]" style="width: ${c.completion}%;"></div>
+              </div>
+              <span class="font-mono text-[12px] font-semibold" style="color: var(--color-success);">${c.completion}%</span>
+            </div>
+          </td>
+        </tr>
+      `).join('');
+
+      // Recent Activities
+      document.getElementById('dashRecentActivities').innerHTML = `
+        <div class="pb-2.5 border-b" style="border-color: var(--color-border);">
+          <p class="font-medium" style="color: var(--color-text-primary);">Dr. Vikram Sethi published Module 02 slides</p>
+          <span style="color: var(--color-text-muted);">CS-402 · 18 mins ago</span>
+        </div>
+        <div class="pb-2.5 border-b" style="border-color: var(--color-border);">
+          <p class="font-medium" style="color: var(--color-text-primary);">Meera Krishnan completed SE-218</p>
+          <span style="color: var(--color-success);">Score: 94% · 2 hrs ago</span>
+        </div>
+        <div>
+          <p class="font-medium" style="color: var(--color-text-primary);">14 learners flagged for 14-day inactivity</p>
+          <span style="color: var(--color-error);">Progress Alert · Today</span>
+        </div>
+      `;
+
+      // Upcoming Deadlines
+      document.getElementById('dashUpcomingDeadlines').innerHTML = `
+        <div class="pb-2.5 border-b" style="border-color: var(--color-border);">
+          <span class="font-mono text-[11px] font-semibold" style="color: var(--color-warning);">Nov 25, 2026</span>
+          <p class="font-medium" style="color: var(--color-text-primary);">CS-402 Mid-Term Exam</p>
+        </div>
+        <div class="pb-2.5 border-b" style="border-color: var(--color-border);">
+          <span class="font-mono text-[11px] font-semibold" style="color: var(--color-warning);">Nov 28, 2026</span>
+          <p class="font-medium" style="color: var(--color-text-primary);">SE-218 Zero-Trust Policy Quiz</p>
+        </div>
+        <div>
+          <span class="font-mono text-[11px] font-semibold" style="color: var(--color-primary);">Dec 15, 2026</span>
+          <p class="font-medium" style="color: var(--color-text-primary);">Autumn Cohort Completion Cutoff</p>
+        </div>
+      `;
+    }
+
+    function resolveDashboardApproval(id, approved) {
+      orgState.pendingApprovals = orgState.pendingApprovals.filter(a => a.id !== id);
+      renderDashboard();
+      showToast(approved ? 'Request approved & learner notified' : 'Request rejected');
+    }
+
+    // SCREEN 2: USERS
+    function renderUsersTable() {
+      const q = (document.getElementById('userSearchInput').value || '').toLowerCase();
+      const roleF = document.getElementById('userRoleFilter').value;
+      const statusF = document.getElementById('userStatusFilter').value;
+
+      const filtered = orgState.users.filter(u => {
+        const matchQ = u.name.toLowerCase().includes(q) || u.email.toLowerCase().includes(q) || u.dept.toLowerCase().includes(q);
+        const matchR = roleF === 'ALL' || u.role === roleF;
+        const matchS = statusF === 'ALL' || u.status === statusF;
+        return matchQ && matchR && matchS;
+      });
+
+      document.getElementById('badge-users-count').textContent = orgState.users.length;
+      document.getElementById('usersTableBody').innerHTML = filtered.map(u => {
+        let rolePill = 'pill-primary';
+        if (u.role === 'Organization Admin') rolePill = 'pill-navy';
+        if (u.role === 'Instructor') rolePill = 'pill-info';
+
+        return `
+          <tr>
+            <td class="py-3.5 px-5">
+              <button onclick="openUserProfileDrawer('${u.id}')" class="text-left group cursor-pointer">
+                <p class="font-semibold group-hover:underline" style="color: var(--color-text-primary);">${u.name}</p>
+                <span class="text-[12px]" style="color: var(--color-text-muted);">${u.email}</span>
+              </button>
+            </td>
+            <td class="py-3.5 px-4">
+              <select onchange="changeUserRole('${u.id}', this.value)" class="px-2 py-1 rounded-lg text-[11.5px] font-semibold ${rolePill} cursor-pointer">
+                <option value="Organization Admin" ${u.role === 'Organization Admin' ? 'selected' : ''}>Organization Admin</option>
+                <option value="Instructor" ${u.role === 'Instructor' ? 'selected' : ''}>Instructor</option>
+                <option value="Learner" ${u.role === 'Learner' ? 'selected' : ''}>Learner</option>
+              </select>
+            </td>
+            <td class="py-3.5 px-4">${u.dept}</td>
+            <td class="py-3.5 px-4">
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${u.status === 'Active' ? 'pill-success' : 'pill-error'}">${u.status}</span>
+            </td>
+            <td class="py-3.5 px-4 text-[12px]" style="color: var(--color-text-muted);">${u.lastActive}</td>
+            <td class="py-3.5 px-5 text-right space-x-2">
+              <button onclick="openUserProfileDrawer('${u.id}')" class="text-[12px] font-semibold cursor-pointer" style="color: var(--color-primary);">Profile</button>
+              <button onclick="showToast('Password reset link sent to ${u.email}')" class="text-[12px] font-medium cursor-pointer" style="color: var(--color-text-muted);">Reset PW</button>
+              <button onclick="toggleUserActive('${u.id}')" class="text-[12px] font-medium cursor-pointer" style="color: var(--color-warning);">${u.status === 'Active' ? 'Deactivate' : 'Activate'}</button>
+              <button onclick="promptDeleteRecord('user', '${u.id}', '${u.name}')" class="text-[12px] font-medium cursor-pointer" style="color: var(--color-error);">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function changeUserRole(id, newRole) {
+      const user = orgState.users.find(u => u.id === id);
+      if (user) user.role = newRole;
+      renderUsersTable();
+      showToast(`Updated ${user.name}'s role to ${newRole}`);
+    }
+
+    function toggleUserActive(id) {
+      const user = orgState.users.find(u => u.id === id);
+      if (!user) return;
+      user.status = user.status === 'Active' ? 'Inactive' : 'Active';
+      renderUsersTable();
+      showToast(`${user.name} marked as ${user.status}`);
+    }
+
+    function openUserProfileDrawer(id) {
+      const u = orgState.users.find(x => x.id === id);
+      if (!u) return;
+      document.getElementById('detailDrawerTitle').textContent = u.name;
+      document.getElementById('detailDrawerBody').innerHTML = `
+        <div class="p-4 rounded-xl border space-y-2" style="background-color: var(--color-bg-subtle); border-color: var(--color-border);">
+          <div class="flex items-center justify-between">
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold pill-primary">${u.role}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${u.status === 'Active' ? 'pill-success' : 'pill-error'}">${u.status}</span>
+          </div>
+          <p class="font-mono text-[12px]" style="color: var(--color-text-muted);">${u.email}</p>
+          <p class="text-[12.5px]">Department: <strong>${u.dept}</strong> · Last seen: ${u.lastActive}</p>
+        </div>
+        <div class="space-y-2">
+          <h4 class="font-display font-bold text-[14px]" style="color: var(--color-text-primary);">Learning &amp; System Activity</h4>
+          <p>Enrolled / Assigned Courses: <strong>${u.coursesCount}</strong></p>
+          <p>Average Completion Rate: <strong>${u.progressAvg}</strong></p>
+        </div>
+        <div class="pt-2 flex gap-2">
+          <button onclick="showToast('Password reset triggered for ${u.email}')" class="h-9 px-3.5 rounded-xl btn-secondary text-[12.5px] cursor-pointer">Trigger Password Reset</button>
+          <button onclick="toggleUserActive('${u.id}'); closeDetailDrawer();" class="h-9 px-3.5 rounded-xl btn-primary text-[12.5px] cursor-pointer">${u.status === 'Active' ? 'Deactivate Account' : 'Activate Account'}</button>
+        </div>
+      `;
+      openDetailDrawer();
+    }
+
+    function saveNewUser() {
+      const name = document.getElementById('newUserName').value.trim();
+      const email = document.getElementById('newUserEmail').value.trim();
+      const role = document.getElementById('newUserRole').value;
+      const dept = document.getElementById('newUserDept').value.trim() || 'General';
+      if (!name || !email) { showToast('Please enter name and email'); return; }
+
+      orgState.users.unshift({
+        id: 'u' + Date.now(),
+        name, email, role, dept,
+        status: 'Active',
+        lastActive: 'Just added',
+        coursesCount: 0,
+        progressAvg: '0%'
+      });
+      closeAllModals();
+      renderUsersTable();
+      showToast(`Added ${name} (${role})`);
+    }
+
+    function executeBulkCsvImport() {
+      orgState.users.unshift(
+        { id: 'u' + (Date.now() + 1), name: 'Nandini Rao', email: 'nandini.r@apextech.edu', role: 'Learner', dept: 'Cloud Engineering', status: 'Active', lastActive: 'Imported via CSV', coursesCount: 1, progressAvg: '0%' },
+        { id: 'u' + (Date.now() + 2), name: 'Karthik Iyer', email: 'karthik.i@apextech.edu', role: 'Learner', dept: 'Data Engineering', status: 'Active', lastActive: 'Imported via CSV', coursesCount: 1, progressAvg: '0%' }
+      );
+      closeAllModals();
+      renderUsersTable();
+      showToast('Imported 2 users from CSV batch');
+    }
+
+    // SCREEN 3: INSTRUCTORS
+    function renderInstructors() {
+      document.getElementById('instructorsGrid').innerHTML = orgState.instructors.map(inst => `
+        <article class="surface-card rounded-2xl p-5 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-3">
+                <span class="w-10 h-10 rounded-full pill-info font-display font-bold text-[13px] flex items-center justify-center">
+                  ${inst.name.split(' ').map(n => n[0]).slice(0, 2).join('')}
+                </span>
+                <div>
+                  <h3 class="font-display font-bold text-[15.5px]" style="color: var(--color-text-primary);">${inst.name}</h3>
+                  <p class="text-[12px]" style="color: var(--color-text-muted);">${inst.spec}</p>
+                </div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${inst.status === 'Active' ? 'pill-success' : 'pill-error'}">${inst.status}</span>
+            </div>
+
+            <div>
+              <div class="flex justify-between text-[12px] mb-1">
+                <span style="color: var(--color-text-muted);">Teaching Workload</span>
+                <span class="font-mono font-semibold" style="color: var(--color-primary);">${inst.workload}% Capacity</span>
+              </div>
+              <div class="h-1.5 w-full rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+                <div class="h-full rounded-full bg-[#2563EB]" style="width: ${inst.workload}%;"></div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              ${inst.courses.map(code => `<span class="font-mono text-[11px] px-2 py-0.5 rounded pill-primary">${code}</span>`).join('')}
+            </div>
+          </div>
+
+          <div class="pt-3 flex items-center justify-between text-[12.5px]" style="border-top: 1px solid var(--color-border);">
+            <span>Learner Feedback: <strong style="color: var(--color-success);">★ ${inst.rating}</strong></span>
+            <div class="space-x-2">
+              <button onclick="assignCourseToInstructor('${inst.id}')" class="font-semibold cursor-pointer" style="color: var(--color-primary);">+ Assign Course</button>
+              <button onclick="toggleInstructorStatus('${inst.id}')" class="font-medium cursor-pointer" style="color: var(--color-warning);">${inst.status === 'Active' ? 'Deactivate' : 'Activate'}</button>
+            </div>
+          </div>
+        </article>
+      `).join('');
+    }
+
+    function saveInvitedInstructor() {
+      const name = document.getElementById('invInstName').value.trim();
+      const email = document.getElementById('invInstEmail').value.trim();
+      const spec = document.getElementById('invInstSpec').value.trim() || 'Enterprise Engineering';
+      if (!name || !email) { showToast('Enter instructor name and email'); return; }
+      orgState.instructors.unshift({
+        id: 'i' + Date.now(),
+        name, email, spec,
+        courses: ['NEW-101'],
+        workload: 25,
+        rating: 'New Faculty',
+        status: 'Active'
+      });
+      closeAllModals();
+      renderInstructors();
+      showToast(`Invitation sent to ${name}`);
+    }
+
+    function assignCourseToInstructor(id) {
+      const inst = orgState.instructors.find(i => i.id === id);
+      if (!inst) return;
+      inst.courses.push('CS-420');
+      inst.workload = Math.min(100, inst.workload + 15);
+      renderInstructors();
+      showToast(`Assigned CS-420 to ${inst.name}`);
+    }
+
+    function toggleInstructorStatus(id) {
+      const inst = orgState.instructors.find(i => i.id === id);
+      if (!inst) return;
+      inst.status = inst.status === 'Active' ? 'Inactive' : 'Active';
+      renderInstructors();
+      showToast(`${inst.name} status set to ${inst.status}`);
+    }
+
+    // SCREEN 4: COURSES
+    function renderCoursesTable() {
+      const q = (document.getElementById('courseSearchInput').value || '').toLowerCase();
+      const catF = document.getElementById('courseCategoryFilter').value;
+      const statF = document.getElementById('courseStatusFilter').value;
+
+      const filtered = orgState.courses.filter(c => {
+        const matchQ = c.title.toLowerCase().includes(q) || c.code.toLowerCase().includes(q);
+        const matchC = catF === 'ALL' || c.category === catF;
+        const matchS = statF === 'ALL' || c.status === statF;
+        return matchQ && matchC && matchS;
+      });
+
+      document.getElementById('coursesTableBody').innerHTML = filtered.map(c => {
+        let pill = 'pill-success';
+        if (c.status === 'Draft') pill = 'pill-warning';
+        if (c.status === 'Archived') pill = 'pill-error';
+
+        return `
+          <tr>
+            <td class="py-3.5 px-5">
+              <div class="flex items-center gap-2">
+                <span class="font-mono text-[11px] px-2 py-0.5 rounded pill-primary font-semibold">${c.code}</span>
+                <span class="font-semibold" style="color: var(--color-text-primary);">${c.title}</span>
+              </div>
+              <span class="text-[11.5px] block mt-0.5" style="color: var(--color-text-muted);">Prerequisite: ${c.prereq}</span>
+            </td>
+            <td class="py-3.5 px-4">${c.category}</td>
+            <td class="py-3.5 px-4 font-medium" style="color: var(--color-text-primary);">${c.instructor}</td>
+            <td class="py-3.5 px-4 text-[12px]">${c.duration} · <span style="color: var(--color-text-muted);">${c.visibility}</span></td>
+            <td class="py-3.5 px-4 font-mono tabular-nums">${c.enrolled}</td>
+            <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill}">${c.status}</span></td>
+            <td class="py-3.5 px-5 text-right space-x-2">
+              <button onclick="toggleCoursePublish('${c.id}')" class="text-[12px] font-semibold cursor-pointer" style="color: var(--color-primary);">
+                ${c.status === 'Published' ? 'Unpublish' : 'Publish'}
+              </button>
+              <button onclick="archiveCourse('${c.id}')" class="text-[12px] font-medium cursor-pointer" style="color: var(--color-warning);">Archive</button>
+              <button onclick="promptDeleteRecord('course', '${c.id}', '${c.title}')" class="text-[12px] font-medium cursor-pointer" style="color: var(--color-error);">Delete</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function saveNewCourse() {
+      const code = document.getElementById('newCourseCode').value.trim() || 'CS-415';
+      const title = document.getElementById('newCourseTitle').value.trim();
+      if (!title) { showToast('Please enter a course title'); return; }
+      orgState.courses.unshift({
+        id: 'c' + Date.now(),
+        code,
+        title,
+        category: document.getElementById('newCourseCategory').value,
+        instructor: document.getElementById('newCourseInstructor').value,
+        duration: document.getElementById('newCourseDuration').value,
+        visibility: document.getElementById('newCourseVisibility').value,
+        prereq: document.getElementById('newCoursePrereq').value || 'None',
+        enrolled: 0,
+        completion: 0,
+        status: 'Draft'
+      });
+      closeAllModals();
+      renderCoursesTable();
+      renderDashboard();
+      populateContentCourseDropdown();
+      showToast(`Created draft course "${title}"`);
+    }
+
+    function toggleCoursePublish(id) {
+      const c = orgState.courses.find(x => x.id === id);
+      if (!c) return;
+      c.status = c.status === 'Published' ? 'Draft' : 'Published';
+      renderCoursesTable();
+      renderDashboard();
+      showToast(`${c.code} is now ${c.status}`);
+    }
+
+    function archiveCourse(id) {
+      const c = orgState.courses.find(x => x.id === id);
+      if (!c) return;
+      c.status = 'Archived';
+      renderCoursesTable();
+      showToast(`Archived ${c.code}`);
+    }
+
+    // SCREEN 5: LEARNING CONTENT MANAGEMENT
+    function populateContentCourseDropdown() {
+      const sel = document.getElementById('contentCourseSelect');
+      sel.innerHTML = orgState.courses.map(c => `<option value="${c.code}">${c.code}: ${c.title}</option>`).join('');
+    }
+
+    function renderContentBuilder() {
+      const code = document.getElementById('contentCourseSelect').value || 'CS-402';
+      const modules = orgState.modulesByCourse[code] || [
+        { title: 'Module 01: Getting Started', lessons: [{ id: 'lx', title: '1.1 Syllabus & Orientation Deck', type: 'PDF', meta: '1.2 MB', views: 12, active: true }] }
+      ];
+      orgState.modulesByCourse[code] = modules;
+
+      document.getElementById('contentModulesContainer').innerHTML = modules.map((mod, mIdx) => `
+        <div class="surface-card rounded-2xl overflow-hidden">
+          <div class="px-5 py-3.5 flex items-center justify-between" style="background-color: var(--color-bg-subtle); border-bottom: 1px solid var(--color-border);">
+            <h3 class="font-display font-bold text-[15px]" style="color: var(--color-text-primary);">${mod.title}</h3>
+            <span class="font-mono text-[11.5px]" style="color: var(--color-text-muted);">${mod.lessons.length} Lessons</span>
+          </div>
+          <div class="divide-y" style="border-color: var(--color-border);">
+            ${mod.lessons.map((les, lIdx) => `
+              <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-[13px]">
+                <div class="flex items-center gap-3">
+                  <span class="px-2 py-0.5 rounded font-mono text-[11px] font-semibold pill-info">${les.type}</span>
+                  <div>
+                    <p class="font-semibold" style="color: var(--color-text-primary);">${les.title}</p>
+                    <span class="text-[11.5px]" style="color: var(--color-text-muted);">${les.meta} · ${les.views} learner views</span>
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button onclick="reorderLesson('${code}', ${mIdx}, ${lIdx}, -1)" class="px-2 py-1 rounded btn-secondary text-[11px] cursor-pointer" title="Move Up">↑</button>
+                  <button onclick="reorderLesson('${code}', ${mIdx}, ${lIdx}, 1)" class="px-2 py-1 rounded btn-secondary text-[11px] cursor-pointer" title="Move Down">↓</button>
+                  <button onclick="previewMaterial('${les.title}', '${les.type}', '${les.meta}')" class="px-2.5 py-1 rounded-lg pill-primary text-[11.5px] font-semibold cursor-pointer">Preview</button>
+                  <button onclick="toggleLessonAvail('${code}', ${mIdx}, ${lIdx})" class="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold cursor-pointer ${les.active ? 'pill-success' : 'pill-warning'}">
+                    ${les.active ? 'Available' : 'Hidden'}
+                  </button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function reorderLesson(code, mIdx, lIdx, dir) {
+      const list = orgState.modulesByCourse[code][mIdx].lessons;
+      const target = lIdx + dir;
+      if (target < 0 || target >= list.length) return;
+      [list[lIdx], list[target]] = [list[target], list[lIdx]];
+      renderContentBuilder();
+      showToast('Reordered lesson sequence');
+    }
+
+    function toggleLessonAvail(code, mIdx, lIdx) {
+      const les = orgState.modulesByCourse[code][mIdx].lessons[lIdx];
+      les.active = !les.active;
+      renderContentBuilder();
+      showToast(`Material marked as ${les.active ? 'Available' : 'Hidden'}`);
+    }
+
+    function previewMaterial(title, type, meta) {
+      document.getElementById('previewMatTitle').textContent = title;
+      document.getElementById('previewMatBody').innerHTML = `
+        <span class="px-3 py-1 rounded-full font-mono text-[11.5px] font-semibold pill-primary">${type} · ${meta}</span>
+        <p class="text-[14px] font-semibold mt-2" style="color: var(--color-text-primary);">Interactive Content Player Ready</p>
+        <p class="text-[12.5px]" style="color: var(--color-text-muted);">Verified streaming &amp; SCORM/PDF viewer compatible with all learner devices.</p>
+      `;
+      openModal('modal-preview-material');
+    }
+
+    function saveNewLessonMaterial() {
+      const code = document.getElementById('contentCourseSelect').value || 'CS-402';
+      const mIdx = parseInt(document.getElementById('newLessonModuleIdx').value, 10) || 0;
+      const title = document.getElementById('newLessonTitle').value.trim();
+      if (!title) { showToast('Please enter lesson title'); return; }
+      const mods = orgState.modulesByCourse[code];
+      const targetMod = mods[mIdx] || mods[0];
+      targetMod.lessons.push({
+        id: 'l' + Date.now(),
+        title,
+        type: document.getElementById('newLessonType').value,
+        meta: document.getElementById('newLessonMeta').value || '15 mins',
+        views: 0,
+        active: true
+      });
+      closeAllModals();
+      renderContentBuilder();
+      showToast(`Added "${title}" to curriculum`);
+    }
+
+    // SCREEN 6: ENROLLMENTS
+    function renderEnrollments() {
+      document.getElementById('badge-pending-enroll').textContent = orgState.pendingEnrollments.length;
+
+      document.getElementById('pendingEnrollmentsBody').innerHTML = orgState.pendingEnrollments.length
+        ? orgState.pendingEnrollments.map(pe => `
+          <tr>
+            <td class="py-3.5 px-5 font-semibold" style="color: var(--color-text-primary);">${pe.learner}</td>
+            <td class="py-3.5 px-4">${pe.course}</td>
+            <td class="py-3.5 px-4 text-[12px]" style="color: var(--color-text-muted);">${pe.date}</td>
+            <td class="py-3.5 px-5 text-right space-x-2">
+              <button onclick="decideEnrollmentRequest('${pe.id}', true)" class="px-3 py-1 rounded-lg pill-success text-[12px] font-semibold cursor-pointer">Approve</button>
+              <button onclick="decideEnrollmentRequest('${pe.id}', false)" class="px-3 py-1 rounded-lg pill-error text-[12px] font-semibold cursor-pointer">Reject</button>
+            </td>
+          </tr>
+        `).join('')
+        : `<tr><td colspan="4" class="py-5 px-5 text-center text-[12.5px]" style="color: var(--color-text-muted);">No pending enrollment requests.</td></tr>`;
+
+      document.getElementById('activeEnrollmentsBody').innerHTML = orgState.activeEnrollments.map(ae => `
+        <tr>
+          <td class="py-3.5 px-5 font-semibold" style="color: var(--color-text-primary);">${ae.target}</td>
+          <td class="py-3.5 px-4">${ae.course}</td>
+          <td class="py-3.5 px-4 text-[12px]">${ae.enrolledOn}</td>
+          <td class="py-3.5 px-4 font-mono text-[12px]">${ae.deadline}</td>
+          <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${ae.status === 'Completed' ? 'pill-success' : 'pill-primary'}">${ae.status}</span></td>
+          <td class="py-3.5 px-5 text-right">
+            <button onclick="removeEnrollment('${ae.id}')" class="text-[12px] font-medium cursor-pointer" style="color: var(--color-error);">Cancel</button>
+          </td>
+        </tr>
+      `).join('');
+    }
+
+    function decideEnrollmentRequest(id, approved) {
+      const req = orgState.pendingEnrollments.find(r => r.id === id);
+      orgState.pendingEnrollments = orgState.pendingEnrollments.filter(r => r.id !== id);
+      if (approved && req) {
+        orgState.activeEnrollments.unshift({
+          id: 'ae' + Date.now(),
+          target: req.learner,
+          course: req.course,
+          enrolledOn: 'Nov 21, 2026',
+          deadline: 'Dec 30, 2026',
+          status: 'Active'
+        });
+      }
+      renderEnrollments();
+      showToast(approved ? `Approved ${req.learner}'s enrollment` : 'Enrollment request rejected');
+    }
+
+    function saveNewEnrollment() {
+      const target = document.getElementById('enrollTargetInput').value;
+      const course = document.getElementById('enrollCourseInput').value;
+      const deadline = document.getElementById('enrollDeadlineInput').value || 'Dec 20, 2026';
+      orgState.activeEnrollments.unshift({
+        id: 'ae' + Date.now(),
+        target,
+        course,
+        enrolledOn: 'Nov 21, 2026',
+        deadline,
+        status: 'Active'
+      });
+      closeAllModals();
+      renderEnrollments();
+      showToast('Enrollment created successfully');
+    }
+
+    function removeEnrollment(id) {
+      orgState.activeEnrollments = orgState.activeEnrollments.filter(e => e.id !== id);
+      renderEnrollments();
+      showToast('Enrollment removed');
+    }
+
+    // SCREEN 7: LEARNING PROGRESS
+    function renderProgressTable() {
+      const q = (document.getElementById('progressSearchInput').value || '').toLowerCase();
+      const courseF = document.getElementById('progressCourseFilter').value;
+      const statF = document.getElementById('progressStatusFilter').value;
+
+      const filtered = orgState.progressRecords.filter(p => {
+        const matchQ = p.learner.toLowerCase().includes(q);
+        const matchC = courseF === 'ALL' || p.course === courseF;
+        const matchS = statF === 'ALL' || p.status === statF;
+        return matchQ && matchC && matchS;
+      });
+
+      document.getElementById('progressTableBody').innerHTML = filtered.map((p, idx) => {
+        let pill = 'pill-primary';
+        if (p.status === 'Completed') pill = 'pill-success';
+        if (p.status === 'Inactive') pill = 'pill-error';
+
+        return `
+          <tr>
+            <td class="py-3.5 px-5 font-semibold" style="color: var(--color-text-primary);">${p.learner}</td>
+            <td class="py-3.5 px-4 font-mono text-[12px]">${p.course}</td>
+            <td class="py-3.5 px-4 text-[12.5px]"><strong style="color: var(--color-success);">${p.done}</strong> done · <span style="color: var(--color-text-muted);">${p.pending} pending</span></td>
+            <td class="py-3.5 px-4 font-mono text-[12px]">${p.timeSpent}</td>
+            <td class="py-3.5 px-4">
+              <div class="flex items-center gap-2">
+                <div class="w-20 h-1.5 rounded-full overflow-hidden" style="background-color: var(--color-bg-subtle);">
+                  <div class="h-full rounded-full" style="width: ${p.pct}%; background-color: ${p.status === 'Inactive' ? 'var(--color-error)' : 'var(--color-success)'};"></div>
+                </div>
+                <span class="font-mono text-[12px] font-semibold tabular-nums">${p.pct}%</span>
+              </div>
+            </td>
+            <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill}">${p.status}</span></td>
+            <td class="py-3.5 px-5 text-right">
+              <button onclick="openLearningHistoryDrawer(${idx})" class="text-[12px] font-semibold cursor-pointer" style="color: var(--color-primary);">View History</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openLearningHistoryDrawer(idx) {
+      const rec = orgState.progressRecords[idx];
+      if (!rec) return;
+      document.getElementById('detailDrawerTitle').textContent = `${rec.learner} — Learning History`;
+      document.getElementById('detailDrawerBody').innerHTML = `
+        <div class="p-4 rounded-xl border" style="background-color: var(--color-bg-subtle); border-color: var(--color-border);">
+          <p class="font-mono text-[12px]" style="color: var(--color-primary);">${rec.course} · ${rec.pct}% Complete</p>
+          <p class="text-[12.5px] mt-1">Total Time Logged: <strong>${rec.timeSpent}</strong></p>
+        </div>
+        <div class="space-y-2">
+          <h4 class="font-display font-bold text-[14px]" style="color: var(--color-text-primary);">Activity Timeline</h4>
+          ${rec.history.map(h => `<div class="p-3 rounded-xl border" style="border-color: var(--color-border);">${h}</div>`).join('')}
+        </div>
+      `;
+      openDetailDrawer();
+    }
+
+    // SCREEN 8: ASSESSMENTS
+    function renderAssessments() {
+      document.getElementById('assessmentsTableBody').innerHTML = orgState.assessments.map(a => `
+        <tr>
+          <td class="py-3.5 px-5 font-semibold" style="color: var(--color-text-primary);">${a.title}</td>
+          <td class="py-3.5 px-4 font-mono text-[12px]"><span class="px-2 py-0.5 rounded pill-primary">${a.course}</span></td>
+          <td class="py-3.5 px-4 font-mono text-[12px]">${a.marksPass}</td>
+          <td class="py-3.5 px-4 text-[12.5px]">${a.durationAttempts}</td>
+          <td class="py-3.5 px-4 text-[12.5px]">${a.schedule}</td>
+          <td class="py-3.5 px-5 text-right">
+            <button onclick="navigateTo('evaluation')" class="font-mono text-[12px] font-semibold cursor-pointer" style="color: var(--color-primary);">
+              ${a.submissions} Submissions →
+            </button>
+          </td>
+        </tr>
+      `).join('');
+
+      document.getElementById('questionBankList').innerHTML = orgState.questionBank.map(qb => `
+        <div class="p-3.5 rounded-xl border flex items-center justify-between gap-3" style="border-color: var(--color-border);">
+          <div>
+            <span class="font-mono text-[11px] px-2 py-0.5 rounded pill-info mr-2">${qb.type}</span>
+            <span class="font-mono text-[11px]" style="color: var(--color-text-muted);">${qb.category} · ${qb.marks} Marks</span>
+            <p class="font-medium mt-1" style="color: var(--color-text-primary);">${qb.q}</p>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function toggleAssessmentTab(tab) {
+      const isList = tab === 'list';
+      document.getElementById('assessment-panel-list').classList.toggle('hidden', !isList);
+      document.getElementById('assessment-panel-bank').classList.toggle('hidden', isList);
+      document.getElementById('assess-sub-list').style.borderColor = isList ? 'var(--color-primary)' : 'transparent';
+      document.getElementById('assess-sub-list').style.color = isList ? 'var(--color-primary)' : 'var(--color-text-muted)';
+      document.getElementById('assess-sub-bank').style.borderColor = !isList ? 'var(--color-primary)' : 'transparent';
+      document.getElementById('assess-sub-bank').style.color = !isList ? 'var(--color-primary)' : 'var(--color-text-muted)';
+    }
+
+    function saveNewAssessment() {
+      const title = document.getElementById('newAssessTitle').value.trim();
+      if (!title) { showToast('Enter assessment title'); return; }
+      orgState.assessments.unshift({
+        id: 'a' + Date.now(),
+        title,
+        course: document.getElementById('newAssessCourse').value,
+        marksPass: document.getElementById('newAssessPass').value || '100 / 70%',
+        durationAttempts: `${document.getElementById('newAssessDuration').value} · ${document.getElementById('newAssessAttempts').value} Attempts`,
+        schedule: 'Dec 08, 2026',
+        submissions: 0
+      });
+      closeAllModals();
+      renderAssessments();
+      showToast(`Scheduled "${title}"`);
+    }
+
+    // SCREEN 9: EVALUATION & GRADING
+    function renderEvaluations() {
+      const pendingCount = orgState.evaluations.filter(e => e.status === 'Pending Evaluation').length;
+      document.getElementById('badge-pending-eval').textContent = pendingCount;
+
+      document.getElementById('evaluationTableBody').innerHTML = orgState.evaluations.map(ev => {
+        let pill = 'pill-warning';
+        if (ev.status === 'Passed') pill = 'pill-success';
+        if (ev.status === 'Failed') pill = 'pill-error';
+
+        return `
+          <tr>
+            <td class="py-3.5 px-5 font-semibold" style="color: var(--color-text-primary);">${ev.learner}</td>
+            <td class="py-3.5 px-4">${ev.assessment}</td>
+            <td class="py-3.5 px-4 text-[12.5px]">${ev.evaluator}</td>
+            <td class="py-3.5 px-4 font-mono font-bold">${ev.score !== null ? ev.score + '%' : '—'}</td>
+            <td class="py-3.5 px-4"><span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${pill}">${ev.status}</span></td>
+            <td class="py-3.5 px-5 text-right">
+              <button onclick="openGradeModal('${ev.id}')" class="px-3 py-1 rounded-lg btn-primary text-[12px] cursor-pointer">
+                ${ev.score === null ? 'Grade Now' : 'Re-evaluate'}
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openGradeModal(id) {
+      orgState.activeEvalId = id;
+      const ev = orgState.evaluations.find(e => e.id === id);
+      if (!ev) return;
+      document.getElementById('gradeModalHeading').textContent = `Grade: ${ev.learner}`;
+      document.getElementById('gradeScoreInput').value = ev.score || 88;
+      openModal('modal-grade-submission');
+    }
+
+    function saveSubmissionGrade() {
+      const ev = orgState.evaluations.find(e => e.id === orgState.activeEvalId);
+      const score = parseInt(document.getElementById('gradeScoreInput').value, 10) || 0;
+      if (ev) {
+        ev.score = score;
+        ev.status = score >= 70 ? 'Passed' : 'Failed';
+      }
+      closeAllModals();
+      renderEvaluations();
+      showToast(`Saved score (${score}%) for ${ev.learner}`);
+    }
+
+    function publishAllGradedResults() {
+      showToast('Published all verified assessment grades to learner transcripts');
+    }
+
+    // SCREEN 11: NOTIFICATIONS
+    function renderNotificationHistory() {
+      document.getElementById('notificationHistoryList').innerHTML = orgState.notificationHistory.map(n => `
+        <div class="px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p class="font-semibold" style="color: var(--color-text-primary);">${n.subject}</p>
+            <span class="text-[12px]" style="color: var(--color-text-muted);">Audience: ${n.audience} · Type: ${n.type}</span>
+          </div>
+          <span class="font-mono text-[11.5px]" style="color: var(--color-text-muted);">${n.sentAt}</span>
+        </div>
+      `).join('');
+    }
+
+    function sendAnnouncementNotification() {
+      const subj = document.getElementById('notifSubjectInput').value.trim();
+      if (!subj) { showToast('Please enter announcement subject'); return; }
+      orgState.notificationHistory.unshift({
+        subject: subj,
+        audience: document.getElementById('notifAudienceSelect').value,
+        type: document.getElementById('notifTypeSelect').value,
+        sentAt: 'Just now'
+      });
+      document.getElementById('notifSubjectInput').value = '';
+      document.getElementById('notifMessageInput').value = '';
+      renderNotificationHistory();
+      showToast('Announcement broadcasted to selected audience');
+    }
+
+    // SCREEN 12: ORGANIZATION SETTINGS
+    function saveOrganizationSettings() {
+      const newName = document.getElementById('settingsOrgNameInput').value.trim();
+      if (newName) {
+        document.getElementById('headerOrgName').textContent = newName;
+        document.getElementById('headerOrgLogo').textContent = newName.split(' ').map(w => w[0]).slice(0, 2).join('').toUpperCase();
+      }
+      showToast('Saved Organization Settings');
+    }
+
+    // =====================================================================
+    // PALETTE DRAWER, DETAIL DRAWER, MODALS, THEME & DELETE HELPERS
+    // =====================================================================
+    function renderPaletteDrawer() {
+      document.getElementById('paletteSwatchesList').innerHTML = PALETTE_TOKENS.map(t => `
+        <button onclick="copyHex('${t.hex}')" class="w-full p-3 rounded-xl border flex items-center justify-between text-left hover:opacity-85 cursor-pointer"
+                style="border-color: var(--color-border); background-color: var(--color-bg-subtle);">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-7 h-7 rounded-lg shrink-0 border border-slate-300" style="background-color: ${t.hex};"></span>
+            <div class="min-w-0">
+              <p class="font-semibold truncate" style="color: var(--color-text-primary);">${t.name}</p>
+              <p class="text-[11px] truncate" style="color: var(--color-text-muted);">${t.role}</p>
+            </div>
+          </div>
+          <span class="font-mono font-semibold text-[12px] shrink-0 ml-2" style="color: var(--color-primary);">${t.hex}</span>
+        </button>
+      `).join('');
+    }
+
+    function togglePaletteDrawer() {
+      document.getElementById('paletteDrawer').classList.toggle('translate-x-full');
+      document.getElementById('paletteBackdrop').classList.toggle('hidden');
+    }
+
+    function openDetailDrawer() {
+      document.getElementById('detailDrawer').classList.remove('translate-x-full');
+      document.getElementById('detailDrawerBackdrop').classList.remove('hidden');
+    }
+
+    function closeDetailDrawer() {
+      document.getElementById('detailDrawer').classList.add('translate-x-full');
+      document.getElementById('detailDrawerBackdrop').classList.add('hidden');
+    }
+
+    function openModal(modalId, presetRole) {
+      closeAllModals();
+      if (modalId === 'modal-add-user' && presetRole) {
+        document.getElementById('newUserRole').value = presetRole;
+        document.getElementById('userModalHeading').textContent = `Add ${presetRole}`;
+      }
+      document.getElementById('modalBackdrop').classList.remove('hidden');
+      document.getElementById('modalBackdrop').classList.add('flex');
+      document.getElementById(modalId).classList.remove('hidden');
+    }
+
+    function closeAllModals() {
+      document.getElementById('modalBackdrop').classList.add('hidden');
+      document.getElementById('modalBackdrop').classList.remove('flex');
+      document.querySelectorAll('.modal-box').forEach(b => b.classList.add('hidden'));
+    }
+
+    function promptDeleteRecord(type, id, label) {
+      orgState.pendingDelete = { type, id };
+      document.getElementById('deleteConfirmText').textContent = `Are you sure you want to delete "${label}"? This action cannot be undone.`;
+      openModal('modal-confirm-delete');
+    }
+
+    function executeConfirmedDelete() {
+      if (!orgState.pendingDelete) return;
+      const { type, id } = orgState.pendingDelete;
+      if (type === 'user') {
+        orgState.users = orgState.users.filter(u => u.id !== id);
+        renderUsersTable();
+      } else if (type === 'course') {
+        orgState.courses = orgState.courses.filter(c => c.id !== id);
+        renderCoursesTable();
+        renderDashboard();
+      }
+      orgState.pendingDelete = null;
+      closeAllModals();
+      showToast('Record permanently deleted');
+    }
+
+    function toggleThemeMode() {
+      orgState.theme = orgState.theme === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', orgState.theme);
+      document.getElementById('themeIcon').textContent = orgState.theme === 'light' ? '☀️' : '🌙';
+      document.getElementById('themeLabel').textContent = orgState.theme === 'light' ? 'Daylight' : 'Slate Dark';
+    }
+
+    function toggleMobileSidebar() {
+      document.getElementById('leftSidebar').classList.toggle('-translate-x-full');
+      document.getElementById('mobileBackdrop').classList.toggle('hidden');
+    }
+
+    function copyHex(hex) {
+      const el = document.createElement('input');
+      el.value = hex;
+      document.body.appendChild(el);
+      el.select();
+      try { document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(el);
+      showToast(`Copied ${hex} to clipboard`);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = msg;
+      banner.classList.remove('hidden');
+      banner.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+        banner.classList.remove('flex');
+      }, 2600);
+    }
+
+    // Boot Application
+    document.addEventListener('DOMContentLoaded', () => {
+      renderDashboard();
+      renderUsersTable();
+      renderInstructors();
+      renderCoursesTable();
+      populateContentCourseDropdown();
+      renderContentBuilder();
+      renderEnrollments();
+      renderProgressTable();
+      renderAssessments();
+      renderEvaluations();
+      renderNotificationHistory();
+      renderPaletteDrawer();
+      navigateTo('dashboard');
+    });
+  </script>
+</body>
+</html>
