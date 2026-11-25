@@ -1,86 +1,112 @@
-# TETRAVATE LMS
+# TETRAVATE LMS (V1.0)
 
-A scalable, multi-tenant Learning Management System built with React, Node.js, Express, TypeScript, and Prisma.
+A simple, maintainable, multi-tenant Learning Management System built with **React**, **Vite**, **Node.js**, **Express.js**, and **PostgreSQL** (`pg`).
 
 ## Project Structure
 
 ```text
 tetravate-lms/
 │
-├── apps/
-│   │
-│   ├── web/                     # React 18 + Vite frontend
-│   │   ├── public/              # Static assets
-│   │   ├── src/
-│   │   │   ├── assets/          # Icons, images
-│   │   │   ├── components/      # Reusable UI components
-│   │   │   ├── layouts/         # Page layout wrappers
-│   │   │   ├── pages/           # Route views & pages
-│   │   │   ├── modules/         # Module-specific frontend views
-│   │   │   ├── routes/          # Navigation and routing
-│   │   │   ├── services/        # API client and network requests
-│   │   │   ├── hooks/           # Custom React hooks
-│   │   │   └── types/           # Frontend TypeScript types
-│   │   ├── package.json
-│   │   └── vite.config.ts
-│   │
-│   └── api/                     # Node.js + Express backend
-│       ├── src/
-│       │   ├── config/          # Environment configuration
-│       │   ├── modules/         # Modular controllers & routers (M01-M15)
-│       │   ├── middleware/      # Auth, CORS, logging, error handling
-│       │   ├── database/        # Prisma client & database connection
-│       │   ├── utils/           # Standard response envelopes & logger
-│       │   └── server.ts        # Express app entrypoint
-│       ├── prisma/              # Prisma schema & migrations
-│       ├── package.json
-│       ├── tsconfig.json
-│       └── .env
+├── frontend/                  # React + JavaScript + Vite + React Router DOM
+│   ├── public/                # Static public assets
+│   ├── src/
+│   │   ├── assets/            # Images and icons
+│   │   ├── components/        # Reusable UI components
+│   │   ├── layouts/           # Page layout wrappers
+│   │   ├── pages/             # Route views (Dashboard, Courses, Organization, Login)
+│   │   ├── modules/           # LMS module definitions (M01-M15)
+│   │   ├── routes/            # React Router route configuration
+│   │   ├── services/          # Fetch API client
+│   │   ├── hooks/             # Custom React hooks (useAuth, useApiHealth, useCourses)
+│   │   └── styles/            # Global CSS styles
+│   ├── package.json
+│   └── vite.config.js
 │
-├── packages/
-│   ├── shared-types/            # Shared DTOs and interfaces
-│   └── validation/              # Shared data validation schemas
+├── backend/                   # Node.js + Express.js + JavaScript REST API
+│   ├── config/                # Environment & PostgreSQL pool configuration
+│   ├── controllers/           # Route request/response handlers
+│   ├── routes/                # Express REST API routers
+│   ├── middleware/            # Auth, RBAC, tenant isolation, logging, error handling
+│   ├── models/                # Parameterized SQL queries using pg
+│   ├── services/              # Business logic layer
+│   ├── utils/                 # Password hashing, JWT helpers, logger, response helper
+│   ├── server.js              # Express app entrypoint
+│   ├── package.json
+│   └── .env                   # Environment variables (see .env.example)
 │
-├── docs/                        # Architecture & API documentation
-├── infrastructure/              # Docker Compose & deployment configs
+├── database/
+│   └── schema/                # PostgreSQL DDL & optional seed SQL scripts
+│
+├── docs/                      # Architecture documentation
 ├── .gitignore
 ├── package.json
 └── README.md
 ```
 
-## Quick Start
+## Prerequisites
 
-### 1. Install Dependencies
-Run the installation from the root `tetravate-lms` directory:
+- **Node.js** (v18+ or v20+)
+- **PostgreSQL** (v14+)
+
+## Setup Instructions
+
+### 1. Database Setup (PostgreSQL)
+
+Create a PostgreSQL database named `tetravate_lms` and run the schema scripts:
 
 ```bash
-cd tetravate-lms
+psql -U postgres -c "CREATE DATABASE tetravate_lms;"
+psql -U postgres -d tetravate_lms -f database/schema/001_initial_schema.sql
+psql -U postgres -d tetravate_lms -f database/schema/002_seed_data.sql
+```
+
+### 2. Backend Setup
+
+```bash
+cd backend
 npm install
 ```
 
-### 2. Start Both Frontend & Backend in Development Mode
-To start both apps concurrently:
+Configure `backend/.env` (a default `.env` and `.env.example` are provided):
+
+```env
+NODE_ENV=development
+PORT=5000
+CORS_ORIGIN=http://localhost:5173
+API_PREFIX=/api/v1
+DATABASE_URL=postgresql://postgres:postgrespassword@localhost:5432/tetravate_lms
+JWT_SECRET=tetravate-lms-dev-secret-change-in-production
+```
+
+Start the backend independently:
 
 ```bash
 npm run dev
 ```
 
-This starts:
-- **Backend API**: `http://localhost:5000`
-- **Frontend Web**: `http://localhost:5173`
+Backend runs at: `http://localhost:5000`
 
-### 3. Individual App Commands
-You can also run each app individually:
+### 3. Frontend Setup
+
+In a separate terminal:
 
 ```bash
-# Start backend only
-npm run dev:api
-
-# Start frontend only
-npm run dev:web
+cd frontend
+npm install
+npm run dev
 ```
 
-## API Endpoints
-- **Root Status**: `GET http://localhost:5000/`
-- **Health Check**: `GET http://localhost:5000/api/v1/health`
-- **Course Management (M05)**: `GET http://localhost:5000/api/v1/courses`
+Frontend runs at: `http://localhost:5173` (proxies `/api` requests to `http://localhost:5000`).
+
+## Core API Endpoints
+
+- `GET /api/v1/health` — Backend & PostgreSQL connectivity status
+- `POST /api/v1/auth/register` — Register a user & organization workspace
+- `POST /api/v1/auth/login` — Authenticate and receive a JWT token
+- `GET /api/v1/auth/me` — Get the authenticated user and organization
+- `GET /api/v1/courses` — List courses (tenant-scoped when authenticated)
+- `POST /api/v1/courses` — Create a course (`PLATFORM_ADMIN`, `ORG_ADMIN`, `INSTRUCTOR`)
+- `GET /api/v1/organizations/current` — Get current tenant organization
+- `GET /api/v1/organizations/members` — List organization members (`PLATFORM_ADMIN`, `ORG_ADMIN`)
+- `GET /api/v1/enrollments/me` — List current user's enrollments
+- `POST /api/v1/enrollments` — Enroll in a course within the user's organization

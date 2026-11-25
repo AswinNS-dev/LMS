@@ -1,38 +1,33 @@
-# TETRAVATE LMS Architecture Documentation
+# TETRAVATE LMS V1.0 Architecture Documentation
 
 ## Overview
-TETRAVATE LMS is an enterprise multi-tenant Learning Management System engineered using a monorepo workspace pattern.
+TETRAVATE LMS uses a straightforward client-server architecture:
 
-## Monorepo Layout
-```
+**React Frontend (Vite + React Router)** → **Express.js REST API (Node.js)** → **PostgreSQL (`pg`)**
+
+## Folder Layout
+```text
 tetravate-lms/
-├── apps/
-│   ├── web/         # React 18 + Vite frontend
-│   └── api/         # Node.js + Express + TypeScript backend
-├── packages/
-│   ├── shared-types/# Universal TypeScript interfaces & enums
-│   └── validation/  # Cross-tier validation schemas & helpers
-├── docs/            # Specifications and system architecture
-└── infrastructure/  # Docker & deployment configs
+├── frontend/    # React + JavaScript + Vite
+├── backend/     # Node.js + Express.js + JavaScript + pg
+├── database/    # PostgreSQL SQL schema scripts
+└── docs/        # System documentation
 ```
 
 ## Communication Protocol
-- **Frontend -> Backend**:
-  - Development proxy: Vite proxies `/api` calls directly to `http://localhost:5000`.
-  - Production / direct: CORS-enabled endpoints on `http://localhost:5000/api/v1`.
-- **Response Format**:
-  All API endpoints return standard enveloped JSON:
+- **Development Proxy**: Vite (`http://localhost:5173`) proxies `/api` requests to the Express backend (`http://localhost:5000`).
+- **Standard JSON Response Envelope**:
   ```json
   {
     "success": true,
     "message": "Operation successful",
-    "data": { ... },
+    "data": {},
     "error": null,
-    "timestamp": "2026-11-21T14:30:00.000Z"
+    "timestamp": "2026-11-25T16:30:00.000Z"
   }
   ```
 
-## Multi-Tenant Isolation Strategy
-- All tenant entities relate to an `Organization` ID.
-- User authentication resolves tenant context and attaches the `organizationId` to requests.
-- Queries are tenant-partitioned to guarantee zero data cross-leakage between client organizations.
+## Security & Multi-Tenant Isolation
+- **Authentication**: Passwords are salted and hashed with `scrypt`; sessions use signed HS256 JWT tokens.
+- **Role-Based Authorization (RBAC)**: `PLATFORM_ADMIN`, `ORG_ADMIN`, `INSTRUCTOR`, and `LEARNER` roles enforced via `authorizeRoles(...)` middleware.
+- **Tenant Partitioning**: Every user, course, and enrollment belongs to an `organization_id`. Parameterized SQL queries (`$1`, `$2`, ...) filter by `req.user.organizationId` so tenants cannot access each other's data.
