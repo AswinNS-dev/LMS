@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 export function LoginPage() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -27,7 +28,22 @@ export function LoginPage() {
 
     setSubmitting(false);
     if (res.success) {
-      navigate('/');
+      const role = res.data?.user?.role;
+      const requested = location.state?.from;
+      const safeRequested =
+        typeof requested === 'string' &&
+        (requested === '/learner' || requested.startsWith('/learner/')) &&
+        !requested.startsWith('/learner//') &&
+        !requested.includes('..') &&
+        !requested.includes('\\')
+          ? requested
+          : null;
+
+      if (role === 'LEARNER') {
+        navigate(safeRequested || '/learner/dashboard', { replace: true });
+      } else {
+        navigate('/');
+      }
     } else {
       setError(res.message || 'Authentication failed');
     }

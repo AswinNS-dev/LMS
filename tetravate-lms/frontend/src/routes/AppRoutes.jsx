@@ -4,6 +4,7 @@ import { DashboardPage } from '../pages/DashboardPage';
 import { CoursesPage } from '../pages/CoursesPage';
 import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { LoginPage } from '../pages/LoginPage';
+import { LearnerRoutes } from '../modules/learner/routes/LearnerRoutes';
 
 export function AppRoutes() {
   return (
@@ -12,6 +13,7 @@ export function AppRoutes() {
       <Route path="/courses" element={<CoursesPage />} />
       <Route path="/organizations" element={<OrganizationsPage />} />
       <Route path="/login" element={<LoginPage />} />
+      <Route path="/learner/*" element={<LearnerRoutes />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
