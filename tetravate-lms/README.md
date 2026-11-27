@@ -387,6 +387,115 @@ The architecture is intended to support these enhancements without requiring the
 
 ## License
 
+
+## AI-Assisted Development Guidelines
+
+TETRAVATE LMS may be developed with the assistance of AI coding tools such as ChatGPT, Cursor, Claude, Gemini, and GitHub Copilot.
+
+Any AI assistant working on this project must follow the existing project architecture, technology stack, coding standards, and development conventions.
+
+### 1. Follow the Existing Technology Stack
+
+- Frontend: React 18 with JavaScript (ES Modules).
+- Routing: React Router DOM.
+- Build tool: Vite.
+- Icons: Lucide React.
+- Backend: Node.js with Express.js.
+- Database: PostgreSQL using the `pg` package.
+- API communication: REST APIs.
+- Authentication: JWT using HS256.
+- Password hashing: Node.js `scrypt`.
+
+Do not introduce alternative frameworks, programming languages, ORMs, or unnecessary libraries without explicit approval.
+
+### 2. Respect the Project Architecture
+
+- Follow the existing folder structure.
+- Maintain the modular monolithic architecture.
+- Keep Platform Admin, Organization, Instructor, and Learner modules logically separated.
+- Place module-specific functionality inside its designated module.
+- Reuse shared components, utilities, middleware, and services where appropriate.
+- Do not duplicate existing functionality.
+- Do not restructure the project without approval.
+
+### 3. Follow the Existing Design System
+
+- Follow the approved TETRAVATE LMS design system.
+- Maintain consistent colors, typography, spacing, components, and layouts.
+- Use reusable React components.
+- Ensure responsive layouts across desktop, tablet, and mobile.
+- Avoid introducing unrelated visual styles or inconsistent UI patterns.
+- Refer to existing design references and implemented screens before creating new UI.
+
+### 4. Maintain Multi-Tenant Security
+
+- Every organization-owned resource must respect organization-level data isolation.
+- Use `organization_id` wherever required by the database design.
+- Validate organization access on the backend.
+- Enforce role-based permissions using the existing authorization middleware.
+- Never rely only on frontend restrictions for access control.
+- Prevent users from accessing resources belonging to unauthorized organizations.
+
+### 5. Follow Backend and Database Standards
+
+- Use Express.js routes, controllers, and services according to the existing backend structure.
+- Use parameterized SQL queries for all database operations.
+- Use the existing PostgreSQL connection and configuration.
+- Follow the existing database schema and migration conventions.
+- Do not create duplicate tables, columns, or relationships.
+- Validate incoming request data.
+- Follow the established API response and error-handling conventions.
+
+### 6. Follow Authentication and Authorization Rules
+
+- Reuse the existing authentication implementation.
+- Do not create a separate authentication system for individual modules.
+- Verify JWT tokens through the existing middleware.
+- Apply the correct role permissions to protected endpoints.
+- Never expose passwords, JWT secrets, or sensitive configuration values.
+
+### 7. Avoid Unnecessary Changes
+
+- Do not modify files outside the requested scope unless necessary.
+- Do not overwrite existing working functionality.
+- Do not modify shared components or global configurations without considering their impact on other modules.
+- Do not install additional dependencies without a valid reason.
+- Do not generate placeholder implementations when actual functionality is requested.
+
+### 8. Development and Testing Expectations
+
+Before implementing a feature:
+
+1. Inspect the existing project structure.
+2. Read the relevant source files.
+3. Understand existing components, APIs, database tables, and dependencies.
+4. Identify reusable functionality.
+5. Implement the feature within the appropriate module.
+6. Test the affected functionality.
+7. Check for regressions in related modules.
+
+After implementation:
+
+- Summarize the files created and modified.
+- Explain the functionality implemented.
+- Identify any dependencies added.
+- Mention database migrations or configuration changes.
+- Report tests performed and any known limitations.
+
+### 9. Important AI Instructions
+
+**An AI assistant must act as a developer working within an existing project, not as a tool creating an entirely new project from scratch.**
+
+- Inspect before modifying.
+- Reuse before creating.
+- Follow existing conventions before introducing new ones.
+- Preserve existing functionality.
+- Prioritize maintainable, secure, and production-conscious code.
+- Ask for clarification when requirements conflict with the existing architecture.
+- Never assume that a feature, API, table, or component exists without verifying it in the repository.
+
+**These guidelines apply to all AI-assisted development activities within the TETRAVATE LMS repository.**
+
 The licensing terms for this project have not yet been specified.
 
 ---
