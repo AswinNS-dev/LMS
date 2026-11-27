@@ -15,5 +15,12 @@ export const config = {
   apiPrefix: process.env.API_PREFIX || '/api/v1',
   databaseUrl: process.env.DATABASE_URL || '',
   jwtSecret: process.env.JWT_SECRET || 'tetravate-lms-dev-secret-change-in-production',
+  // Optional AI learning assistant (OpenAI-compatible chat completions API).
+  // Leave AI_API_KEY empty to keep the assistant disabled; the learner UI
+  // then shows an explicit unavailable state instead of generated answers.
+  aiApiKey: process.env.AI_API_KEY || '',
+  aiBaseUrl: (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, ''),
+  aiModel: process.env.AI_MODEL || 'gpt-4o-mini',
+  aiTimeoutMs: parseInt(process.env.AI_TIMEOUT_MS || '30000', 10),
   version: '1.0.0',
 };

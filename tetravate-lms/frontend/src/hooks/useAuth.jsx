@@ -48,6 +48,15 @@ export function AuthProvider({ children }) {
     return res;
   };
 
+  const refreshUser = async () => {
+    const res = await apiService.getMe();
+    if (res.success && res.data) {
+      setUser(res.data.user);
+      setOrganization(res.data.organization);
+    }
+    return res;
+  };
+
   const logout = () => {
     localStorage.removeItem('tetravate_token');
     setUser(null);
@@ -55,7 +64,7 @@ export function AuthProvider({ children }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, organization, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, organization, loading, login, register, logout, refreshUser }}>
       {children}
     </AuthContext.Provider>
   );
