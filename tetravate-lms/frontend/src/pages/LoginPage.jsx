@@ -1,10 +1,11 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 export function LoginPage() {
   const { login, register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
 
   const [mode, setMode] = useState('login');
   const [email, setEmail] = useState('');
@@ -27,7 +28,13 @@ export function LoginPage() {
 
     setSubmitting(false);
     if (res.success) {
-      navigate('/');
+      const role = res.data?.user?.role;
+      const fromPath = location.state?.from?.pathname;
+      if (role === 'INSTRUCTOR') {
+        navigate(fromPath && fromPath.startsWith('/instructor') ? fromPath : '/instructor', { replace: true });
+      } else {
+        navigate(fromPath || '/', { replace: true });
+      }
     } else {
       setError(res.message || 'Authentication failed');
     }

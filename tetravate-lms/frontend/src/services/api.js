@@ -53,8 +53,4 @@ export const apiService = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-
-  // Organizations
-  getCurrentOrganization: () => fetchJson('/organizations/current'),
-  getOrganizationMembers: () => fetchJson('/organizations/members'),
 };

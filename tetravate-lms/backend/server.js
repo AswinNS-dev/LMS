@@ -38,8 +38,7 @@ app.get('/', (_req, res) => {
         `${config.apiPrefix}/health`,
         `${config.apiPrefix}/auth`,
         `${config.apiPrefix}/courses`,
-        `${config.apiPrefix}/organizations`,
-        `${config.apiPrefix}/enrollments`,
+        `${config.apiPrefix}/instructor`,
       ],
     },
   });
