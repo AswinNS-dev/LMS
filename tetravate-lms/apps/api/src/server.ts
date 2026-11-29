@@ -1,5 +1,7 @@
-import express, { Request, Response } from 'express';
+import express, { Request, Response, NextFunction } from 'express';
 import cors from 'cors';
+import path from 'path';
+import fs from 'fs';
 import { config } from './config';
 import { logger } from './utils/logger';
 import { sendResponse } from './utils/response';
@@ -15,11 +17,7 @@ const app = express();
 // Global Middleware
 app.use(
   cors({
-    origin: [
-      config.corsOrigin,
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-    ],
+    origin: true, // Allow all origins for API calls
     credentials: true,
   })
 );
@@ -27,8 +25,25 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);
 
-// Root informational endpoint
-app.get('/', (_req: Request, res: Response) => {
+// Mount modular API routes first
+app.use(`${config.apiPrefix}/health`, healthRouter);
+app.use(`${config.apiPrefix}/courses`, courseRouter);
+
+// Frontend static asset serving from apps/web/dist
+const webDistPath = path.resolve(__dirname, '../../web/dist');
+if (fs.existsSync(webDistPath)) {
+  app.use(express.static(webDistPath));
+}
+
+// Client-side single page app fallback for non-API routes
+app.get('*', (req: Request, res: Response, next: NextFunction) => {
+  if (req.path.startsWith(config.apiPrefix)) {
+    return next();
+  }
+  const indexPath = path.join(webDistPath, 'index.html');
+  if (fs.existsSync(indexPath)) {
+    return res.sendFile(indexPath);
+  }
   return sendResponse({
     res,
     statusCode: 200,
@@ -36,20 +51,13 @@ app.get('/', (_req: Request, res: Response) => {
     data: {
       name: 'TETRAVATE LMS Backend Service',
       version: config.version,
-      docs: '/api/v1/health',
-      endpoints: [
-        `${config.apiPrefix}/health`,
-        `${config.apiPrefix}/courses`,
-      ],
+      health: `${config.apiPrefix}/health`,
+      courses: `${config.apiPrefix}/courses`,
     },
   });
 });
 
-// Mount modular API routes
-app.use(`${config.apiPrefix}/health`, healthRouter);
-app.use(`${config.apiPrefix}/courses`, courseRouter);
-
-// 404 Not Found Handler
+// 404 Not Found Handler for unmatched API routes
 app.use((req: Request, res: Response) => {
   return sendResponse({
     res,
@@ -69,11 +77,12 @@ app.use(errorHandler);
 if (process.env.NODE_ENV !== 'test') {
   app.listen(config.port, () => {
     logger.info(`===============================================`);
-    logger.info(`🚀 TETRAVATE LMS Backend Server Running`);
+    logger.info(`🚀 TETRAVATE LMS Full-Stack Server Running`);
     logger.info(`📡 Port: ${config.port}`);
     logger.info(`🌐 Environment: ${config.env}`);
     logger.info(`🔗 Base URL: http://localhost:${config.port}${config.apiPrefix}`);
     logger.info(`🏥 Health Check: http://localhost:${config.port}${config.apiPrefix}/health`);
+    logger.info(`💻 Web UI: http://localhost:${config.port}/`);
     logger.info(`===============================================`);
   });
 }
