@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 export function LoginPage() {
@@ -29,11 +29,23 @@ export function LoginPage() {
     setSubmitting(false);
     if (res.success) {
       const role = res.data?.user?.role;
-      const fromPath = location.state?.from?.pathname;
+      const requested = location.state?.from;
+      const requestedPath = typeof requested === 'string' ? requested : requested?.pathname;
+      const isSafePath = (prefix) =>
+        typeof requestedPath === 'string' &&
+        (requestedPath === prefix || requestedPath.startsWith(`${prefix}/`)) &&
+        !requestedPath.startsWith(`${prefix}//`) &&
+        !requestedPath.includes('..') &&
+        !requestedPath.includes('\\');
+
       if (role === 'INSTRUCTOR') {
-        navigate(fromPath && fromPath.startsWith('/instructor') ? fromPath : '/instructor', { replace: true });
+        navigate(isSafePath('/instructor') ? requestedPath : '/instructor', { replace: true });
+      } else if (role === 'LEARNER') {
+        navigate(isSafePath('/learner') ? requestedPath : '/learner/dashboard', { replace: true });
+      } else if (role === 'ORG_ADMIN') {
+        navigate(isSafePath('/organization') ? requestedPath : '/organization/dashboard', { replace: true });
       } else {
-        navigate(fromPath || '/', { replace: true });
+        navigate('/');
       }
     } else {
       setError(res.message || 'Authentication failed');

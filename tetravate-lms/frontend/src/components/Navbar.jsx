@@ -27,9 +27,20 @@ export function Navbar({ health, loading, error }) {
           <NavLink to="/courses" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             Courses
           </NavLink>
+          <NavLink to="/organizations" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Organization
+          </NavLink>
+          <NavLink to="/organization/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Org Admin
+          </NavLink>
           {user?.role === 'INSTRUCTOR' && (
             <NavLink to="/instructor" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Instructor Workspace
+            </NavLink>
+          )}
+          {user?.role === 'LEARNER' && (
+            <NavLink to="/learner/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Learner Portal
             </NavLink>
           )}
         </nav>

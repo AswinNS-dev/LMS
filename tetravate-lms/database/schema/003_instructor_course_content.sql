@@ -16,6 +16,12 @@ CREATE TABLE IF NOT EXISTS course_modules (
   UNIQUE (id, course_id, organization_id)
 );
 
+-- Keep compatible when 003_learner_module.sql was applied earlier
+ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_course_modules_composite ON course_modules(id, course_id, organization_id);
+
 CREATE INDEX IF NOT EXISTS idx_course_modules_course_id ON course_modules(course_id);
 CREATE INDEX IF NOT EXISTS idx_course_modules_org_id ON course_modules(organization_id);
 CREATE INDEX IF NOT EXISTS idx_course_modules_sort ON course_modules(course_id, sort_order);

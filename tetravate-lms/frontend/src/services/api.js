@@ -1,6 +1,6 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
-async function fetchJson(endpoint, options = {}) {
+export async function fetchJson(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
   const token = localStorage.getItem('tetravate_token');
 
@@ -53,4 +53,8 @@ export const apiService = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // Organizations
+  getCurrentOrganization: () => fetchJson('/organizations/current'),
+  getOrganizationMembers: () => fetchJson('/organizations/members'),
 };
