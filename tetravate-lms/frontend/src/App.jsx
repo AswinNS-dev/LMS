@@ -11,9 +11,11 @@ function AppShell({ health, loading, error }) {
     location.pathname === '/learner' || location.pathname.startsWith('/learner/');
   const isOrgArea =
     location.pathname === '/organization' || location.pathname.startsWith('/organization/');
+  const isInstructorArea =
+    location.pathname === '/instructor' || location.pathname.startsWith('/instructor/');
 
-  // The learner portal and organization module own their full-page layout (sidebar + header).
-  if (isLearnerArea || isOrgArea) {
+  // Dedicated module workspaces own their full-page layout (sidebar + header).
+  if (isLearnerArea || isOrgArea || isInstructorArea) {
     return <AppRoutes />;
   }
 

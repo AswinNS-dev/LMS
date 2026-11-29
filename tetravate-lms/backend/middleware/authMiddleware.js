@@ -1,11 +1,12 @@
 import { verifyToken } from '../utils/auth.js';
 import { sendResponse } from '../utils/response.js';
+import { userModel } from '../models/userModel.js';
 
 /**
  * Authenticate requests using a Bearer JWT token.
- * Attaches decoded user & organizationId (tenant context) to req.user.
+ * Verifies token signature and ensures the user account is still active.
  */
-export function authenticate(req, res, next) {
+export async function authenticate(req, res, next) {
   const authHeader = req.headers.authorization;
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return sendResponse({
@@ -28,14 +29,38 @@ export function authenticate(req, res, next) {
     });
   }
 
-  req.user = {
-    id: payload.sub,
-    email: payload.email,
-    role: payload.role,
-    organizationId: payload.organizationId,
-  };
+  try {
+    const user = await userModel.findById(payload.sub);
+    if (!user) {
+      return sendResponse({
+        res,
+        statusCode: 401,
+        message: 'Invalid or expired authentication token',
+        error: { code: 'INVALID_TOKEN' },
+      });
+    }
 
-  return next();
+    if (user.isActive === false) {
+      return sendResponse({
+        res,
+        statusCode: 403,
+        message: 'Your account has been deactivated. Please contact your organization administrator.',
+        error: { code: 'ACCOUNT_INACTIVE' },
+      });
+    }
+
+    req.user = {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      organizationId: user.organizationId,
+      isActive: user.isActive,
+    };
+
+    return next();
+  } catch (err) {
+    return next(err);
+  }
 }
 
 /**

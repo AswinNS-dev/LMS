@@ -33,6 +33,16 @@ export function Navbar({ health, loading, error }) {
           <NavLink to="/organization/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             Org Admin
           </NavLink>
+          {user?.role === 'INSTRUCTOR' && (
+            <NavLink to="/instructor" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Instructor Workspace
+            </NavLink>
+          )}
+          {user?.role === 'LEARNER' && (
+            <NavLink to="/learner/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+              Learner Portal
+            </NavLink>
+          )}
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>

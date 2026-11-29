@@ -18,7 +18,7 @@ export const authService = {
       .replace(/^-|-$/g, '');
 
     let organization = await organizationModel.findBySlug(slug);
-    let assignedRole = role || 'LEARNER';
+    let assignedRole = 'LEARNER';
 
     // Create a new tenant organization if it does not exist yet
     if (!organization) {
@@ -58,7 +58,20 @@ export const authService = {
       throw error;
     }
 
+    if (user.isActive === false) {
+      const error = new Error('Your account has been deactivated. Please contact your organization administrator.');
+      error.statusCode = 403;
+      error.code = 'ACCOUNT_INACTIVE';
+      throw error;
+    }
+
     const organization = await organizationModel.findById(user.organizationId);
+    if (organization && organization.isActive === false) {
+      const error = new Error('Your organization account is inactive.');
+      error.statusCode = 403;
+      error.code = 'ORGANIZATION_INACTIVE';
+      throw error;
+    }
     const token = signToken({
       sub: user.id,
       email: user.email,

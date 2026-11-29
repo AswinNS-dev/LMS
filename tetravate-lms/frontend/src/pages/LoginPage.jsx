@@ -30,17 +30,20 @@ export function LoginPage() {
     if (res.success) {
       const role = res.data?.user?.role;
       const requested = location.state?.from;
-      const safeRequested =
-        typeof requested === 'string' &&
-        (requested === '/learner' || requested.startsWith('/learner/')) &&
-        !requested.startsWith('/learner//') &&
-        !requested.includes('..') &&
-        !requested.includes('\\')
-          ? requested
-          : null;
+      const requestedPath = typeof requested === 'string' ? requested : requested?.pathname;
+      const isSafePath = (prefix) =>
+        typeof requestedPath === 'string' &&
+        (requestedPath === prefix || requestedPath.startsWith(`${prefix}/`)) &&
+        !requestedPath.startsWith(`${prefix}//`) &&
+        !requestedPath.includes('..') &&
+        !requestedPath.includes('\\');
 
-      if (role === 'LEARNER') {
-        navigate(safeRequested || '/learner/dashboard', { replace: true });
+      if (role === 'INSTRUCTOR') {
+        navigate(isSafePath('/instructor') ? requestedPath : '/instructor', { replace: true });
+      } else if (role === 'LEARNER') {
+        navigate(isSafePath('/learner') ? requestedPath : '/learner/dashboard', { replace: true });
+      } else if (role === 'ORG_ADMIN') {
+        navigate(isSafePath('/organization') ? requestedPath : '/organization/dashboard', { replace: true });
       } else {
         navigate('/');
       }

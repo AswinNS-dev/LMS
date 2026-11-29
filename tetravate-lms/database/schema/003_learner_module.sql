@@ -16,9 +16,18 @@ CREATE TABLE IF NOT EXISTS course_modules (
   title VARCHAR(255) NOT NULL,
   description TEXT,
   position INTEGER NOT NULL DEFAULT 1,
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  is_published BOOLEAN NOT NULL DEFAULT FALSE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (id, course_id, organization_id)
 );
+
+-- Keep compatible when 003_instructor_course_content.sql was applied earlier
+ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS position INTEGER NOT NULL DEFAULT 1;
+ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE course_modules ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT FALSE;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_course_modules_composite ON course_modules(id, course_id, organization_id);
 
 CREATE INDEX IF NOT EXISTS idx_course_modules_course ON course_modules(course_id, position);
 CREATE INDEX IF NOT EXISTS idx_course_modules_org ON course_modules(organization_id);

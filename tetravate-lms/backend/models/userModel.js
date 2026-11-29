@@ -11,6 +11,7 @@ export const userModel = {
         last_name AS "lastName",
         role,
         organization_id AS "organizationId",
+        is_active AS "isActive",
         created_at AS "createdAt"
       FROM users
       WHERE email = $1
@@ -28,6 +29,7 @@ export const userModel = {
         last_name AS "lastName",
         role,
         organization_id AS "organizationId",
+        is_active AS "isActive",
         created_at AS "createdAt"
       FROM users
       WHERE id = $1
@@ -46,6 +48,7 @@ export const userModel = {
         last_name AS "lastName",
         role,
         organization_id AS "organizationId",
+        is_active AS "isActive",
         created_at AS "createdAt"
       FROM users
       WHERE organization_id = $1
@@ -66,6 +69,7 @@ export const userModel = {
         last_name AS "lastName",
         role,
         organization_id AS "organizationId",
+        is_active AS "isActive",
         created_at AS "createdAt"
     `;
     const result = await query(sql, [

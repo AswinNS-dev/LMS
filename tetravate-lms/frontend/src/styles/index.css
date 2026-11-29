@@ -1,30 +1,106 @@
 :root {
+  /* Typography */
+  --font-heading: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 
-  --bg-primary: #0b0f19;
-  --bg-surface: #111827;
-  --bg-surface-elevated: #1f2937;
-  --bg-card: #151d2e;
-  --bg-card-hover: #1b253b;
+  /* TETRAVATE Enterprise Design System – Neutral Foundation (Light Default) */
+  --color-bg-canvas: #F4F6F9;
+  --color-bg-surface: #FFFFFF;
+  --color-bg-subtle: #F8FAFC;
+  --color-border: #E2E8F0;
 
-  --border-subtle: #1e293b;
+  --color-text-primary: #0F172A;
+  --color-text-body: #334155;
+  --color-text-muted: #64748B;
+
+  /* Brand Colors */
+  --color-primary: #2563EB;
+  --color-primary-hover: #1D4ED8;
+  --color-brand-dark: #1E3A8A;
+  --color-primary-soft: #EFF6FF;
+
+  /* Semantic Colors */
+  --color-success: #16A34A;
+  --color-success-soft: #DCFCE7;
+
+  --color-warning: #D97706;
+  --color-warning-soft: #FEF3C7;
+
+  --color-error: #DC2626;
+  --color-error-soft: #FEE2E2;
+
+  --color-info: #0284C7;
+  --color-info-soft: #E0F2FE;
+
+  /* Legacy Aliases (preserved for existing V1.0 pages) */
+  --bg-primary: var(--color-bg-canvas);
+  --bg-surface: var(--color-bg-surface);
+  --bg-surface-elevated: var(--color-bg-subtle);
+  --bg-card: var(--color-bg-surface);
+  --bg-card-hover: var(--color-bg-subtle);
+
+  --border-subtle: var(--color-border);
+  --border-prominent: #CBD5E1;
+
+  --text-primary: var(--color-text-primary);
+  --text-secondary: var(--color-text-body);
+  --text-muted: var(--color-text-muted);
+
+  --accent-primary: var(--color-primary);
+  --accent-primary-hover: var(--color-primary-hover);
+  --accent-glow: rgba(37, 99, 235, 0.2);
+
+  --status-success: var(--color-success);
+  --status-success-bg: var(--color-success-soft);
+  --status-warning: var(--color-warning);
+  --status-warning-bg: var(--color-warning-soft);
+  --status-error: var(--color-error);
+  --status-error-bg: var(--color-error-soft);
+}
+
+[data-theme="dark"] {
+  --color-bg-canvas: #0B1120;
+  --color-bg-surface: #111827;
+  --color-bg-subtle: #1E293B;
+  --color-border: #1E293B;
+
+  --color-text-primary: #F1F5F9;
+  --color-text-body: #CBD5E1;
+  --color-text-muted: #94A3B8;
+
+  --color-primary: #3B82F6;
+  --color-primary-hover: #60A5FA;
+  --color-brand-dark: #1E3A8A;
+  --color-primary-soft: rgba(59, 130, 246, 0.15);
+
+  --color-success: #22C55E;
+  --color-success-soft: rgba(34, 197, 94, 0.15);
+
+  --color-warning: #F59E0B;
+  --color-warning-soft: rgba(245, 158, 11, 0.15);
+
+  --color-error: #EF4444;
+  --color-error-soft: rgba(239, 68, 68, 0.15);
+
+  --color-info: #38BDF8;
+  --color-info-soft: rgba(56, 189, 248, 0.15);
+
   --border-prominent: #334155;
+  --accent-glow: rgba(59, 130, 246, 0.25);
+}
 
-  --text-primary: #f8fafc;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
+/* White-Label Tenant Branding Presets */
+[data-tenant-theme="horizon"] {
+  --color-primary: #1E3A8A;
+  --color-primary-hover: #172554;
+  --color-primary-soft: #EEF2FF;
+}
 
-  --accent-primary: #6366f1;
-  --accent-primary-hover: #4f46e5;
-  --accent-glow: rgba(99, 102, 241, 0.2);
-
-  --status-success: #10b981;
-  --status-success-bg: rgba(16, 185, 129, 0.12);
-  --status-warning: #f59e0b;
-  --status-warning-bg: rgba(245, 158, 11, 0.12);
-  --status-error: #ef4444;
-  --status-error-bg: rgba(239, 68, 68, 0.12);
+[data-tenant-theme="medcore"] {
+  --color-primary: #0284C7;
+  --color-primary-hover: #0369A1;
+  --color-primary-soft: #F0F9FF;
 }
 
 * {
@@ -42,10 +118,16 @@ body {
 
 body {
   font-family: var(--font-family);
-  background-color: var(--bg-primary);
-  color: var(--text-primary);
+  font-size: 14px;
+  background-color: var(--color-bg-canvas);
+  color: var(--color-text-body);
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-family: var(--font-heading);
+  color: var(--color-text-primary);
 }
 
 button {
@@ -259,8 +341,8 @@ code, pre {
 }
 
 .form-input {
-  background: #090d16;
-  border: 1px solid var(--border-subtle);
+  background: var(--color-bg-surface);
+  border: 1px solid var(--border-prominent);
   border-radius: 0.5rem;
   padding: 0.6rem 0.8rem;
   color: var(--text-primary);
