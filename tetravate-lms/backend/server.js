@@ -1,0 +1,80 @@
+import express from 'express';
+import cors from 'cors';
+import { config } from './config/env.js';
+import { logger } from './utils/logger.js';
+import { sendResponse } from './utils/response.js';
+import { requestLogger } from './middleware/requestLogger.js';
+import { errorHandler } from './middleware/errorHandler.js';
+import apiRoutes from './routes/index.js';
+
+const app = express();
+
+// Global Middleware
+app.use(
+  cors({
+    origin: [
+      config.corsOrigin,
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ],
+    credentials: true,
+  })
+);
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
+app.use(requestLogger);
+
+// Root informational endpoint
+app.get('/', (_req, res) => {
+  return sendResponse({
+    res,
+    statusCode: 200,
+    message: 'Welcome to TETRAVATE LMS API',
+    data: {
+      name: 'TETRAVATE LMS Backend Service',
+      version: config.version,
+      docs: `${config.apiPrefix}/health`,
+      endpoints: [
+        `${config.apiPrefix}/health`,
+        `${config.apiPrefix}/auth`,
+        `${config.apiPrefix}/courses`,
+        `${config.apiPrefix}/organizations`,
+        `${config.apiPrefix}/enrollments`,
+        `${config.apiPrefix}/learner`,
+      ],
+    },
+  });
+});
+
+// Mount REST API routes
+app.use(config.apiPrefix, apiRoutes);
+
+// 404 Not Found Handler
+app.use((req, res) => {
+  return sendResponse({
+    res,
+    statusCode: 404,
+    message: `Cannot ${req.method} ${req.originalUrl}`,
+    error: {
+      code: 'ROUTE_NOT_FOUND',
+      details: { path: req.originalUrl, method: req.method },
+    },
+  });
+});
+
+// Centralized Error Handling Middleware
+app.use(errorHandler);
+
+if (process.env.NODE_ENV !== 'test') {
+  app.listen(config.port, () => {
+    logger.info('===============================================');
+    logger.info('TETRAVATE LMS Backend Server Running');
+    logger.info(`Port: ${config.port}`);
+    logger.info(`Environment: ${config.env}`);
+    logger.info(`Base URL: http://localhost:${config.port}${config.apiPrefix}`);
+    logger.info(`Health Check: http://localhost:${config.port}${config.apiPrefix}/health`);
+    logger.info('===============================================');
+  });
+}
+
+export default app;
