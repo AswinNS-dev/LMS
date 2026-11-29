@@ -30,6 +30,9 @@ export function Navbar({ health, loading, error }) {
           <NavLink to="/organizations" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             Organization
           </NavLink>
+          <NavLink to="/organization/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Org Admin
+          </NavLink>
         </nav>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>

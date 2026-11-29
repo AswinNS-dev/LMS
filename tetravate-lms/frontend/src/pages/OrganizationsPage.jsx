@@ -41,13 +41,19 @@ export function OrganizationsPage() {
 
   return (
     <div>
-      <div style={{ marginBottom: '1.75rem' }}>
-        <h2 style={{ fontSize: '1.875rem', fontWeight: 700, letterSpacing: '-0.025em', marginBottom: '0.25rem' }}>
-          Organization & Tenant Isolation
-        </h2>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
-          All users, courses, and enrollments are strictly scoped to your organization ID.
-        </p>
+      <div style={{ marginBottom: '1.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: '1rem' }}>
+        <div>
+          <h2 style={{ fontSize: '1.875rem', fontWeight: 700, letterSpacing: '-0.025em', marginBottom: '0.25rem' }}>
+            Organization & Tenant Isolation
+          </h2>
+          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem' }}>
+            All users, courses, and enrollments are strictly scoped to your organization ID.
+          </p>
+        </div>
+        <Link to="/organization/dashboard" className="btn btn-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+          <Building2 size={16} />
+          Launch Org Admin Portal &rarr;
+        </Link>
       </div>
 
       <div className="card" style={{ marginBottom: '2rem' }}>

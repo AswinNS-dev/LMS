@@ -9,9 +9,11 @@ function AppShell({ health, loading, error }) {
   const location = useLocation();
   const isLearnerArea =
     location.pathname === '/learner' || location.pathname.startsWith('/learner/');
+  const isOrgArea =
+    location.pathname === '/organization' || location.pathname.startsWith('/organization/');
 
-  // The learner portal owns its full-page layout (sidebar + header).
-  if (isLearnerArea) {
+  // The learner portal and organization module own their full-page layout (sidebar + header).
+  if (isLearnerArea || isOrgArea) {
     return <AppRoutes />;
   }
 
