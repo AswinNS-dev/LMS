@@ -13,9 +13,15 @@ function AppShell({ health, loading, error }) {
     location.pathname === '/organization' || location.pathname.startsWith('/organization/');
   const isInstructorArea =
     location.pathname === '/instructor' || location.pathname.startsWith('/instructor/');
+  const isPlatformAdminArea =
+    location.pathname === '/platform-admin' || location.pathname.startsWith('/platform-admin/');
+  const isAuthArea =
+    location.pathname === '/login' ||
+    location.pathname === '/register' ||
+    location.pathname === '/forgot-password';
 
-  // Dedicated module workspaces own their full-page layout (sidebar + header).
-  if (isLearnerArea || isOrgArea || isInstructorArea) {
+  // Dedicated module workspaces & auth pages own their full-page layout.
+  if (isLearnerArea || isOrgArea || isInstructorArea || isPlatformAdminArea || isAuthArea) {
     return <AppRoutes />;
   }
 

@@ -6,40 +6,30 @@ import { sendResponse } from '../utils/response.js';
 export const authController = {
   register: async (req, res, next) => {
     try {
-      const { email, password, firstName, lastName, organizationName, organizationSlug, role } = req.body;
-
-      if (!email || !password || !firstName || !lastName) {
-        return sendResponse({
-          res,
-          statusCode: 400,
-          message: 'email, password, firstName, and lastName are required',
-          error: { code: 'VALIDATION_ERROR' },
-        });
-      }
-
-      if (password.length < 8) {
-        return sendResponse({
-          res,
-          statusCode: 400,
-          message: 'Password must be at least 8 characters long',
-          error: { code: 'VALIDATION_ERROR' },
-        });
-      }
-
-      const result = await authService.register({
+      const {
         email,
         password,
+        confirmPassword,
         firstName,
         lastName,
         organizationName,
         organizationSlug,
-        role,
+      } = req.body;
+
+      const result = await authService.register({
+        email,
+        password,
+        confirmPassword,
+        firstName,
+        lastName,
+        organizationName,
+        organizationSlug,
       });
 
       return sendResponse({
         res,
         statusCode: 201,
-        message: 'Registration successful',
+        message: 'Your organization has been successfully registered',
         data: result,
       });
     } catch (err) {
@@ -50,20 +40,27 @@ export const authController = {
   login: async (req, res, next) => {
     try {
       const { email, password } = req.body;
-      if (!email || !password) {
-        return sendResponse({
-          res,
-          statusCode: 400,
-          message: 'Email and password are required',
-          error: { code: 'VALIDATION_ERROR' },
-        });
-      }
-
       const result = await authService.login({ email, password });
+
       return sendResponse({
         res,
         statusCode: 200,
-        message: 'Login successful',
+        message: 'Sign in successful',
+        data: result,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  forgotPassword: async (req, res, next) => {
+    try {
+      const { email } = req.body;
+      const result = await authService.forgotPassword({ email });
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: 'Password reset instructions processed',
         data: result,
       });
     } catch (err) {

@@ -42,6 +42,7 @@ app.get('/', (_req, res) => {
         `${config.apiPrefix}/enrollments`,
         `${config.apiPrefix}/learner`,
         `${config.apiPrefix}/instructor`,
+        `${config.apiPrefix}/platform-admin`,
       ],
     },
   });
