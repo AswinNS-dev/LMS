@@ -1,81 +1,136 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { Layers, Wifi, WifiOff, LogIn, LogOut } from 'lucide-react';
+import { Layers, LogIn, LogOut, Sun, Moon, ArrowRight, Menu, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth';
 
-export function Navbar({ health, loading, error }) {
+const ROLE_PORTAL_LINKS = {
+  PLATFORM_ADMIN: { to: '/platform-admin/dashboard', label: 'Platform Admin' },
+  ORG_ADMIN: { to: '/organization/dashboard', label: 'My Organization' },
+  INSTRUCTOR: { to: '/instructor', label: 'Instructor Workspace' },
+  LEARNER: { to: '/learner/dashboard', label: 'My Learning' },
+};
+
+export function Navbar() {
   const { user, logout } = useAuth();
-  const isConnected = !loading && !error && health?.status === 'healthy';
+  const [theme, setTheme] = useState(() => localStorage.getItem('tetravate_theme') || 'light');
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('tetravate_theme', theme);
+  }, [theme]);
+
+  const rolePortal = user ? ROLE_PORTAL_LINKS[user.role] : null;
+  const toggleTheme = () => setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
 
   return (
     <header className="navbar">
-      <div className="container navbar-inner">
-        <Link to="/" className="brand">
-          <div className="brand-icon">
-            <Layers size={20} />
-          </div>
-          <div className="brand-text">
-            <h1>TETRAVATE LMS</h1>
-            <span>Foundation v1.0 • Multi-Tenant</span>
-          </div>
-        </Link>
+      <div className="container">
+        <div className="navbar-inner">
+          <Link to="/" className="brand" onClick={() => setMobileOpen(false)}>
+            <div className="brand-icon">
+              <Layers size={20} />
+            </div>
+            <div className="brand-text">
+              <h1>TETRAVATE LMS</h1>
+              <span>Enterprise Learning Platform</span>
+            </div>
+          </Link>
 
-        <nav className="nav-links">
-          <NavLink to="/" end className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Dashboard
-          </NavLink>
-          <NavLink to="/courses" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Courses
-          </NavLink>
-          <NavLink to="/organizations" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Organization
-          </NavLink>
-          <NavLink to="/organization/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Org Admin
-          </NavLink>
-          <NavLink to="/platform-admin/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-            Platform Admin
-          </NavLink>
-          {user?.role === 'INSTRUCTOR' && (
-            <NavLink to="/instructor" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              Instructor Workspace
-            </NavLink>
+          {rolePortal && (
+            <nav className="nav-links">
+              <NavLink to={rolePortal.to} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                {rolePortal.label}
+              </NavLink>
+            </nav>
           )}
-          {user?.role === 'LEARNER' && (
-            <NavLink to="/learner/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              Learner Portal
-            </NavLink>
-          )}
-        </nav>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <div className={`badge ${loading ? 'badge-warning' : isConnected ? 'badge-success' : 'badge-error'}`}>
-            <span className="pulse-dot"></span>
-            {loading ? (
-              <span>Checking API...</span>
-            ) : isConnected ? (
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <Wifi size={14} /> Connected (:{health?.services?.api?.port})
-              </span>
+          <div className="nav-desktop-actions" style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className="btn btn-secondary"
+              style={{ fontSize: '0.8rem', padding: '0.45rem 0.65rem' }}
+              aria-label="Toggle light or dark mode"
+            >
+              {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+            </button>
+
+            {user ? (
+              <>
+                {rolePortal && (
+                  <Link to={rolePortal.to} className="btn btn-primary" style={{ fontSize: '0.82rem', padding: '0.45rem 0.85rem' }}>
+                    <span>Workspace</span>
+                    <ArrowRight size={14} />
+                  </Link>
+                )}
+                <button onClick={logout} className="btn btn-secondary" style={{ fontSize: '0.82rem', padding: '0.45rem 0.8rem' }}>
+                  <LogOut size={14} />
+                  Sign Out
+                </button>
+              </>
             ) : (
-              <span style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                <WifiOff size={14} /> Disconnected
-              </span>
+              <Link to="/login" className="btn btn-primary" style={{ fontSize: '0.84rem', padding: '0.48rem 1rem' }}>
+                <LogIn size={15} />
+                Sign In
+              </Link>
             )}
           </div>
 
-          {user ? (
-            <button onClick={logout} className="btn btn-secondary" style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}>
-              <LogOut size={14} />
-              Sign Out ({user.firstName})
-            </button>
-          ) : (
-            <Link to="/login" className="btn btn-primary" style={{ fontSize: '0.8rem', padding: '0.4rem 0.75rem' }}>
-              <LogIn size={14} />
-              Sign In
-            </Link>
-          )}
+          <button
+            type="button"
+            className="nav-mobile-toggle"
+            onClick={() => setMobileOpen((v) => !v)}
+            aria-label={mobileOpen ? 'Close navigation menu' : 'Open navigation menu'}
+          >
+            {mobileOpen ? <X size={18} /> : <Menu size={18} />}
+          </button>
         </div>
+
+        {mobileOpen && (
+          <div className="nav-mobile-drawer">
+            {rolePortal && (
+              <NavLink
+                to={rolePortal.to}
+                className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}
+                onClick={() => setMobileOpen(false)}
+              >
+                {rolePortal.label}
+              </NavLink>
+            )}
+
+            <div style={{ display: 'flex', gap: '0.5rem', marginTop: '0.25rem', flexWrap: 'wrap' }}>
+              <button type="button" onClick={toggleTheme} className="btn btn-secondary" style={{ flex: 1, justifyContent: 'center' }}>
+                {theme === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+                <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
+              </button>
+
+              {user ? (
+                <button
+                  onClick={() => {
+                    logout();
+                    setMobileOpen(false);
+                  }}
+                  className="btn btn-secondary"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                >
+                  <LogOut size={14} />
+                  <span>Sign Out</span>
+                </button>
+              ) : (
+                <Link
+                  to="/login"
+                  className="btn btn-primary"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={() => setMobileOpen(false)}
+                >
+                  <LogIn size={15} />
+                  <span>Sign In</span>
+                </Link>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );

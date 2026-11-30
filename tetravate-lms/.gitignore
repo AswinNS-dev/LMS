@@ -34,11 +34,12 @@ lerna-debug.log*
 .DS_Store
 Thumbs.db
 
-# Database / Prisma
+# Database / SQLite
 *.sqlite
 *.sqlite-journal
-prisma/*.db
-prisma/*.db-journal
+*.db
+*.db-journal
+backend/data/
 
 # Temporary files
 tmp/
