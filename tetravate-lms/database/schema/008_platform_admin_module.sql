@@ -126,6 +126,14 @@ CREATE TABLE IF NOT EXISTS notifications (
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+-- Keep compatible when 003_learner_module.sql created notifications earlier
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS category VARCHAR(50) NOT NULL DEFAULT 'PLATFORM_ALERTS';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS severity VARCHAR(20) NOT NULL DEFAULT 'INFO';
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS is_archived BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS related_entity_type VARCHAR(50);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS related_entity_id VARCHAR(100);
+ALTER TABLE notifications ADD COLUMN IF NOT EXISTS action_url VARCHAR(255);
+
 CREATE INDEX IF NOT EXISTS idx_notifications_read_archived ON notifications(is_read, is_archived, created_at DESC);
 
 -- 8. Platform Settings (Key-Value JSONB store by category)
