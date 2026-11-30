@@ -25,7 +25,7 @@ export function ModuleMatrix() {
           >
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: '#818cf8', fontSize: '0.85rem' }}>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--color-primary)', fontSize: '0.85rem' }}>
                   {mod.code}
                 </span>
                 <span

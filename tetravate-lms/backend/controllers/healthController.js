@@ -8,6 +8,7 @@ export const healthController = {
   check: async (_req, res) => {
     const uptime = Math.floor((Date.now() - startTime) / 1000);
     const dbStatus = await testConnection();
+    const isOfflineDb = dbStatus.mode === 'sqlite';
 
     const healthData = {
       status: 'healthy',
@@ -17,8 +18,9 @@ export const healthController = {
       services: {
         database: {
           status: dbStatus.connected ? 'connected' : 'disconnected',
-          provider: 'PostgreSQL (pg)',
-          ...(dbStatus.error ? { detail: dbStatus.error } : {}),
+          mode: dbStatus.mode,
+          offlineDb: isOfflineDb,
+          provider: dbStatus.provider,
         },
         api: {
           status: 'running',

@@ -14,6 +14,7 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   apiPrefix: process.env.API_PREFIX || '/api/v1',
   databaseUrl: process.env.DATABASE_URL || '',
+  demoDbMode: parseInt(process.env.DEMO_DB_MODE || '1', 10),
   jwtSecret: process.env.JWT_SECRET || 'tetravate-lms-dev-secret-change-in-production',
   // Optional AI learning assistant (OpenAI-compatible chat completions API).
   // Leave AI_API_KEY empty to keep the assistant disabled; the learner UI

@@ -6,12 +6,9 @@ export function CourseList({ courses, loading, error, onRefresh }) {
     <div style={{ marginBottom: '2.5rem' }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.25rem' }}>
         <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <h3 style={{ fontSize: '1.2rem', fontWeight: 600 }}>M05 - Course Management Module</h3>
-            <span className="badge badge-info">Live Backend Data</span>
-          </div>
+          <h3 style={{ fontSize: '1.2rem', fontWeight: 600 }}>Available Courses</h3>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem' }}>
-            Fetched live via GET <code style={{ color: '#818cf8' }}>/api/v1/courses</code>
+            Browse published courses and training programs in your catalog.
           </p>
         </div>
 

@@ -171,6 +171,71 @@ export function LoginPage() {
           Register Organization
         </Link>
       </div>
+
+      {/* Demo Credentials for Quick Testing */}
+      <div
+        style={{
+          marginTop: 16,
+          padding: '12px 14px',
+          borderRadius: 10,
+          background: 'var(--auth-subtle)',
+          border: '1px solid var(--auth-border)',
+          fontSize: 12,
+        }}
+      >
+        <div
+          style={{
+            fontWeight: 700,
+            color: 'var(--auth-text-primary)',
+            marginBottom: 8,
+            fontSize: 11.5,
+            textTransform: 'uppercase',
+            letterSpacing: '0.04em',
+          }}
+        >
+          Demo Credentials (Click to Fill)
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          {[
+            { role: 'Platform Admin', email: 'platform@tetravate.local', pass: 'Platform@2026' },
+            { role: 'Org Admin', email: 'admin1@tetravate.local', pass: 'OrgAdmin@2026' },
+            { role: 'Instructor', email: 'instructor1a@tetravate.local', pass: 'Instructor@2026' },
+            { role: 'Learner', email: 'learner1a@tetravate.local', pass: 'Learner@2026' },
+          ].map((demo) => (
+            <button
+              key={demo.email}
+              type="button"
+              onClick={() => {
+                setEmail(demo.email);
+                setPassword(demo.pass);
+                setFieldErrors({});
+                setServerError('');
+              }}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: '4px 8px',
+                width: '100%',
+                textAlign: 'left',
+                padding: '6px 8px',
+                borderRadius: 6,
+                border: '1px solid var(--auth-border)',
+                background: 'var(--auth-surface)',
+                color: 'var(--auth-text-body)',
+                cursor: 'pointer',
+                fontSize: 11.5,
+              }}
+            >
+              <strong style={{ color: 'var(--auth-primary)' }}>{demo.role}</strong>
+              <span style={{ fontFamily: 'JetBrains Mono, monospace', fontSize: 11, wordBreak: 'break-all' }}>
+                {demo.email} / {demo.pass}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
     </AuthLayout>
   );
 }

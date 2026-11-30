@@ -1,9 +1,42 @@
 import React from 'react';
 import { BrowserRouter, useLocation } from 'react-router-dom';
+import { Database } from 'lucide-react';
 import { MainLayout } from './layouts/MainLayout';
 import { AppRoutes } from './routes/AppRoutes';
 import { useApiHealth } from './hooks/useApiHealth';
 import { AuthProvider } from './hooks/useAuth';
+
+function OfflineDbIndicator({ health }) {
+  const isOfflineDb = health?.services?.database?.offlineDb === true;
+  if (!isOfflineDb) return null;
+
+  return (
+    <div
+      title="Running on local SQLite3 demo database (Supabase/PostgreSQL offline)"
+      style={{
+        position: 'fixed',
+        bottom: '16px',
+        right: '16px',
+        zIndex: 9999,
+        display: 'inline-flex',
+        alignItems: 'center',
+        gap: '6px',
+        padding: '6px 12px',
+        borderRadius: '9999px',
+        backgroundColor: 'var(--color-warning-soft, #FEF3C7)',
+        color: 'var(--color-warning, #D97706)',
+        border: '1px solid rgba(217, 119, 6, 0.35)',
+        fontSize: '12px',
+        fontWeight: 600,
+        boxShadow: '0 4px 12px rgba(15, 23, 42, 0.12)',
+        pointerEvents: 'auto',
+      }}
+    >
+      <Database size={13} />
+      <span>Offline DB</span>
+    </div>
+  );
+}
 
 function AppShell({ health, loading, error }) {
   const location = useLocation();
@@ -20,15 +53,17 @@ function AppShell({ health, loading, error }) {
     location.pathname === '/register' ||
     location.pathname === '/forgot-password';
 
-  // Dedicated module workspaces & auth pages own their full-page layout.
-  if (isLearnerArea || isOrgArea || isInstructorArea || isPlatformAdminArea || isAuthArea) {
-    return <AppRoutes />;
-  }
-
   return (
-    <MainLayout health={health} loading={loading} error={error}>
-      <AppRoutes />
-    </MainLayout>
+    <>
+      {isLearnerArea || isOrgArea || isInstructorArea || isPlatformAdminArea || isAuthArea ? (
+        <AppRoutes />
+      ) : (
+        <MainLayout health={health} loading={loading} error={error}>
+          <AppRoutes />
+        </MainLayout>
+      )}
+      <OfflineDbIndicator health={health} />
+    </>
   );
 }
 
