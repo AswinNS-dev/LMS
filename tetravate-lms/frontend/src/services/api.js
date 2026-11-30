@@ -44,6 +44,11 @@ export const apiService = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  forgotPassword: (email) =>
+    fetchJson('/auth/forgot-password', {
+      method: 'POST',
+      body: JSON.stringify({ email }),
+    }),
   getMe: () => fetchJson('/auth/me'),
 
   // Courses

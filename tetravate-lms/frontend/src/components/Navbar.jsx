@@ -33,6 +33,9 @@ export function Navbar({ health, loading, error }) {
           <NavLink to="/organization/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
             Org Admin
           </NavLink>
+          <NavLink to="/platform-admin/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+            Platform Admin
+          </NavLink>
           {user?.role === 'INSTRUCTOR' && (
             <NavLink to="/instructor" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
               Instructor Workspace
