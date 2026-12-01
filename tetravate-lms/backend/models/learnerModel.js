@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { query, pool } from '../config/db.js';
+import { query, withTransaction } from '../config/db.js';
 
 // All queries in this model are tenant-scoped by organization_id and, where
 // relevant, by the authenticated learner's user_id. Never accept either value
@@ -47,7 +47,8 @@ export const learnerModel = {
          CONCAT(i.first_name, ' ', i.last_name) AS instructor,
          (COUNT(l.id) FILTER (WHERE l.is_published))::int AS "lessonCount",
          (COUNT(lp.id) FILTER (WHERE lp.status = 'COMPLETED' AND l.is_published))::int AS "completedLessons",
-         MAX(lp.last_accessed_at) AS "lastAccessedAt"
+         MAX(lp.last_accessed_at) AS "lastAccessedAt",
+         MAX(lp.completed_at) AS "lastCompletedAt"
        FROM enrollments e
        INNER JOIN courses c ON c.id = e.course_id AND c.organization_id = e.organization_id
        LEFT JOIN users i ON i.id = c.instructor_id
@@ -332,6 +333,7 @@ export const learnerModel = {
             WHERE at.assessment_id = a.id AND at.user_id = $1 AND at.status = 'SUBMITTED') AS "passed",
          (SELECT at.id FROM assessment_attempts at
             WHERE at.assessment_id = a.id AND at.user_id = $1 AND at.status = 'IN_PROGRESS'
+              AND (at.expires_at IS NULL OR at.expires_at > NOW())
             ORDER BY at.started_at DESC LIMIT 1) AS "activeAttemptId"
        FROM assessments a
        INNER JOIN courses c ON c.id = a.course_id AND c.organization_id = a.organization_id
@@ -414,12 +416,35 @@ export const learnerModel = {
          started_at AS "startedAt",
          expires_at AS "expiresAt"
        FROM assessment_attempts
-       WHERE assessment_id = $1 AND user_id = $2 AND organization_id = $3 AND status = 'IN_PROGRESS'
+       WHERE assessment_id = $1 AND user_id = $2 AND organization_id = $3
+         AND status = 'IN_PROGRESS'
+         AND (expires_at IS NULL OR expires_at > NOW())
        ORDER BY started_at DESC
        LIMIT 1`,
       [assessmentId, userId, organizationId]
     );
     return result.rows[0] || null;
+  },
+
+  // Timed attempts whose server-side deadline has passed but which were never
+  // submitted (browser closed, network lost, tab suspended). The service
+  // finalizes these with the answers it actually received before expiry.
+  async listExpiredAttempts(userId, organizationId, limit = 10) {
+    const result = await query(
+      `SELECT
+         at.id,
+         at.assessment_id AS "assessmentId",
+         at.expires_at AS "expiresAt"
+       FROM assessment_attempts at
+       WHERE at.user_id = $1 AND at.organization_id = $2
+         AND at.status = 'IN_PROGRESS'
+         AND at.expires_at IS NOT NULL
+         AND at.expires_at <= NOW()
+       ORDER BY at.started_at
+       LIMIT $3`,
+      [userId, organizationId, limit]
+    );
+    return result.rows;
   },
 
   async createAttempt({ assessmentId, userId, organizationId, durationMinutes }) {
@@ -478,16 +503,14 @@ export const learnerModel = {
   },
 
   async submitAttempt({ attemptId, userId, organizationId, answers }) {
-    const client = await pool.connect();
-    try {
-      await client.query('BEGIN');
-
+    return withTransaction(async (client) => {
       const attemptResult = await client.query(
         `SELECT
            at.id,
            at.assessment_id AS "assessmentId",
            at.status,
            at.expires_at AS "expiresAt",
+           (at.expires_at IS NOT NULL AND at.expires_at <= NOW()) AS "isExpired",
            a.passing_score AS "passingScore",
            a.duration_minutes AS "durationMinutes"
          FROM assessment_attempts at
@@ -512,6 +535,13 @@ export const learnerModel = {
         throw err;
       }
 
+      // The browser timer is only a convenience. Expiry is decided here from
+      // the database clock while the attempt row is locked. A submission that
+      // arrives after the server deadline is finalized without accepting any
+      // late answers.
+      const expired = attempt.isExpired === true || Number(attempt.isExpired) === 1;
+      const acceptedAnswers = expired ? [] : answers;
+
       const questionsResult = await client.query(
         `SELECT id, correct_option_index AS "correctOptionIndex", points
          FROM assessment_questions
@@ -521,7 +551,7 @@ export const learnerModel = {
       );
 
       const answerMap = new Map();
-      for (const answer of answers) {
+      for (const answer of acceptedAnswers) {
         answerMap.set(String(answer.questionId), answer.selectedOptionIndex);
       }
 
@@ -560,30 +590,25 @@ export const learnerModel = {
       const updateResult = await client.query(
         `UPDATE assessment_attempts
          SET status = 'SUBMITTED',
-             submitted_at = NOW(),
+             submitted_at = CASE WHEN $5 THEN COALESCE(expires_at, NOW()) ELSE NOW() END,
              score = $1,
              passed = $2,
              earned_points = $3,
              total_points = $4
-         WHERE id = $5
-         RETURNING id, status, submitted_at AS "submittedAt", score, passed,
+         WHERE id = $6
+         RETURNING id, status, submitted_at AS "submittedAt", expires_at AS "expiresAt", score, passed,
            earned_points AS "earnedPoints", total_points AS "totalPoints"`,
-        [score, passed, earnedPoints, totalPoints, attemptId]
+        [score, passed, earnedPoints, totalPoints, expired, attemptId]
       );
-
-      await client.query('COMMIT');
 
       return {
         attempt: updateResult.rows[0],
         answers: graded,
         totalPoints,
+        expired,
+        expiresAt: attempt.expiresAt,
       };
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+    });
   },
 
   async listCertificates(userId, organizationId) {
@@ -785,6 +810,55 @@ export const learnerModel = {
        ) activity
        WHERE activity."occurredAt" IS NOT NULL
        ORDER BY activity."occurredAt" DESC
+       LIMIT $3`,
+      [userId, organizationId, limit]
+    );
+    return result.rows;
+  },
+
+  async listLessonCompletionHistory(userId, organizationId, limit = 500) {
+    const result = await query(
+      `SELECT
+         lp.id,
+         lp.completed_at AS "completedAt",
+         l.id AS "lessonId",
+         l.title AS "lessonTitle",
+         c.id AS "courseId",
+         c.title AS "courseTitle"
+       FROM lesson_progress lp
+       INNER JOIN lessons l ON l.id = lp.lesson_id AND l.organization_id = lp.organization_id
+       INNER JOIN courses c ON c.id = lp.course_id AND c.organization_id = lp.organization_id
+       WHERE lp.user_id = $1 AND lp.organization_id = $2
+         AND lp.status = 'COMPLETED'
+         AND lp.completed_at IS NOT NULL
+         AND l.is_published = TRUE
+       ORDER BY lp.completed_at DESC
+       LIMIT $3`,
+      [userId, organizationId, limit]
+    );
+    return result.rows;
+  },
+
+  async listAttemptHistory(userId, organizationId, limit = 10) {
+    const result = await query(
+      `SELECT
+         at.id,
+         at.score,
+         at.passed,
+         at.submitted_at AS "submittedAt",
+         at.expires_at AS "expiresAt",
+         a.id AS "assessmentId",
+         a.title AS "assessmentTitle",
+         a.passing_score AS "passingScore",
+         c.id AS "courseId",
+         c.title AS "courseTitle"
+       FROM assessment_attempts at
+       INNER JOIN assessments a ON a.id = at.assessment_id AND a.organization_id = at.organization_id
+       INNER JOIN courses c ON c.id = a.course_id AND c.organization_id = a.organization_id
+       WHERE at.user_id = $1 AND at.organization_id = $2
+         AND at.status = 'SUBMITTED'
+         AND at.submitted_at IS NOT NULL
+       ORDER BY at.submitted_at DESC
        LIMIT $3`,
       [userId, organizationId, limit]
     );

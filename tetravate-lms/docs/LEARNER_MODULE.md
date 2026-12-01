@@ -102,11 +102,11 @@ No existing shared table is altered by this migration. `database/schema/004_lear
 
 ### Dashboard
 
-Uses `GET /learner/dashboard` for real counts, current courses, next lesson, upcoming assessments, recent notifications, recommendations and recent activity. No placeholder statistics are generated. When data is unavailable, the page provides a retry action and explains that the learner schema may not be applied.
+Uses `GET /learner/dashboard` for real counts, current courses, next lesson, upcoming assessments, recent notifications, recommendations and recent activity. No placeholder statistics are generated. Upcoming assessments exclude passed and expired attempts. Continuing learning goes to the actual next lesson, and recent activity links to the completed lesson or attempt review rather than a generic course page. The page refreshes on window focus, tab visibility and learner progress/notification events, while keeping the existing content visible during background refreshes. Notification titles navigate to their linked learner page; marking read updates the badge. When data is unavailable, the page provides a retry action and explains that the learner schema may not be applied.
 
 ### Courses and curriculum
 
-`GET /learner/courses` returns only enrolled courses. The catalogue supports search and `All` / `In Progress` / `Completed` filters based on real progress. Course detail returns the ordered modules, lessons and progress. Courses without a curriculum show an honest empty state.
+`GET /learner/courses` returns only enrolled courses. The catalogue supports search, `All` / `In Progress` / `Completed` filters, and sorting by recently accessed, progress, title and enrollment date. Cards show real progress, a warning when a course is no longer available, and a completion date when one exists. Course detail returns the ordered modules, lessons and progress. Courses without a curriculum show an honest empty state.
 
 ### Learning space
 
@@ -117,14 +117,16 @@ The lesson endpoint returns the lesson, its course, curriculum, resources, previ
 - Only assessments for the learner's enrolled courses are listed.
 - A learner can start an attempt if it is available, not past due and attempts remain.
 - Answers are kept in `localStorage` under `tetravate_attempt_answers_` while the attempt is open; the timer continues if the learner leaves.
-- An expired attempt is finalized on the server when next read or submitted.
+- The database clock is authoritative. Submissions after `expires_at` are finalized with zero accepted answers, and the stored review marks the attempt as expired. A browser countdown is only a display; it is never the security boundary.
+- An expired attempt is finalized on the server when next read or submitted. Expired attempts are excluded from "active" and "upcoming" state.
 - Submission is graded server-side (0–100), respects the passing score and records per-question correctness.
-- Result review shows the learner's selection, the correct option, points and explanation supplied by the assessment author.
+- Attempt history lists submitted attempts newest first, with score, pass state and a result-review link. Result review shows the learner's selection, the correct option, points and explanation supplied by the assessment author, plus an explicit final-submission notice.
+- Duplicate submission is rejected with `409 ATTEMPT_ALREADY_SUBMITTED`; the UI refreshes to the existing result instead of creating a second attempt.
 - No attempt score, answer key or certificate is fabricated on the client.
 
 ### Progress and recommendations
 
-Progress totals come from lesson completion and assessment attempts. Recommendations are deterministic: incomplete enrolled courses, the next incomplete lesson, and failed assessments below the pass mark. They are not AI-generated and do not claim to be.
+Progress totals come from lesson completion and assessment attempts. The page includes a six-month lesson-completion chart derived from `lesson_progress.completed_at`, assessment attempt history, real course completion dates and explicit empty states. The chart is labelled as recorded learning history and does not estimate study time or streaks. Recommendations are deterministic: incomplete enrolled courses, the next incomplete lesson, and failed assessments below the pass mark. They are not AI-generated and do not claim to be; the UI labels every item `Rule-based` and explains the deterministic reason.
 
 ### Certificates
 
@@ -173,7 +175,7 @@ All endpoints require a learner JWT and are tenant-scoped.
 
 The assistant is optional and configuration-driven. It calls an OpenAI-compatible `/chat/completions` endpoint with:
 
-- Only the learner's enrolled, published lesson context (limited to 12,000 characters).
+- Only the learner's enrolled, published lesson context (limited to 12,000 characters) plus a server-built screen context (limited to 3,000 characters).
 - A 2,000-character question limit.
 - A fixed governance prompt: stay within course material, do not invent course facts or grades, and cite provided lessons.
 - A 30-second abort timeout by default (`AI_TIMEOUT_MS`).
@@ -186,11 +188,50 @@ States:
 | State | Behavior |
 | --- | --- |
 | `AI_API_KEY` empty | `GET /ai/status` reports `configured: false`; chat returns `503 AI_NOT_CONFIGURED`; the UI explains the assistant is unavailable and offers real material search |
-| Upstream failure | `502` with a clear error; the UI preserves the question and allows retry |
+| Upstream failure | `502` with a clear error; the UI offers a retry and a course-materials link |
 | Timeout | `504`; the UI reports the timeout |
 | Configured | Answers are displayed with references; no score or certificate is generated |
 
 Material search is independent of AI and uses parameterized SQL over the learner's course content. It is labeled as keyword search, not AI output.
+
+### Floating learner assistant
+
+`FloatingAiAssistant.jsx` is mounted once in `LearnerLayout`, so it appears on all thirteen learner routes and is absent from login and the instructor/admin layouts by construction. It is not a second AI implementation:
+
+- It calls the existing `GET /learner/ai/status` and `POST /learner/ai/chat` endpoints with the authenticated learner token.
+- It sends only a surface name and optional `courseId`, `lessonId` or `assessmentId`. The server re-resolves and re-authorizes the context from the learner's enrollment; the browser cannot inject authoritative summaries.
+- Suggested prompts and labels are surface-specific: dashboard, courses, course, lesson, assessment, progress, recommendations and the full assistant.
+- The panel shows learner greeting, messages, suggested questions, input/send, loading, inline error with retry and a course-materials link, references, minimize, close and `Open Full Assistant` (with the current course deep-linked).
+- When the provider is not configured, the panel states that honestly and links to real course materials instead of showing a fabricated answer.
+- On phones it becomes a bottom sheet with safe-area padding; on larger screens it is a compact 390px panel anchored bottom-right. Escape closes it, focus returns to the launcher, and the conversation is kept in session storage per learner until Close clears it.
+- Assessment surfaces receive only assessment metadata and published course material. Questions, option keys, correct answers and other learners' data are never sent to the provider.
+
+## 8.1 Assignment scope review (learner contract)
+
+Status: **scope review only**. No learner assignment route, page, API endpoint, submission flow, or database write was added. Instructor assignment authoring/grading remains owned by the instructor module.
+
+### What exists today
+
+The instructor schema `database/schema/004_instructor_assignments.sql` defines:
+
+| Table | Relevant fields |
+| --- | --- |
+| `assignments` | `course_id`, `organization_id`, `created_by`, `title`, `description`, `instructions`, `max_marks`, `due_date`, `attachment_url`, `status`, `is_published` |
+| `assignment_submissions` | `assignment_id`, `course_id`, `organization_id`, `learner_id`, `enrollment_id`, `submission_text`, `submission_url`, `file_name`, `attempt_number`, `status`, `is_late`, `submitted_at`, `result_published`, `published_at` |
+| `assignment_evaluations` | `submission_id`, `evaluator_id`, `marks_awarded`, `feedback`, `action`, `is_latest`, `evaluated_at` |
+
+The instructor module exposes authoring, publish, submission-list, grading, evaluation-history, publish-result and request-resubmission endpoints under `/api/v1/instructor`. It also exposes an instructor-only `GET /instructor/learners/:learnerId/assignments`. There is **no learner-facing assignment endpoint** and no learner assignment page. Database triggers already enforce that a submission's enrollment matches its learner, course and organization.
+
+### Learner requirements if assignments are enabled later
+
+1. **Read contract:** list only `PUBLISHED` assignments for courses where the learner has an active enrollment in the authenticated organization; return title, instructions, max marks, due date, attachment and the learner's own submission state.
+2. **Submission contract:** create a submission only with the learner's own `enrollment_id`; reject a mismatched learner/course/organization; enforce the due date on the server and set `is_late` from the server clock, never the browser.
+3. **Attempt contract:** allocate `attempt_number` transactionally and allow resubmission only when the latest evaluation action is `RESUBMISSION_REQUESTED` and the assignment still permits it. Duplicate submissions must conflict, not silently overwrite.
+4. **Visibility contract:** return marks/feedback only when `result_published = TRUE`; never expose another learner's submission, evaluator identity, draft grade or evaluation history.
+5. **File contract:** if file upload is enabled, validate type/size server-side and store an owned reference; do not accept arbitrary URLs or trust client filenames.
+6. **UI contract:** if a learner page is added, show published-only items, due dates, late state, submission history, published feedback and honest empty/error states. It must not fabricate marks or completion, and must not alter instructor/admin screens.
+7. **Migration contract:** the two `004_*` migrations are independent (`004_instructor_assignments.sql` and `004_learner_demo_seed.sql`); both must be applied in an environment that uses assignments.
+8. **Coordination:** agree the endpoint shapes and status transitions with the Instructor developer before implementation. Until then, assignments remain out of the learner navigation and are documented as unsupported rather than simulated.
 
 ## 9. Error handling and states
 
@@ -238,24 +279,33 @@ Material search is independent of AI and uses parameterized SQL over the learner
 
 ## 11. Verification checklist
 
-### Automated checks performed in this environment
+### Checks performed in this environment
 
-- `node --check` passed for `learnerModel.js`, `learnerService.js`, `aiService.js`, `learnerController.js`, `learnerRoutes.js`, `config/env.js`, `routes/index.js` and `server.js`.
-- `npm run build` in `frontend` completed successfully (1,556 modules transformed; no compile errors).
-- Backend started on port 5000.
-- `GET /` returned `200`.
-- Learner endpoints without a token returned `401`.
-- A valid non-learner token returned `403`.
-- A malformed course/lesson/assessment UUID returned `400` before reaching SQL.
-- A valid learner token with PostgreSQL unavailable returned `503 LEARNER_DATA_UNAVAILABLE` with the expected JSON envelope.
-- `GET /learner/ai/status` returned `configured: false` without an AI key.
-- `POST /learner/ai/chat` returned `503 AI_NOT_CONFIGURED` without an AI key.
+- `node --check` passed for the modified backend modules and the learner controller/routes.
+- `npm run build` in `frontend` completed successfully (1,739 modules transformed; CSS 190.21 kB, JS 1,937.92 kB; only the existing chunk-size warning).
+- The backend ran on port 5000 against local PostgreSQL, and the demo learner `learner@tetravate.local` signed in successfully.
+- Dashboard, courses, course detail, learning space, assessments, assessment detail/result, progress, recommendations, AI assistant, certificates, notifications, profile and settings all rendered successfully.
+- The floating launcher was present on all 13 learner routes and absent from `/login`. It is mounted only by `LearnerLayout`, so instructor/admin layouts do not render it.
+- Courses sorting by title and progress changed card order correctly; search/filter controls remained functional.
+- A lesson completion updated dashboard counts, progress totals, recommendations and the six-month history after a `learner:progress-updated` event.
+- Assessment start, resume-after-exit, confirmation modal, normal submit (66.67%), exhausted-attempt state and result review were exercised through the UI. The server-side late-submission path returned `expired: true`, a 0 score and discarded late answers; review showed the expired warning. Duplicate submission returned `409 ATTEMPT_ALREADY_SUBMITTED`.
+- `GET /learner/ai/status` returned `configured: false` without a key and `POST /learner/ai/chat` returned `503 AI_NOT_CONFIGURED`.
+- With a local OpenAI-compatible mock provider, status reported configured, a valid course/lesson chat returned a grounded answer and references, and an unenrolled course returned `403 COURSE_ACCESS_DENIED`. Captured prompts contained assessment metadata and published lesson text only; no questions, option keys or correct answers were sent.
+- The floating panel rendered as a desktop bottom-right panel at 1280px and as a mobile bottom sheet at 624px, in light and dark themes. Desktop width was approximately 382 CSS px; mobile width filled the content viewport with a top radius. Suggestion controls were keyboard-focusable after the pill-style fix.
+- Notification titles navigated to the linked course. The compact **Mark as read** action cleared the unread state, updated the header badge and persisted `is_read = true` in PostgreSQL. Profile, settings and certificates pages loaded with appropriate read-only/empty states.
 
-Database-backed end-to-end checks could not be executed in this environment because PostgreSQL/psql and the Docker daemon were unavailable. The migration files and SQL were reviewed statically; they must be applied and exercised in an environment with PostgreSQL before production sign-off.
+### Not executed in this pass
 
-### Manual database-backed checklist
+- Video and document lesson playback/resume with real media files.
+- End-to-end certificate issuance after completing every lesson in a course.
+- Profile save and settings persistence (pages were loaded, but no mutation was submitted).
+- A second organization's learner account for cross-tenant leakage testing.
+- A real third-party AI provider (only a local mock was used).
+- Automated unit/integration tests; the repository has no test framework or test script.
 
-1. Apply migrations 003 (and optional 004) to a fresh development database.
+### Manual checklist for a staging environment
+
+1. Apply migrations 003 and the optional learner demo seed to a fresh development database.
 2. Sign in as the demo learner and confirm the dashboard loads real enrolled courses only.
 3. Open a course, open each lesson type and confirm video resume, document links and text rendering.
 4. Complete lessons and confirm progress and the next-lesson navigation update.
@@ -270,14 +320,16 @@ Database-backed end-to-end checks could not be executed in this environment beca
 
 ## 12. Known limitations
 
-- No PostgreSQL server or Docker daemon was available for this implementation session, so database-backed end-to-end verification remains outstanding.
 - Certificates support an optional existing `downloadUrl`; this module does not generate PDF certificates.
 - Profile photos are not supported; initials are shown with an explicit note.
 - Learners cannot change passwords or emails from this workspace; those are organization-managed.
 - Learners cannot self-enroll; courses appear after an administrator enrolls them.
-- The AI assistant is disabled unless an OpenAI-compatible endpoint is configured. Material search is keyword-based, not semantic.
+- The AI assistant is disabled unless an OpenAI-compatible endpoint is configured. Material search is keyword-based, not semantic. A real provider should be evaluated against the governance prompt before production use.
 - Recommendations are rule-based and deterministic by design, not AI-generated.
-- Curriculum and assessment authoring is outside the learner module. Administrators or instructors must populate `course_modules`, `lessons` and `assessments`; otherwise the learner pages correctly show empty states. The optional `004` demo seed exists only to make local exploration possible.
-- The assessment countdown is enforced by the learner UI. If a timed attempt expires while the page is closed, the next read finalizes it with no submitted answers. A direct API submission after expiry is still accepted, so timed assessments should not be treated as high-stakes proctored exams in this version.
+- Curriculum and assessment authoring is outside the learner module. Administrators or instructors must populate `course_modules`, `lessons` and `assessments`; otherwise the learner pages correctly show empty states.
+- The floating assistant is a viewport overlay. On small screens its bottom sheet can cover lesson navigation while open; minimize/close returns the learner to the controls. It is not a replacement for the full assistant page.
+- Learner assignment submission is not implemented. See section 8.1 for the reviewed instructor-side contract and the requirements that must be agreed before a learner flow is added.
+- The SQLite demo schema does not include the full assessment and lesson-progress columns; PostgreSQL is the supported verification path.
+- Timed assessments are server-enforced but are not proctored. The server rejects late answers and finalizes the attempt; browser-level restrictions, identity verification and exam lockdown are out of scope.
 - Notification email delivery is not implemented. Learner notification preferences are stored for future delivery, and the UI states that delivery is not configured.
-- The repository has no automated test framework or test script. Verification for this delivery used syntax checks, a production build and HTTP smoke checks; no unit or integration test suite was added.
+- The repository has no automated test framework or test script. Verification used syntax checks, a production build, live PostgreSQL API checks and browser checks; no unit or integration test suite was added.

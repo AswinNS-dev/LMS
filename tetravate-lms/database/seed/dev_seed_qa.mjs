@@ -14,6 +14,7 @@ import { hashPassword } from '../../backend/utils/auth.js';
 const IDS = {
   org1: '11111111-1111-1111-1111-111111111111',
   org2: '22222222-2222-2222-2222-222222222222',
+  platform: '10000000-0000-0000-0000-000000000000',
   admin1: '10000000-0000-0000-0000-000000000001',
   admin2: '20000000-0000-0000-0000-000000000001',
   inst1A: '10000000-0000-0000-0000-000000000002',
@@ -64,12 +65,14 @@ async function run() {
          ($5, 'learner1b@tetravate.local', $11, 'Linus', 'Torvalds', 'LEARNER', $9),
          ($6, 'admin2@horizon.local', $11, 'Bob', 'Admin', 'ORG_ADMIN', $10),
          ($7, 'instructor2a@horizon.local', $11, 'Tim', 'Berners', 'INSTRUCTOR', $10),
-         ($8, 'learner2a@horizon.local', $11, 'Margaret', 'Hamilton', 'LEARNER', $10)
+         ($8, 'learner2a@horizon.local', $11, 'Margaret', 'Hamilton', 'LEARNER', $10),
+         ($12, 'platform@tetravate.local', $13, 'Aarav', 'Mehta', 'PLATFORM_ADMIN', $9)
        ON CONFLICT (email) DO NOTHING`,
       [
         IDS.admin1, IDS.inst1A, IDS.inst1B, IDS.learner1A, IDS.learner1B,
         IDS.admin2, IDS.inst2A, IDS.learner2A,
         IDS.org1, IDS.org2, passwordHash,
+        IDS.platform, hashPassword('Platform@2026'),
       ]
     );
 

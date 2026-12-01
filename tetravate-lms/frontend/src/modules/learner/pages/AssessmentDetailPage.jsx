@@ -82,6 +82,7 @@ function unavailableReason(assessment) {
 function ResultView({ result, assessment, timeExpired, onBack }) {
   const passed = result.attempt.passed === true;
   const correctCount = result.questions.filter((question) => question.isCorrect).length;
+  const expired = timeExpired || result.expired === true;
 
   return (
     <div className="lr-page">
@@ -109,15 +110,27 @@ function ResultView({ result, assessment, timeExpired, onBack }) {
         </div>
       </section>
 
-      {timeExpired ? (
+      {expired ? (
         <div className="lr-alert lr-alert--warning" role="status">
           <Clock3 size={18} />
           <div>
-            <strong>Time expired.</strong>
-            <p>Your assessment was submitted automatically with the answers saved at that moment.</p>
+            <strong>{result.expired ? 'Submitted after the server deadline.' : 'Time expired.'}</strong>
+            <p>
+              {result.expired
+                ? 'The server clock had already passed the attempt deadline when this submission arrived. The attempt was finalized, but answers sent after the deadline were not accepted.'
+                : 'Your assessment was submitted automatically with the answers saved at that moment.'}
+            </p>
           </div>
         </div>
-      ) : null}
+      ) : (
+        <div className="lr-alert lr-alert--success" role="status">
+          <CheckCircle2 size={18} />
+          <div>
+            <strong>Attempt submitted.</strong>
+            <p>This attempt is final and can no longer be changed. Your answers and score are shown below.</p>
+          </div>
+        </div>
+      )}
 
       <div className="lr-result-metrics">
         <div className="lr-result-metric">
@@ -253,7 +266,9 @@ export function AssessmentDetailPage() {
       clearStoredAnswers(currentAttempt.id);
       setResult(submission);
       setMode('result');
-      setTimeExpired(Boolean(autoSubmit));
+      // The server is the authority on expiry. If the deadline passed while
+      // the request was in flight, late answers were discarded server-side.
+      setTimeExpired(Boolean(autoSubmit) || submission.expired === true);
       setAttempt(null);
       setQuestions([]);
       setAnswers({});
@@ -296,12 +311,23 @@ export function AssessmentDetailPage() {
         };
       });
     } catch (requestError) {
-      setActionError({ message: requestError.message, code: requestError.code });
+      if (requestError.code === 'ATTEMPT_ALREADY_SUBMITTED') {
+        // Another tab or request already finalized this attempt. Refresh so the
+        // page shows the stored result instead of offering a duplicate submit.
+        setActionError({
+          message: 'This attempt has already been submitted. Refreshing its stored result.',
+          code: requestError.code,
+        });
+        refetch();
+        setConfirmOpen(false);
+      } else {
+        setActionError({ message: requestError.message, code: requestError.code });
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
     }
-  }, [assessmentId, setData]);
+  }, [assessmentId, setData, refetch]);
 
   useEffect(() => {
     if (mode !== 'taking' || !attempt?.expiresAt) {

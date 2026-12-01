@@ -9,6 +9,27 @@ function httpError(statusCode, code, message) {
   return error;
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function optionalUuid(value, label) {
+  if (value === null || value === undefined || value === '') return null;
+  if (typeof value !== 'string' || !UUID_PATTERN.test(value)) {
+    throw httpError(400, 'VALIDATION_ERROR', label + ' must be a valid identifier.');
+  }
+  return value;
+}
+
+const AI_SURFACES = new Set([
+  'dashboard',
+  'courses',
+  'course',
+  'lesson',
+  'assessment',
+  'progress',
+  'recommendations',
+  'assistant',
+]);
+
 function num(value) {
   if (value === null || value === undefined) return 0;
   const parsed = Number(value);
@@ -50,10 +71,12 @@ function mapCourse(row, continueMap, lastMap) {
     duration: row.duration || null,
     level: row.level || null,
     courseStatus: row.status,
+    isAvailable: row.status === 'PUBLISHED',
     instructor: row.instructor || 'Instructor',
     progress,
     enrolledAt: row.enrolledAt || null,
     lastAccessedAt: row.lastAccessedAt || null,
+    completedAt: isCompleted ? row.lastCompletedAt || null : null,
     lessonCount,
     completedLessons,
     lastLesson: last ? { id: last.lessonId, title: last.lessonTitle } : null,
@@ -159,10 +182,12 @@ function shapeCurriculum(modules, lessons) {
 
 function mapActivity(row) {
   const base = row.courseId ? '/learner/courses/' + row.courseId : '/learner/dashboard';
-  const link =
-    row.type === 'ASSESSMENT_SUBMITTED' && row.referenceId
-      ? '/learner/assessments/' + row.referenceId
-      : base;
+  let link = base;
+  if (row.type === 'LESSON_COMPLETED' && row.referenceId && row.courseId) {
+    link = '/learner/courses/' + row.courseId + '/learn/' + row.referenceId;
+  } else if (row.type === 'ASSESSMENT_SUBMITTED' && row.referenceId) {
+    link = '/learner/assessments/' + row.referenceId;
+  }
 
   return {
     id: row.id,
@@ -237,6 +262,43 @@ function buildRecommendations(courses, assessments) {
     .slice(0, 8);
 }
 
+function toValidDate(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+// Builds a real six-month completion history from lesson_progress timestamps.
+// Months with no completions are genuine zeroes, not estimates.
+function buildMonthlyLessonHistory(rows, months = 6) {
+  const now = new Date();
+  const buckets = [];
+  const indexByKey = new Map();
+
+  for (let offset = months - 1; offset >= 0; offset -= 1) {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    const bucket = {
+      month: key,
+      label: date.toLocaleDateString('en-US', { month: 'short' }),
+      year: date.getFullYear(),
+      lessonsCompleted: 0,
+    };
+    buckets.push(bucket);
+    indexByKey.set(key, bucket);
+  }
+
+  for (const row of rows) {
+    const date = toValidDate(row.completedAt);
+    if (!date) continue;
+    const key = date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
+    const bucket = indexByKey.get(key);
+    if (bucket) bucket.lessonsCompleted += 1;
+  }
+
+  return buckets;
+}
+
 export const learnerService = {
   async listCourses(userId, organizationId) {
     const [rows, continueRows, lastRows] = await Promise.all([
@@ -287,6 +349,8 @@ export const learnerService = {
         lessonCount,
         completedLessons,
         isCompleted: lessonCount > 0 && completedLessons === lessonCount,
+        isAvailable: enrollment.courseStatus === 'PUBLISHED',
+        completedAt: certificate?.issuedAt || null,
         lastLesson: last ? { id: last.lessonId, title: last.lessonTitle } : null,
         nextLesson: nextLesson ? { id: nextLesson.id, title: nextLesson.title } : null,
         continueLessonId: nextLesson ? nextLesson.id : last ? last.lessonId : null,
@@ -405,12 +469,35 @@ export const learnerService = {
     return { lessonId, lastPositionSeconds: num(saved?.lastPositionSeconds) };
   },
 
+  // Finalizes timed attempts whose deadline passed while the learner was away.
+  // This keeps "in progress", attempt history and upcoming work accurate.
+  async finalizeExpiredAttempts(userId, organizationId) {
+    const rows = await learnerModel.listExpiredAttempts(userId, organizationId);
+    for (const row of rows) {
+      try {
+        await learnerModel.submitAttempt({
+          attemptId: row.id,
+          userId,
+          organizationId,
+          answers: [],
+        });
+      } catch (error) {
+        // A concurrent submission may have finalized the same attempt first.
+        if (error.code !== 'ATTEMPT_ALREADY_SUBMITTED' && error.code !== 'ATTEMPT_NOT_FOUND') {
+          throw error;
+        }
+      }
+    }
+  },
+
   async listAssessments(userId, organizationId) {
+    await this.finalizeExpiredAttempts(userId, organizationId);
     const rows = await learnerModel.listAssessments(userId, organizationId);
     return rows.map(mapAssessment);
   },
 
   async getAssessment(userId, organizationId, assessmentId) {
+    await this.finalizeExpiredAttempts(userId, organizationId);
     const row = await learnerModel.findAssessmentForLearner(assessmentId, userId, organizationId);
     if (!row) {
       throw httpError(403, 'ASSESSMENT_ACCESS_DENIED', 'You do not have access to this assessment.');
@@ -459,6 +546,7 @@ export const learnerService = {
   },
 
   async startAttempt(userId, organizationId, assessmentId) {
+    await this.finalizeExpiredAttempts(userId, organizationId);
     const row = await learnerModel.findAssessmentForLearner(assessmentId, userId, organizationId);
     if (!row) {
       throw httpError(403, 'ASSESSMENT_ACCESS_DENIED', 'You do not have access to this assessment.');
@@ -545,6 +633,9 @@ export const learnerService = {
   },
 
   async getAttemptResult(userId, organizationId, assessmentId, attemptId) {
+    // Finalize from the database clock first. The Node clock may differ from
+    // PostgreSQL, so it is never used to decide whether an attempt expired.
+    await this.finalizeExpiredAttempts(userId, organizationId);
     const attempt = await learnerModel.findAttempt(attemptId, userId, organizationId);
     if (!attempt || attempt.assessmentId !== assessmentId) {
       throw httpError(404, 'ATTEMPT_NOT_FOUND', 'Assessment attempt not found.');
@@ -564,7 +655,15 @@ export const learnerService = {
 
     const answerMap = new Map(answers.map((answer) => [String(answer.questionId), answer]));
 
+    const submittedAfterDeadline =
+      attempt.expiresAt &&
+      attempt.submittedAt &&
+      new Date(attempt.submittedAt).getTime() >= new Date(attempt.expiresAt).getTime();
+
     return {
+      // Derived from stored timestamps, not the browser clock: a review opened
+      // later still shows whether this attempt was finalized after its deadline.
+      expired: Boolean(submittedAfterDeadline),
       attempt: {
         id: attempt.id,
         assessmentId: attempt.assessmentId,
@@ -624,7 +723,7 @@ export const learnerService = {
           })
       : [];
 
-    await learnerModel.submitAttempt({
+    const submission = await learnerModel.submitAttempt({
       attemptId,
       userId,
       organizationId,
@@ -632,10 +731,20 @@ export const learnerService = {
     });
 
     const submitted = await learnerModel.findAttempt(attemptId, userId, organizationId);
-    return this.buildAttemptReview(submitted);
+    const review = await this.buildAttemptReview(submitted);
+    return {
+      ...review,
+      // True when the server deadline had already passed and late answers were
+      // discarded. The attempt is graded only from what was accepted in time.
+      expired: submission.expired === true,
+      serverExpiresAt: submission.expiresAt || null,
+    };
   },
 
   async getDashboard(userId, organizationId) {
+    // Finalize before reading activity/history so an attempt that expired while
+    // the learner was away is represented consistently on the first load.
+    await this.finalizeExpiredAttempts(userId, organizationId);
     const [courses, assessments, activity, notificationRows, unreadCount] = await Promise.all([
       this.listCourses(userId, organizationId),
       this.listAssessments(userId, organizationId),
@@ -650,7 +759,7 @@ export const learnerService = {
     const completedCourses = courses.filter((course) => course.isCompleted).length;
 
     const inProgressCourses = courses.filter(
-      (course) => !course.isCompleted && course.lessonCount > 0
+      (course) => !course.isCompleted && course.lessonCount > 0 && course.isAvailable !== false
     );
     const candidates = [...inProgressCourses].sort((a, b) => {
       const aTime = a.lastAccessedAt ? new Date(a.lastAccessedAt).getTime() : 0;
@@ -665,7 +774,8 @@ export const learnerService = {
         (assessment) =>
           assessment.dueAt &&
           new Date(assessment.dueAt).getTime() >= now &&
-          assessment.passed !== true
+          assessment.passed !== true &&
+          (assessment.activeAttemptId || assessment.canAttempt)
       )
       .sort((a, b) => new Date(a.dueAt).getTime() - new Date(b.dueAt).getTime())
       .slice(0, 5);
@@ -706,10 +816,13 @@ export const learnerService = {
   },
 
   async getProgress(userId, organizationId) {
-    const [courses, assessments, activity] = await Promise.all([
+    await this.finalizeExpiredAttempts(userId, organizationId);
+    const [courses, assessments, activity, completionRows, attemptRows] = await Promise.all([
       this.listCourses(userId, organizationId),
       this.listAssessments(userId, organizationId),
       learnerModel.listRecentActivity(userId, organizationId, 15),
+      learnerModel.listLessonCompletionHistory(userId, organizationId),
+      learnerModel.listAttemptHistory(userId, organizationId, 10),
     ]);
 
     const totalLessons = courses.reduce((sum, course) => sum + course.lessonCount, 0);
@@ -744,6 +857,7 @@ export const learnerService = {
         learningStatus: course.learningStatus,
         enrolledAt: course.enrolledAt,
         lastAccessedAt: course.lastAccessedAt,
+        completedAt: course.completedAt,
         isCompleted: course.isCompleted,
       })),
       assessments: assessments.map((assessment) => ({
@@ -758,6 +872,23 @@ export const learnerService = {
         dueAt: assessment.dueAt,
       })),
       activity: activity.map(mapActivity),
+      history: {
+        source: 'LEARNING_RECORDS',
+        generatedAt: new Date().toISOString(),
+        monthlyLessons: buildMonthlyLessonHistory(completionRows, 6),
+        recentAssessments: attemptRows.map((attempt) => ({
+          id: attempt.id,
+          assessmentId: attempt.assessmentId,
+          assessmentTitle: attempt.assessmentTitle,
+          courseId: attempt.courseId,
+          courseTitle: attempt.courseTitle,
+          score: attempt.score === null || attempt.score === undefined ? null : round(attempt.score),
+          passingScore: round(attempt.passingScore),
+          passed: attempt.passed === true,
+          submittedAt: attempt.submittedAt,
+          link: '/learner/assessments/' + attempt.assessmentId,
+        })),
+      },
     };
   },
 
@@ -916,12 +1047,139 @@ export const learnerService = {
     return aiService.status();
   },
 
+  // Resolves the learner's current screen server-side. Nothing here trusts a
+  // client-supplied summary: course, lesson and assessment access is rechecked
+  // against this learner's enrollment before any text reaches the AI provider.
+  async buildAssistantContext(userId, organizationId, { surface, courseId, lesson, assessment }) {
+    if (surface === 'progress') {
+      const progress = await this.getProgress(userId, organizationId);
+      const summary = progress.summary;
+      const courseLines = progress.courses
+        .map(
+          (course) =>
+            '- ' + course.title + ': ' + course.progress + '% (' +
+            course.completedLessons + '/' + course.lessonCount + ' lessons)'
+        )
+        .join('\n');
+      return [
+        'LEARNER PROGRESS (authoritative values calculated by the LMS for this learner only):',
+        'Enrolled courses: ' + summary.enrolledCourses,
+        'Completed courses: ' + summary.completedCourses,
+        'Lessons completed: ' + summary.lessonsCompleted + ' of ' + summary.totalLessons,
+        'Overall progress: ' + summary.overallProgress + '%',
+        'Assessments attempted: ' + summary.assessmentsTaken + ', passed: ' + summary.assessmentsPassed,
+        'Average best assessment score: ' +
+          (summary.averageAssessmentScore === null ? 'not available yet' : summary.averageAssessmentScore + '%'),
+        'Course breakdown:',
+        courseLines || '- No enrolled courses.',
+      ].join('\n');
+    }
+
+    if (surface === 'recommendations') {
+      const [courses, assessments] = await Promise.all([
+        this.listCourses(userId, organizationId),
+        this.listAssessments(userId, organizationId),
+      ]);
+      let recommendations = buildRecommendations(courses, assessments);
+      if (courseId) recommendations = recommendations.filter((item) => item.courseId === courseId);
+      if (!recommendations.length) {
+        return 'DETERMINISTIC RECOMMENDATIONS: none currently apply for this learner. Do not invent one.';
+      }
+      return [
+        'DETERMINISTIC RECOMMENDATIONS (calculated by the LMS from this learner\'s own records; not generated text):',
+        ...recommendations.slice(0, 5).map(
+          (item) => '- ' + item.title + ' [' + item.courseTitle + ']: ' + item.reason
+        ),
+        'Explain a recommendation only using the reason above. Never claim a recommendation was produced by AI.',
+      ].join('\n');
+    }
+
+    if (surface === 'assessment' && assessment) {
+      return [
+        'ASSESSMENT CONTEXT (the learner is viewing this assessment):',
+        'Title: ' + assessment.title,
+        'Course: ' + assessment.courseTitle,
+        'Duration: ' + (assessment.durationMinutes ? assessment.durationMinutes + ' minutes' : 'untimed'),
+        'Pass mark: ' + round(assessment.passingScore) + '%',
+        'The learner may ask conceptual questions only. Do NOT provide correct answers, option keys, ' +
+          'worked solutions to the exact questions, or any protected assessment content.',
+      ].join('\n');
+    }
+
+    if (surface === 'lesson' && lesson) {
+      return [
+        'LESSON CONTEXT (the learner is currently studying this lesson):',
+        'Course: ' + lesson.courseTitle,
+        'Lesson: ' + lesson.title,
+        'Focus the answer on this lesson and the course it belongs to.',
+      ].join('\n');
+    }
+
+    if (surface === 'course' && courseId) {
+      const courses = await this.listCourses(userId, organizationId);
+      const course = courses.find((item) => item.id === courseId);
+      if (!course) {
+        throw httpError(403, 'COURSE_ACCESS_DENIED', 'You are not enrolled in this course.');
+      }
+      return [
+        'COURSE CONTEXT (the learner is viewing this course):',
+        'Course: ' + course.title,
+        'Progress: ' + course.progress + '% (' + course.completedLessons + ' of ' + course.lessonCount + ' lessons complete)',
+        'Next lesson: ' + (course.nextLesson ? course.nextLesson.title : 'none available'),
+        'Answer using material from this course only.',
+      ].join('\n');
+    }
+
+    return null;
+  },
+
   async chatWithAssistant(userId, organizationId, payload) {
+    const question = payload?.question;
+    const courseId = optionalUuid(payload?.courseId, 'courseId');
+    const lessonId = optionalUuid(payload?.lessonId, 'lessonId');
+    const assessmentId = optionalUuid(payload?.assessmentId, 'assessmentId');
+    const surface = AI_SURFACES.has(payload?.surface) ? payload.surface : 'assistant';
+
+    let resolvedCourseId = courseId;
+    let lesson = null;
+    let assessment = null;
+
+    if (lessonId) {
+      lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
+      if (!lesson) {
+        throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');
+      }
+      if (resolvedCourseId && resolvedCourseId !== lesson.courseId) {
+        throw httpError(403, 'COURSE_ACCESS_DENIED', 'This lesson does not belong to the selected course.');
+      }
+      resolvedCourseId = lesson.courseId;
+    }
+
+    if (assessmentId) {
+      assessment = await learnerModel.findAssessmentForLearner(assessmentId, userId, organizationId);
+      if (!assessment) {
+        throw httpError(403, 'ASSESSMENT_ACCESS_DENIED', 'You do not have access to this assessment.');
+      }
+      if (resolvedCourseId && resolvedCourseId !== assessment.courseId) {
+        throw httpError(403, 'COURSE_ACCESS_DENIED', 'This assessment does not belong to the selected course.');
+      }
+      resolvedCourseId = assessment.courseId;
+    }
+
+    const contextSummary = await this.buildAssistantContext(userId, organizationId, {
+      surface,
+      courseId: resolvedCourseId,
+      lesson,
+      assessment,
+    });
+
     return aiService.chat({
       userId,
       organizationId,
-      question: payload.question,
-      courseId: payload.courseId || null,
+      question,
+      courseId: resolvedCourseId,
+      surface,
+      contextSummary,
     });
   },
 

@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -36,6 +36,12 @@ export function RecommendationsPage() {
   );
   const [filter, setFilter] = useState('all');
 
+  useEffect(() => {
+    const refresh = () => refetch();
+    window.addEventListener('learner:progress-updated', refresh);
+    return () => window.removeEventListener('learner:progress-updated', refresh);
+  }, [refetch]);
+
   const recommendations = data?.recommendations || [];
   const counts = useMemo(() => ({
     all: recommendations.length,
@@ -49,7 +55,7 @@ export function RecommendationsPage() {
     return true;
   }), [recommendations, filter]);
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="lr-page">
         <PageHeader title="Recommended for you" description="Building your recommendations from real learning data." />
@@ -58,7 +64,7 @@ export function RecommendationsPage() {
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="lr-page">
         <PageHeader title="Recommended for you" />
@@ -82,12 +88,14 @@ export function RecommendationsPage() {
         }
       />
 
-      <div className={'lr-alert ' + (data.aiConfigured ? 'lr-alert--info' : 'lr-alert--neutral')} role="status">
-        {data.aiConfigured ? <Sparkles size={18} /> : <ShieldCheck size={18} />}
+      <div className="lr-alert lr-alert--neutral" role="status">
+        <ShieldCheck size={18} />
         <div>
-          <strong>{data.aiConfigured ? 'AI assistance is enabled for this workspace.' : 'Recommendations are rule-based, not AI-generated.'}</strong>
+          <strong>These recommendations are deterministic — not AI-generated.</strong>
           <p>{data.disclaimer}</p>
-          <span className="lr-alert__meta">Calculated {timeAgo(data.generatedAt)} · Source: your learning data</span>
+          <span className="lr-alert__meta">
+            Calculated {timeAgo(data.generatedAt)} · Source: your learning data · No AI text is used for these items
+          </span>
         </div>
       </div>
 
@@ -113,9 +121,15 @@ export function RecommendationsPage() {
               <article className="lr-next-action">
                 <div className="lr-next-action__body">
                   <span className="lr-chip lr-chip--accent"><Target size={13} /> Next best step</span>
+                  <span className="lr-next-action__source">
+                    <ShieldCheck size={12} /> Rule-based · Calculated from your learning data
+                  </span>
                   <h2 className="lr-next-action__title">{featured.title}</h2>
                   <p className="lr-next-action__course">{featured.courseTitle}</p>
-                  <p className="lr-next-action__reason">{featured.reason}</p>
+                  <p className="lr-next-action__reason">
+                    <span className="lr-next-action__why">Why this?</span>
+                    {featured.reason}
+                  </p>
                   <Link className="lr-btn lr-btn--primary" to={featured.link}>
                     {ctaLabel(featured)} <ArrowRight size={16} />
                   </Link>

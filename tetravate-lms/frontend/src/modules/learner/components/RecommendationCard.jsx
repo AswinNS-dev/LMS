@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, BookOpen, Play, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowRight, BookOpen, Play, RefreshCw, ShieldCheck, Sparkles } from 'lucide-react';
 
 const META = {
   START: { icon: Play, label: 'Start learning' },
@@ -30,10 +30,16 @@ export function RecommendationCard({ recommendation, compact = false }) {
         <span className="lr-recommendation__type">
           <Sparkles size={12} /> {meta.label}
         </span>
+        <span className="lr-recommendation__source" title="Calculated from your learning data; not AI-generated">
+          <ShieldCheck size={11} /> Rule-based
+        </span>
       </div>
       <h3 className="lr-recommendation__title">{recommendation.title}</h3>
       <p className="lr-recommendation__course">{recommendation.courseTitle}</p>
-      <p className="lr-recommendation__reason">{recommendation.reason}</p>
+      <p className="lr-recommendation__reason">
+        <span className="lr-recommendation__why">Why this?</span>
+        {recommendation.reason}
+      </p>
       <Link className="lr-recommendation__link" to={recommendation.link}>
         {ctaLabel(recommendation)}
         <ArrowRight size={15} />
