@@ -77,7 +77,9 @@ export const teachingOpsService = {
   async createClass(instructorId, organizationId, payload) {
     const { courseId, title, description, instructions, startTime, endTime, classType = 'ONLINE', location, meetingUrl } = payload;
     if (!courseId || !UUID_REGEX.test(courseId)) throw createError(400, 'VALIDATION_ERROR', 'Valid courseId is required');
-    if (!title || !title.trim()) throw createError(400, 'VALIDATION_ERROR', 'Class title is required');
+    const trimmedTitle = title ? String(title).trim() : '';
+    if (!trimmedTitle) throw createError(400, 'VALIDATION_ERROR', 'Class title is required');
+    if (trimmedTitle.length > 255) throw createError(400, 'VALIDATION_ERROR', 'Class title must be 255 characters or fewer');
     if (!VALID_CLASS_TYPES.includes(classType)) throw createError(400, 'VALIDATION_ERROR', 'Class type must be ONLINE or OFFLINE');
 
     const start = startTime ? new Date(startTime) : null;
@@ -88,26 +90,36 @@ export const teachingOpsService = {
     if (end <= start) {
       throw createError(400, 'VALIDATION_ERROR', 'End time must be after start time');
     }
-    if (meetingUrl && !validateHttpsUrl(meetingUrl.trim())) {
+    const trimmedMeetingUrl = meetingUrl ? String(meetingUrl).trim() : '';
+    if (trimmedMeetingUrl && !validateHttpsUrl(trimmedMeetingUrl)) {
       throw createError(400, 'VALIDATION_ERROR', 'Meeting link must be a valid https:// URL');
     }
 
     const course = await teachingOpsModel.verifyCourseOwnership(courseId, instructorId, organizationId);
     if (!course) throw createError(404, 'COURSE_NOT_FOUND', 'Course not found or not assigned to your account');
 
-    return teachingOpsModel.createClass({
+    const conflicts = await teachingOpsModel.findConflictingClasses(
+      instructorId,
+      organizationId,
+      start.toISOString(),
+      end.toISOString()
+    );
+
+    const classSession = await teachingOpsModel.createClass({
       organizationId,
       courseId,
       instructorId,
-      title: title.trim(),
-      description: description ? description.trim() : '',
-      instructions: instructions ? instructions.trim() : '',
+      title: trimmedTitle,
+      description: description ? String(description).trim() : '',
+      instructions: instructions ? String(instructions).trim() : '',
       startTime: start.toISOString(),
       endTime: end.toISOString(),
       classType,
-      location: location ? location.trim() : '',
-      meetingUrl: meetingUrl ? meetingUrl.trim() : null,
+      location: location ? String(location).trim() : '',
+      meetingUrl: trimmedMeetingUrl || null,
     });
+
+    return { classSession, conflicts };
   },
 
   async updateClass(classId, instructorId, organizationId, payload) {
@@ -115,8 +127,17 @@ export const teachingOpsService = {
     const existing = await teachingOpsModel.findClassById(classId, instructorId, organizationId);
     if (!existing) throw createError(404, 'CLASS_NOT_FOUND', 'Class not found or access denied');
 
-    const title = payload.title !== undefined ? payload.title.trim() : existing.title;
+    if (existing.status !== 'SCHEDULED') {
+      throw createError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        `Cannot edit or reschedule a ${existing.status.toLowerCase()} class session`
+      );
+    }
+
+    const title = payload.title !== undefined ? String(payload.title || '').trim() : existing.title;
     if (!title) throw createError(400, 'VALIDATION_ERROR', 'Class title is required');
+    if (title.length > 255) throw createError(400, 'VALIDATION_ERROR', 'Class title must be 255 characters or fewer');
 
     const classType = payload.classType || existing.classType;
     if (!VALID_CLASS_TYPES.includes(classType)) throw createError(400, 'VALIDATION_ERROR', 'Invalid classType');
@@ -128,28 +149,60 @@ export const teachingOpsService = {
     }
     if (end <= start) throw createError(400, 'VALIDATION_ERROR', 'End time must be after start time');
 
-    const meetingUrl = payload.meetingUrl !== undefined ? payload.meetingUrl : existing.meetingUrl;
-    if (meetingUrl && !validateHttpsUrl(String(meetingUrl).trim())) {
+    const rawUrl = payload.meetingUrl !== undefined ? payload.meetingUrl : existing.meetingUrl;
+    const trimmedUrl = rawUrl ? String(rawUrl).trim() : '';
+    if (trimmedUrl && !validateHttpsUrl(trimmedUrl)) {
       throw createError(400, 'VALIDATION_ERROR', 'Meeting link must be a valid https:// URL');
     }
 
-    return teachingOpsModel.updateClass(classId, organizationId, {
+    const conflicts = await teachingOpsModel.findConflictingClasses(
+      instructorId,
+      organizationId,
+      start.toISOString(),
+      end.toISOString(),
+      classId
+    );
+
+    const classSession = await teachingOpsModel.updateClass(classId, organizationId, {
       title,
-      description: payload.description !== undefined ? payload.description.trim() : existing.description,
-      instructions: payload.instructions !== undefined ? payload.instructions.trim() : existing.instructions,
+      description: payload.description !== undefined ? String(payload.description || '').trim() : existing.description,
+      instructions: payload.instructions !== undefined ? String(payload.instructions || '').trim() : existing.instructions,
       startTime: start.toISOString(),
       endTime: end.toISOString(),
       classType,
-      location: payload.location !== undefined ? payload.location.trim() : existing.location,
-      meetingUrl: meetingUrl ? String(meetingUrl).trim() : null,
+      location: payload.location !== undefined ? String(payload.location || '').trim() : existing.location,
+      meetingUrl: trimmedUrl || null,
     });
+
+    return { classSession, conflicts };
   },
 
   async cancelClass(classId, instructorId, organizationId) {
     assertUuid(classId, 'class');
     const existing = await teachingOpsModel.findClassById(classId, instructorId, organizationId);
     if (!existing) throw createError(404, 'CLASS_NOT_FOUND', 'Class not found or access denied');
+    if (existing.status !== 'SCHEDULED') {
+      throw createError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        `Cannot cancel a class that is already ${existing.status.toLowerCase()}`
+      );
+    }
     return teachingOpsModel.cancelClass(classId, organizationId);
+  },
+
+  async completeClass(classId, instructorId, organizationId) {
+    assertUuid(classId, 'class');
+    const existing = await teachingOpsModel.findClassById(classId, instructorId, organizationId);
+    if (!existing) throw createError(404, 'CLASS_NOT_FOUND', 'Class not found or access denied');
+    if (existing.status !== 'SCHEDULED') {
+      throw createError(
+        409,
+        'INVALID_STATUS_TRANSITION',
+        `Cannot mark a ${existing.status.toLowerCase()} class as completed`
+      );
+    }
+    return teachingOpsModel.completeClass(classId, organizationId);
   },
 
   // ─── Attendance ─────────────────────────────────────────────────────────────

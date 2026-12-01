@@ -14,13 +14,14 @@ export const teachingOpsController = {
 
   listClasses: async (req, res, next) => {
     try {
-      const { courseId, status, search, startDate, endDate } = req.query;
+      const { courseId, status, search, startDate, endDate, sort } = req.query;
       const data = await teachingOpsService.listClasses(req.user.id, req.user.organizationId, {
         courseId,
         status,
         search,
         startDate,
         endDate,
+        sort,
       });
       return sendResponse({ res, statusCode: 200, message: 'Classes retrieved', data });
     } catch (err) {
@@ -43,12 +44,19 @@ export const teachingOpsController = {
 
   createClass: async (req, res, next) => {
     try {
-      const classSession = await teachingOpsService.createClass(
+      const result = await teachingOpsService.createClass(
         req.user.id,
         req.user.organizationId,
         req.body || {}
       );
-      return sendResponse({ res, statusCode: 201, message: 'Class scheduled successfully', data: { classSession } });
+      return sendResponse({
+        res,
+        statusCode: 201,
+        message: result.conflicts?.length
+          ? 'Class scheduled (overlapping session detected)'
+          : 'Class scheduled successfully',
+        data: result,
+      });
     } catch (err) {
       return next(err);
     }
@@ -56,13 +64,20 @@ export const teachingOpsController = {
 
   updateClass: async (req, res, next) => {
     try {
-      const classSession = await teachingOpsService.updateClass(
+      const result = await teachingOpsService.updateClass(
         req.params.classId,
         req.user.id,
         req.user.organizationId,
         req.body || {}
       );
-      return sendResponse({ res, statusCode: 200, message: 'Class updated successfully', data: { classSession } });
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: result.conflicts?.length
+          ? 'Class updated (overlapping session detected)'
+          : 'Class updated successfully',
+        data: result,
+      });
     } catch (err) {
       return next(err);
     }
@@ -76,6 +91,19 @@ export const teachingOpsController = {
         req.user.organizationId
       );
       return sendResponse({ res, statusCode: 200, message: 'Class cancelled', data: { classSession } });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  completeClass: async (req, res, next) => {
+    try {
+      const classSession = await teachingOpsService.completeClass(
+        req.params.classId,
+        req.user.id,
+        req.user.organizationId
+      );
+      return sendResponse({ res, statusCode: 200, message: 'Class marked as completed', data: { classSession } });
     } catch (err) {
       return next(err);
     }

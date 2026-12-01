@@ -323,9 +323,10 @@ export const instructorApi = {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
-    if (params.search) qs.set('search', params.search);
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
     if (params.startDate) qs.set('startDate', params.startDate);
     if (params.endDate) qs.set('endDate', params.endDate);
+    if (params.sort && params.sort !== 'start_asc') qs.set('sort', params.sort);
     const q = qs.toString();
     return requestInstructor(`/classes${q ? `?${q}` : ''}`);
   },
@@ -336,6 +337,8 @@ export const instructorApi = {
     requestInstructor(`/classes/${classId}`, { method: 'PUT', body: JSON.stringify(payload) }),
   cancelClass: (classId) =>
     requestInstructor(`/classes/${classId}/cancel`, { method: 'PATCH' }),
+  completeClass: (classId) =>
+    requestInstructor(`/classes/${classId}/complete`, { method: 'PATCH' }),
 
   getAttendanceSummary: (params = {}) => {
     const qs = new URLSearchParams();
