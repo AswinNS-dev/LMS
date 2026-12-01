@@ -20,11 +20,22 @@ export const learnerController = {
   list: async (req, res, next) => {
     try {
       const { id: instructorId, organizationId } = req.user;
-      const { search, courseId, status, sort } = req.query;
+      const {
+        search,
+        courseId,
+        status,
+        enrollmentStatus,
+        progressRange,
+        riskFilter,
+        sort,
+      } = req.query;
       const data = await learnerService.listLearners(instructorId, organizationId, {
         search,
         courseId,
         status,
+        enrollmentStatus,
+        progressRange,
+        riskFilter,
         sort,
       });
       return sendResponse({
@@ -69,6 +80,44 @@ export const learnerController = {
         res,
         statusCode: 200,
         message: 'Learner progress retrieved successfully',
+        data,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  getAssessments: async (req, res, next) => {
+    try {
+      const { id: instructorId, organizationId } = req.user;
+      const data = await learnerService.getLearnerAssessments(
+        req.params.learnerId,
+        instructorId,
+        organizationId
+      );
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: 'Learner assessments retrieved successfully',
+        data,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  getActivity: async (req, res, next) => {
+    try {
+      const { id: instructorId, organizationId } = req.user;
+      const data = await learnerService.getLearnerActivity(
+        req.params.learnerId,
+        instructorId,
+        organizationId
+      );
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: 'Learner activity retrieved successfully',
         data,
       });
     } catch (err) {

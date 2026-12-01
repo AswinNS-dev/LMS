@@ -1,9 +1,27 @@
-import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Menu, Bell, Sun, Moon, ChevronDown, User, Settings, LogOut } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Link, useLocation } from 'react-router-dom';
+import {
+  Menu,
+  Sun,
+  Moon,
+  ChevronDown,
+  ChevronRight,
+  User,
+  Settings,
+  LogOut,
+} from 'lucide-react';
+import {
+  Dropdown,
+  DropdownHeader,
+  DropdownDivider,
+  DropdownItem,
+  Badge,
+  Tooltip,
+} from './ui';
 
 export function InstructorHeader({
   title,
+  breadcrumbs = [],
   user,
   organization,
   theme,
@@ -11,8 +29,12 @@ export function InstructorHeader({
   onOpenMobileMenu,
   onLogout,
 }) {
-  const [notifOpen, setNotifOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const location = useLocation();
+
+  useEffect(() => {
+    setProfileOpen(false);
+  }, [location.pathname]);
 
   const initials = `${user?.firstName?.[0] || user?.email?.[0] || 'I'}${
     user?.lastName?.[0] || ''
@@ -34,104 +56,118 @@ export function InstructorHeader({
         >
           <Menu size={18} />
         </button>
-        <h1 className="inst-page-title">{title}</h1>
-        {organization?.name && <span className="inst-org-chip">{organization.name}</span>}
+
+        <div className="inst-header-heading">
+          {breadcrumbs.length > 0 && (
+            <nav className="inst-breadcrumbs" aria-label="Breadcrumb">
+              {breadcrumbs.map((crumb, index) => {
+                const isLast = index === breadcrumbs.length - 1;
+                return (
+                  <React.Fragment key={`${crumb.label}-${index}`}>
+                    {index > 0 && <ChevronRight size={12} aria-hidden="true" />}
+                    {isLast || !crumb.to ? (
+                      <span className={isLast ? 'inst-breadcrumb-current' : ''}>
+                        {crumb.label}
+                      </span>
+                    ) : (
+                      <Link to={crumb.to} className="inst-breadcrumb-link">
+                        {crumb.label}
+                      </Link>
+                    )}
+                  </React.Fragment>
+                );
+              })}
+            </nav>
+          )}
+
+          <div className="inst-title-row">
+            <h1 className="inst-page-title">{title}</h1>
+            {organization?.name && (
+              <span className="inst-org-chip" title={organization.name}>
+                {organization.name}
+              </span>
+            )}
+          </div>
+        </div>
       </div>
 
       <div className="inst-header-actions">
-        <button
-          type="button"
-          className="inst-icon-btn"
-          onClick={onToggleTheme}
-          title={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
-          aria-label="Toggle theme"
+        <Tooltip
+          placement="bottom"
+          content={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
         >
-          {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
-        </button>
-
-        <div style={{ position: 'relative' }}>
           <button
             type="button"
             className="inst-icon-btn"
+            onClick={onToggleTheme}
+            aria-label={theme === 'light' ? 'Switch to dark mode' : 'Switch to light mode'}
+          >
+            {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
+          </button>
+        </Tooltip>
+
+        <Dropdown
+          open={profileOpen}
+          onClose={() => setProfileOpen(false)}
+          trigger={
+            <button
+              type="button"
+              className="inst-profile-trigger"
+              onClick={() => setProfileOpen((prev) => !prev)}
+              aria-haspopup="menu"
+              aria-expanded={profileOpen}
+              aria-label="Account menu"
+            >
+              <span className="inst-avatar" aria-hidden="true">{initials}</span>
+              <span className="inst-profile-name">{displayName}</span>
+              <ChevronDown size={14} style={{ color: 'var(--color-text-muted)' }} aria-hidden="true" />
+            </button>
+          }
+        >
+          <DropdownHeader>
+            <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
+              {displayName}
+            </div>
+            {user?.email && (
+              <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', wordBreak: 'break-all', marginTop: '1px' }}>
+                {user.email}
+              </div>
+            )}
+            <div style={{ marginTop: '0.4rem' }}>
+              <Badge variant="primary">{user?.role || 'INSTRUCTOR'}</Badge>
+            </div>
+          </DropdownHeader>
+
+          <DropdownItem
+            as={Link}
+            to="/instructor/profile"
+            onClick={() => setProfileOpen(false)}
+          >
+            <User size={15} />
+            My Profile
+          </DropdownItem>
+          <DropdownItem
+            as={Link}
+            to="/instructor/settings"
+            onClick={() => setProfileOpen(false)}
+          >
+            <Settings size={15} />
+            Settings
+          </DropdownItem>
+
+          <DropdownDivider />
+
+          <DropdownItem
+            danger
             onClick={() => {
-              setNotifOpen((prev) => !prev);
               setProfileOpen(false);
-            }}
-            aria-label="Notifications"
-          >
-            <Bell size={17} />
-          </button>
-
-          {notifOpen && (
-            <div className="inst-dropdown">
-              <div className="inst-dropdown-header">
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                  Notifications
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>
-                  Workspace alerts will appear here
-                </div>
-              </div>
-              <div style={{ fontSize: '13px', color: 'var(--color-text-muted)', padding: '0.5rem 0' }}>
-                No new notifications.
-              </div>
-            </div>
-          )}
-        </div>
-
-        <div style={{ position: 'relative' }}>
-          <button
-            type="button"
-            className="inst-profile-trigger"
-            onClick={() => {
-              setProfileOpen((prev) => !prev);
-              setNotifOpen(false);
+              onLogout();
             }}
           >
-            <span className="inst-avatar">{initials}</span>
-            <span className="inst-profile-name">{displayName}</span>
-            <ChevronDown size={14} style={{ color: 'var(--color-text-muted)' }} />
-          </button>
-
-          {profileOpen && (
-            <div className="inst-dropdown">
-              <div className="inst-dropdown-header">
-                <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--color-text-primary)' }}>
-                  {displayName}
-                </div>
-                <div className="inst-mono-id">{user?.role}</div>
-              </div>
-              <Link
-                to="/instructor/profile"
-                className="inst-dropdown-item"
-                onClick={() => setProfileOpen(false)}
-              >
-                <User size={15} />
-                My Profile
-              </Link>
-              <Link
-                to="/instructor/settings"
-                className="inst-dropdown-item"
-                onClick={() => setProfileOpen(false)}
-              >
-                <Settings size={15} />
-                Settings
-              </Link>
-              <button
-                type="button"
-                className="inst-dropdown-item"
-                style={{ color: 'var(--color-error)' }}
-                onClick={() => {
-                  setProfileOpen(false);
-                  onLogout();
-                }}
-              >
-                <LogOut size={15} />
-                Logout
-              </button>
-            </div>
-          )}
-        </div>
+            <LogOut size={15} />
+            Logout
+          </DropdownItem>
+        </Dropdown>
       </div>
     </header>
   );

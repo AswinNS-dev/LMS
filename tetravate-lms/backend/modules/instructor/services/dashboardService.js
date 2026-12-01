@@ -1,4 +1,5 @@
 import { dashboardModel } from '../models/dashboardModel.js';
+import { getDbMode } from '../../../config/db.js';
 import { logger } from '../../../utils/logger.js';
 
 export const dashboardService = {
@@ -8,25 +9,27 @@ export const dashboardService = {
    */
   async getDashboardData(instructorId, organizationId) {
     try {
-      // Run all queries in parallel for efficiency
-      const [kpis, courses, recentActivity] = await Promise.all([
+      const [kpis, courses, pendingEvaluations, upcomingClasses, recentActivity] = await Promise.all([
         dashboardModel.getKPIs(instructorId, organizationId),
         dashboardModel.getAssignedCourses(instructorId, organizationId),
-        dashboardModel.getRecentActivity(instructorId, organizationId),
+        dashboardModel.getPendingEvaluations(instructorId, organizationId, 6),
+        dashboardModel.getUpcomingClasses(instructorId, organizationId, 6),
+        dashboardModel.getRecentActivity(instructorId, organizationId, 8),
       ]);
+
+      const fullSchemaAvailable = getDbMode() !== 'sqlite';
 
       return {
         kpis,
         courses,
-        // Pending evaluations, upcoming classes and messages require tables
-        // created in later phases — return empty arrays with a flag
-        pendingEvaluations: [],
-        upcomingClasses: [],
+        pendingEvaluations,
+        upcomingClasses,
         recentActivity,
         meta: {
-          pendingEvaluationsAvailable: false, // Phase 5
-          upcomingClassesAvailable: false,     // Phase 7
-          messagesAvailable: false,            // Phase 9
+          pendingEvaluationsAvailable: fullSchemaAvailable,
+          upcomingClassesAvailable: fullSchemaAvailable,
+          messagesAvailable: false, // Phase 9
+          hasTrendHistory: false,
         },
       };
     } catch (err) {
