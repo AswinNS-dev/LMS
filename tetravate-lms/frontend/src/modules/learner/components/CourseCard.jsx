@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowRight, BookOpen, CheckCircle2, Clock, Layers, Play } from 'lucide-react';
 import { ProgressBar } from './ProgressBar';
 import { StatusBadge } from './StatusBadge';
-import { formatDuration } from '../utils/format';
+import { formatDate, formatDuration } from '../utils/format';
 
 const STATUS_VARIANTS = {
   COMPLETED: 'success',
@@ -24,6 +24,7 @@ export function CourseCard({ course }) {
     ? '/learner/courses/' + course.id + '/learn/' + course.continueLessonId
     : '/learner/courses/' + course.id;
   const banner = bannerVariant(course.category);
+  const isUnavailable = course.isAvailable === false;
   const actionLabel = course.isCompleted
     ? 'Review course'
     : course.learningStatus === 'IN_PROGRESS'
@@ -46,13 +47,16 @@ export function CourseCard({ course }) {
 
       <div className="lr-course-card__body">
         <div className="lr-course-card__top">
-          <StatusBadge variant={STATUS_VARIANTS[course.learningStatus] || 'neutral'} dot>
-            {course.learningStatus === 'COMPLETED'
-              ? 'Completed'
-              : course.learningStatus === 'IN_PROGRESS'
-                ? 'In progress'
-                : 'Not started'}
-          </StatusBadge>
+          <div className="lr-course-card__badges">
+            <StatusBadge variant={STATUS_VARIANTS[course.learningStatus] || 'neutral'} dot>
+              {course.learningStatus === 'COMPLETED'
+                ? 'Completed'
+                : course.learningStatus === 'IN_PROGRESS'
+                  ? 'In progress'
+                  : 'Not started'}
+            </StatusBadge>
+            {isUnavailable ? <StatusBadge variant="warning">Unavailable</StatusBadge> : null}
+          </div>
           {course.duration ? (
             <span className="lr-course-card__duration">
               <Clock size={14} /> {formatDuration(course.duration)}
@@ -80,6 +84,16 @@ export function CourseCard({ course }) {
           <p className="lr-course-card__progress-note">
             {course.completedLessons} of {course.lessonCount} lessons complete
           </p>
+          {course.isCompleted && course.completedAt ? (
+            <p className="lr-course-card__completed">
+              <CheckCircle2 size={13} /> Completed {formatDate(course.completedAt)}
+            </p>
+          ) : null}
+          {isUnavailable ? (
+            <p className="lr-course-card__availability" role="status">
+              This course is not currently published. Your progress is preserved; contact your administrator if you need access.
+            </p>
+          ) : null}
         </div>
 
         <div className="lr-course-card__actions">

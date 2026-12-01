@@ -96,6 +96,7 @@ export function CourseDetailPage() {
         <div className="lr-course-hero__content">
           <div className="lr-course-hero__chips">
             <span className="lr-chip lr-chip--on-dark">{course.category}</span>
+            {course.isAvailable === false ? <StatusBadge variant="warning">Unavailable</StatusBadge> : null}
             {course.isCompleted ? (
               <span className="lr-chip lr-chip--success"><CheckCircle2 size={13} /> Completed</span>
             ) : course.progress > 0 ? (

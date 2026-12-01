@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import { Sidebar } from '../components/Sidebar';
 import { Header } from '../components/Header';
+import { FloatingAiAssistant } from '../components/FloatingAiAssistant';
 import { learnerApi } from '../services/learnerApi';
 import { useTheme } from '../hooks/useTheme';
 
@@ -95,6 +96,7 @@ export function LearnerLayout() {
           <span aria-hidden="true">{collapsed ? '›' : '‹'}</span>
         </button>
       ) : null}
+      <FloatingAiAssistant />
     </div>
   );
 }

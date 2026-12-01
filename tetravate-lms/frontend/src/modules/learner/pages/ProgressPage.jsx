@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -18,7 +18,7 @@ import { StatCard } from '../components/StatCard';
 import { ProgressBar } from '../components/ProgressBar';
 import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
-import { formatDate, timeAgo } from '../utils/format';
+import { formatDate, formatDateTime, timeAgo } from '../utils/format';
 
 const ACTIVITY_ICONS = {
   LESSON_COMPLETED: CheckCircle2,
@@ -32,7 +32,13 @@ export function ProgressPage() {
     []
   );
 
-  if (loading) {
+  useEffect(() => {
+    const refresh = () => refetch();
+    window.addEventListener('learner:progress-updated', refresh);
+    return () => window.removeEventListener('learner:progress-updated', refresh);
+  }, [refetch]);
+
+  if (loading && !data) {
     return (
       <div className="lr-page">
         <PageHeader title="My Progress" description="Loading your learning record." />
@@ -41,7 +47,7 @@ export function ProgressPage() {
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="lr-page">
         <PageHeader title="My Progress" />
@@ -52,6 +58,14 @@ export function ProgressPage() {
 
   const { summary, courses, assessments, activity } = data;
   const attempted = assessments.filter((assessment) => assessment.attemptsUsed > 0);
+  const history = data.history || { monthlyLessons: [], recentAssessments: [] };
+  const monthlyLessons = Array.isArray(history.monthlyLessons) ? history.monthlyLessons : [];
+  const recentAssessments = Array.isArray(history.recentAssessments) ? history.recentAssessments : [];
+  const historyTotal = monthlyLessons.reduce((sum, month) => sum + (month.lessonsCompleted || 0), 0);
+  const historyMax = Math.max(...monthlyLessons.map((month) => month.lessonsCompleted || 0), 1);
+  const historyRange = monthlyLessons.length
+    ? monthlyLessons[0].label + ' – ' + monthlyLessons[monthlyLessons.length - 1].label
+    : 'Last 6 months';
 
   return (
     <div className="lr-page">
@@ -194,6 +208,7 @@ export function ProgressPage() {
                       ? 'Last studied ' + timeAgo(course.lastAccessedAt)
                       : 'Not started yet'}{' '}
                     · Enrolled {formatDate(course.enrolledAt)}
+                    {course.completedAt ? ' · Completed ' + formatDate(course.completedAt) : ''}
                   </span>
                   <Link className="lr-link" to={'/learner/courses/' + course.id}>
                     Open course <ChevronRight size={14} />
@@ -256,6 +271,96 @@ export function ProgressPage() {
             title="No assessment results yet"
             description="Once you submit an assessment, your score and pass status will appear here."
             action={<Link className="lr-btn lr-btn--secondary" to="/learner/assessments">View assessments</Link>}
+          />
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Learning history"
+        subtitle={'Lessons completed per month · ' + historyRange}
+      >
+        {historyTotal > 0 ? (
+          <div className="lr-history">
+            <div
+              className="lr-history__chart"
+              role="img"
+              aria-label={
+                'Bar chart of lessons you completed per month: ' +
+                monthlyLessons.map((month) => month.label + ' ' + (month.lessonsCompleted || 0)).join(', ')
+              }
+            >
+              {monthlyLessons.map((month) => {
+                const count = month.lessonsCompleted || 0;
+                const percent = Math.round((count / historyMax) * 100);
+                return (
+                  <div className="lr-history__bar" key={month.month}>
+                    <span className="lr-history__value">{count}</span>
+                    <span className="lr-history__track">
+                      <span
+                        className="lr-history__fill"
+                        style={{ height: count > 0 ? Math.max(percent, 6) + '%' : 0 }}
+                      />
+                    </span>
+                    <span className="lr-history__label">
+                      {month.label}
+                      <small>{month.year}</small>
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="lr-history__note">
+              Calculated from {historyTotal} completed lesson{historyTotal === 1 ? '' : 's'} recorded in your
+              learning history for the last six months. This chart does not estimate study time or streak data.
+            </p>
+          </div>
+        ) : (
+          <EmptyState
+            icon={BookOpen}
+            title="No lesson history yet"
+            description="Months will show completed lessons after you finish lessons in your courses. Estimated or generated activity is never shown."
+          />
+        )}
+      </SectionCard>
+
+      <SectionCard
+        title="Assessment attempt history"
+        subtitle="Submitted attempts, newest first"
+        action={<Link className="lr-link" to="/learner/assessments">All assessments <ArrowRight size={14} /></Link>}
+      >
+        {recentAssessments.length ? (
+          <ul className="lr-attempt-history">
+            {recentAssessments.map((attempt) => (
+              <li className="lr-attempt-history__item" key={attempt.id}>
+                <span
+                  className={'lr-attempt-history__state ' + (attempt.passed ? 'is-passed' : 'is-not-passed')}
+                  aria-hidden="true"
+                >
+                  {attempt.passed ? <CheckCircle2 size={15} /> : <ClipboardCheck size={15} />}
+                </span>
+                <div className="lr-attempt-history__body">
+                  <Link className="lr-attempt-history__title" to={attempt.link}>
+                    {attempt.assessmentTitle}
+                  </Link>
+                  <span className="lr-attempt-history__meta">
+                    {attempt.courseTitle} · Submitted {formatDateTime(attempt.submittedAt)}
+                  </span>
+                </div>
+                <div className="lr-attempt-history__result">
+                  <strong>{attempt.score === null ? '—' : attempt.score + '%'}</strong>
+                  <StatusBadge variant={attempt.passed ? 'success' : 'danger'}>
+                    {attempt.passed ? 'Passed' : 'Not passed'}
+                  </StatusBadge>
+                </div>
+                <Link className="lr-link" to={attempt.link}>Review</Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <EmptyState
+            icon={ClipboardCheck}
+            title="No submitted attempts"
+            description="Your submitted assessment attempts and scores will appear here."
           />
         )}
       </SectionCard>

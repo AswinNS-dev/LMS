@@ -265,6 +265,7 @@ export function LearningSpacePage() {
         },
       }));
       setCertificateIssued(Boolean(result.certificateIssued));
+      window.dispatchEvent(new Event('learner:progress-updated'));
     } catch (requestError) {
       setCompleteError({ message: requestError.message, code: requestError.code });
     } finally {

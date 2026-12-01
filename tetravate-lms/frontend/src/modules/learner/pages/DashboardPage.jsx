@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { useLearnerResource } from '../hooks/useLearnerResource';
-import { learnerApi } from '../services/learnerApi';
+import { learnerApi, notifyBadgeChanged, unwrap } from '../services/learnerApi';
 import { PageHeader } from '../components/PageHeader';
 import { StatCard } from '../components/StatCard';
 import { SectionCard } from '../components/SectionCard';
@@ -147,10 +147,53 @@ function ActivityFeed({ items }) {
 
 export function DashboardPage() {
   const { user, organization } = useAuth();
-  const { data, loading, error, refetch } = useLearnerResource(
+  const { data, loading, error, refetch, setData } = useLearnerResource(
     () => learnerApi.getDashboard(),
     []
   );
+
+  // Progress and notification changes elsewhere in the learner module should be
+  // reflected here without a full page reload. Refetches keep the current data
+  // on screen (the loading state is only used for the first paint).
+  useEffect(() => {
+    const refresh = () => refetch();
+    const refreshWhenVisible = () => {
+      if (document.visibilityState === 'visible') refetch();
+    };
+    window.addEventListener('learner:progress-updated', refresh);
+    window.addEventListener('learner:notifications-updated', refresh);
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('learner:progress-updated', refresh);
+      window.removeEventListener('learner:notifications-updated', refresh);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
+  }, [refetch]);
+
+  const markNotificationRead = async (notificationId) => {
+    setData((previous) => {
+      if (!previous) return previous;
+      const items = previous.notifications.items.map((notification) => (
+        notification.id === notificationId ? { ...notification, isRead: true } : notification
+      ));
+      return {
+        ...previous,
+        notifications: {
+          ...previous.notifications,
+          items,
+          unreadCount: Math.max(0, previous.notifications.unreadCount - 1),
+        },
+      };
+    });
+    try {
+      unwrap(await learnerApi.markNotificationRead(notificationId));
+      notifyBadgeChanged();
+    } catch {
+      refetch();
+    }
+  };
 
   const today = new Date().toLocaleDateString('en-US', {
     weekday: 'long',
@@ -158,7 +201,7 @@ export function DashboardPage() {
     day: 'numeric',
   });
 
-  if (loading) {
+  if (loading && !data) {
     return (
       <div className="lr-page">
         <PageHeader eyebrow={today} title="Your learning dashboard" description="Loading your courses, progress and recommendations." />
@@ -167,7 +210,7 @@ export function DashboardPage() {
     );
   }
 
-  if (error) {
+  if (error && !data) {
     return (
       <div className="lr-page">
         <PageHeader eyebrow={today} title="Your learning dashboard" />
@@ -323,7 +366,12 @@ export function DashboardPage() {
             {notifications.items.length ? (
               <div className="lr-notif-list">
                 {notifications.items.map((notification) => (
-                  <NotificationItem notification={notification} key={notification.id} compact />
+                  <NotificationItem
+                    notification={notification}
+                    key={notification.id}
+                    compact
+                    onMarkRead={markNotificationRead}
+                  />
                 ))}
               </div>
             ) : (

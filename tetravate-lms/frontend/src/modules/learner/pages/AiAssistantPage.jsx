@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   AlertCircle,
   BookOpen,
@@ -39,14 +39,22 @@ export function AiAssistantPage() {
       ]);
       const status = unwrap(statusResponse);
       const courses = unwrap(coursesResponse);
-      return { status, courses: courses.courses || [] };
+      // useLearnerResource expects the raw API envelope and unwraps .data
+      // itself. Returning a bare object here would be mistaken for a failed
+      // response and turn a working page into REQUEST_FAILED.
+      return {
+        success: true,
+        data: { status, courses: courses.courses || [] },
+      };
     },
     []
   );
 
+  const [searchParams] = useSearchParams();
+  const requestedCourseId = searchParams.get('courseId') || '';
   const [messages, setMessages] = useState([]);
   const [question, setQuestion] = useState('');
-  const [courseId, setCourseId] = useState('');
+  const [courseId, setCourseId] = useState(requestedCourseId);
   const [sending, setSending] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState(null);
@@ -62,6 +70,14 @@ export function AiAssistantPage() {
     const match = courses.find((course) => course.id === courseId);
     return match ? match.title : null;
   }, [courses, courseId]);
+
+  // The floating assistant can deep-link here with a course id. Only keep it
+  // when the course is actually part of this learner's enrolment.
+  useEffect(() => {
+    if (!data || !requestedCourseId) return;
+    const enrolled = data.courses || [];
+    setCourseId(enrolled.some((course) => course.id === requestedCourseId) ? requestedCourseId : '');
+  }, [data, requestedCourseId]);
 
   useEffect(() => {
     if (endRef.current) {
