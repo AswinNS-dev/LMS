@@ -24,9 +24,11 @@ const protect = [authenticate, requireTenant, authorizeRoles('INSTRUCTOR')];
 router.get('/context',   ...protect, instructorController.getContext);
 router.get('/dashboard', ...protect, instructorController.getDashboard);
 
-// Courses (Phase 3)
+// Courses (Phase 3 + Step 3 enhancements)
 router.get('/courses',           ...protect, instructorCourseController.list);
 router.get('/courses/:courseId', ...protect, instructorCourseController.getById);
+router.put('/courses/:courseId', ...protect, instructorCourseController.update);
+router.patch('/courses/:courseId/status', ...protect, instructorCourseController.updateStatus);
 
 // Modules (Phase 3)
 router.get('/courses/:courseId/modules',  ...protect, courseContentController.getCurriculum);
@@ -49,11 +51,13 @@ router.post('/lessons/:lessonId/resources', ...protect, courseContentController.
 router.put('/resources/:resourceId',        ...protect, courseContentController.updateResource);
 router.delete('/resources/:resourceId',     ...protect, courseContentController.deleteResource);
 
-// Learners (Phase 4)
+// Learners (Phase 4 + Step 4 enhancements)
 router.get('/learners/summary',             ...protect, learnerController.getSummary);
 router.get('/learners',                     ...protect, learnerController.list);
 router.get('/learners/:learnerId',          ...protect, learnerController.getProfile);
 router.get('/learners/:learnerId/progress', ...protect, learnerController.getProgress);
+router.get('/learners/:learnerId/assessments', ...protect, learnerController.getAssessments);
+router.get('/learners/:learnerId/activity',    ...protect, learnerController.getActivity);
 router.get('/learners/:learnerId/assignments', ...protect, assignmentController.listLearnerAssignments);
 
 // Assignments, Submissions & Grading (Phase 5)

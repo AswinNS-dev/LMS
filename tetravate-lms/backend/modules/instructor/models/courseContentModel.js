@@ -6,7 +6,10 @@ export const courseContentModel = {
    */
   async verifyCourseOwnership(courseId, instructorId, organizationId) {
     const sql = `
-      SELECT id, title, organization_id AS "organizationId", instructor_id AS "instructorId"
+      SELECT id, title, description, category, duration, level, status,
+             course_code AS "courseCode", thumbnail_url AS "thumbnailUrl",
+             organization_id AS "organizationId", instructor_id AS "instructorId",
+             created_at AS "createdAt", updated_at AS "updatedAt"
       FROM courses
       WHERE id = $1 AND instructor_id = $2 AND organization_id = $3
     `;

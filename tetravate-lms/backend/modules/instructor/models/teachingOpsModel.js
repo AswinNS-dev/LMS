@@ -414,6 +414,7 @@ export const teachingOpsModel = {
        INNER JOIN enrollments e ON e.user_id = u.id
        INNER JOIN courses c ON e.course_id = c.id
        WHERE u.id = $1 AND u.organization_id = $3 AND e.organization_id = $3
+         AND e.status = 'ACTIVE'
          AND c.instructor_id = $2 AND c.organization_id = $3`,
       [learnerId, instructorId, organizationId]
     );
@@ -429,6 +430,7 @@ export const teachingOpsModel = {
        INNER JOIN courses c ON ar.course_id = c.id
        WHERE ar.learner_id = $1 AND c.instructor_id = $2
          AND c.organization_id = $3 AND ar.organization_id = $3
+         AND cs.status <> 'CANCELLED'
        ORDER BY cs.start_time DESC`,
       [learnerId, instructorId, organizationId]
     );

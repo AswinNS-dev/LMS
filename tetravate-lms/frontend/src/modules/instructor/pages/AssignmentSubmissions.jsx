@@ -1,130 +1,331 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, AlertCircle, RefreshCw, ArrowRight, ClipboardList } from 'lucide-react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Calendar, CheckCircle2, ClipboardCheck, Eye, Search, Users } from 'lucide-react';
 import { instructorApi } from '../services/instructorApi';
 import { AssignmentStatusBadge } from '../components/assignments/AssignmentStatusBadge';
+import { formatDateTime, paginateItems } from '../components/assignments/assignmentUtils';
+import {
+  Badge,
+  Button,
+  Card,
+  FormAlert,
+  Input,
+  Select,
+  Table,
+  TableActions,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '../components/shared/ui';
+
+const PAGE_SIZE = 12;
 
 export function AssignmentSubmissions() {
   const { assignmentId } = useParams();
+
   const [assignment, setAssignment] = useState(null);
   const [submissions, setSubmissions] = useState([]);
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [status, setStatus] = useState('ALL');
+  const [publishedFilter, setPublishedFilter] = useState('ALL');
+  const [sort, setSort] = useState('submitted_desc');
+  const [page, setPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const res = await instructorApi.getAssignmentSubmissions(assignmentId, status);
-    if (res.success && res.data) {
-      setAssignment(res.data.assignment);
-      setSubmissions(res.data.submissions || []);
-    } else {
-      setError(res.message || 'Failed to load submissions');
-    }
-    setLoading(false);
-  }, [assignmentId, status]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    setPage(1);
+  }, [debouncedSearch, status, publishedFilter, sort]);
+
+  const loadSubmissions = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await instructorApi.getAssignmentSubmissions(assignmentId, {
+        status,
+        publishedFilter,
+        search: debouncedSearch,
+        sort,
+      });
+      if (!res.success) {
+        setError(res.message || 'Unable to load submissions.');
+        setLoading(false);
+        return;
+      }
+      setAssignment(res.data?.assignment || null);
+      setSubmissions(res.data?.submissions || []);
+    } catch {
+      setError('Unable to load submissions right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, [assignmentId, status, publishedFilter, debouncedSearch, sort]);
+
+  useEffect(() => {
+    loadSubmissions();
+  }, [loadSubmissions]);
+
+  const hasActiveFilters = Boolean(
+    searchInput.trim() || status !== 'ALL' || publishedFilter !== 'ALL' || sort !== 'submitted_desc'
+  );
+
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setStatus('ALL');
+    setPublishedFilter('ALL');
+    setSort('submitted_desc');
+    setPage(1);
+  };
+
+  const paginated = useMemo(() => paginateItems(submissions, page, PAGE_SIZE), [submissions, page]);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <Link to={`/instructor/assignments/${assignmentId}`} className="inst-btn-secondary">
-          <ArrowLeft size={14} /> Back to Assignment
+    <div className="inst-page">
+      <div style={{ marginBottom: '1rem' }}>
+        <Link to="/instructor/assignments" className="inst-back-link">
+          <ArrowLeft size={16} /> Back to Assignments
         </Link>
-
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          style={{
-            padding: '0.5rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid var(--color-border)',
-            background: 'var(--color-bg-surface)',
-            color: 'var(--color-text-primary)',
-            fontSize: '13.5px',
-          }}
-        >
-          <option value="ALL">All Submissions</option>
-          <option value="PENDING">Pending Evaluation</option>
-          <option value="EVALUATED">Evaluated</option>
-          <option value="LATE">Late</option>
-          <option value="RESUBMITTED">Resubmitted</option>
-          <option value="RESUBMISSION_REQUESTED">Resubmission Requested</option>
-        </select>
       </div>
 
-      {assignment && (
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 600 }}>{assignment.courseTitle}</div>
-          <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 700, marginTop: '0.2rem' }}>
-            {assignment.title} — Submissions
-          </h2>
+      <div className="inst-asg-page-header">
+        <div>
+          {assignment && (
+            <div className="inst-asg-detail-meta-row">
+              <span className="inst-asg-course-pill">{assignment.courseTitle}</span>
+              <AssignmentStatusBadge status={assignment.status} type="assignment" />
+            </div>
+          )}
+          <h1 className="inst-asg-heading">
+            {assignment ? `${assignment.title} — Submissions` : 'Assignment Submissions'}
+          </h1>
+          {assignment && (
+            <p className="inst-asg-subheading">
+              Max Marks: <strong>{assignment.maxMarks}</strong> · Due{' '}
+              <strong>{formatDateTime(assignment.dueDate)}</strong> · {assignment.submissionCount}{' '}
+              total submission{assignment.submissionCount !== 1 ? 's' : ''}
+            </p>
+          )}
         </div>
-      )}
 
-      {error && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2rem' }}>
-          <AlertCircle size={26} style={{ color: 'var(--color-error)', marginBottom: '0.5rem' }} />
-          <p style={{ fontSize: '13.5px', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>{error}</p>
-          <button type="button" className="inst-btn-primary" onClick={loadData}><RefreshCw size={14} /> Retry</button>
+        <div className="inst-page-header-actions">
+          {assignment && (
+            <Button as={Link} to={`/instructor/assignments/${assignment.id}`} variant="secondary">
+              <Eye size={15} />
+              Assignment Brief
+            </Button>
+          )}
+          <Button as={Link} to="/instructor/grading" variant="ghost">
+            <ClipboardCheck size={15} />
+            All Grading Queue
+          </Button>
         </div>
-      )}
+      </div>
 
-      {!error && loading && <div className="inst-card" style={{ height: '180px', opacity: 0.65 }} />}
+      <Card compact className="inst-asg-filter-card">
+        <div className="inst-filter-bar">
+          <div className="inst-search-wrap">
+            <Search size={15} className="inst-search-icon" />
+            <Input
+              type="text"
+              placeholder="Search learner name or email..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="inst-search-input"
+              aria-label="Search submissions by learner"
+            />
+          </div>
 
-      {!error && !loading && submissions.length === 0 && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          <ClipboardList size={30} style={{ color: 'var(--color-text-muted)', marginBottom: '0.6rem' }} />
-          <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>No submissions found</div>
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>
-            Learner submissions for this assignment will appear here.
+          <Select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            aria-label="Filter by submission status"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="PENDING">Pending Review (All)</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="LATE">Late Submissions</option>
+            <option value="UNDER_REVIEW">Under Review</option>
+            <option value="RESUBMITTED">Resubmitted</option>
+            <option value="GRADED">Graded</option>
+            <option value="RESUBMISSION_REQUESTED">Resubmission Requested</option>
+          </Select>
+
+          <Select
+            value={publishedFilter}
+            onChange={(e) => setPublishedFilter(e.target.value)}
+            aria-label="Filter by result visibility"
+          >
+            <option value="ALL">All Results</option>
+            <option value="PUBLISHED">Result Published</option>
+            <option value="UNPUBLISHED">Result Unpublished</option>
+          </Select>
+
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort submissions">
+            <option value="submitted_desc">Submitted (Newest)</option>
+            <option value="submitted_asc">Submitted (Oldest)</option>
+            <option value="marks_desc">Highest Marks</option>
+            <option value="marks_asc">Lowest Marks</option>
+            <option value="learner_asc">Learner (A–Z)</option>
+          </Select>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+              Clear Filters
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {loading ? (
+        <Card className="inst-skeleton" style={{ height: '240px' }} />
+      ) : error ? (
+        <Card className="inst-empty-state">
+          <FormAlert variant="error">{error}</FormAlert>
+          <div style={{ marginTop: '1rem' }}>
+            <Button variant="secondary" onClick={loadSubmissions}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      ) : submissions.length === 0 ? (
+        <Card className="inst-empty-state">
+          <Users size={32} className="inst-empty-icon" />
+          <h3>{hasActiveFilters ? 'No matching submissions' : 'No submissions yet'}</h3>
+          <p className="inst-text-muted">
+            {hasActiveFilters
+              ? 'No learner submissions match the current filter selection.'
+              : 'Learner submissions will appear here as soon as learners upload or submit their work.'}
           </p>
-        </div>
-      )}
+          {hasActiveFilters && (
+            <div style={{ marginTop: '1rem' }}>
+              <Button variant="secondary" onClick={handleClearFilters}>
+                Clear Filters
+              </Button>
+            </div>
+          )}
+        </Card>
+      ) : (
+        <Card className="inst-asg-table-card">
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Learner</TableHeaderCell>
+                  <TableHeaderCell>Attempt</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Submitted</TableHeaderCell>
+                  <TableHeaderCell>Score</TableHeaderCell>
+                  <TableHeaderCell>Result Visibility</TableHeaderCell>
+                  <TableHeaderCell align="right">Action</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {paginated.items.map((sub) => {
+                  const isPending = ['SUBMITTED', 'LATE', 'UNDER_REVIEW', 'RESUBMITTED'].includes(
+                    sub.status
+                  );
+                  return (
+                    <TableRow key={sub.id}>
+                      <TableCell>
+                        <div className="inst-asg-cell-primary">
+                          {sub.learnerFirstName} {sub.learnerLastName}
+                        </div>
+                        <div className="inst-asg-cell-sub">{sub.learnerEmail}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="inst-asg-attempt-cell">
+                          <span>#{sub.attemptNumber}</span>
+                          {sub.isLate && <Badge variant="error">Late</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <AssignmentStatusBadge status={sub.status} type="submission" />
+                      </TableCell>
+                      <TableCell className="inst-asg-cell-sub">
+                        <span className="inst-asg-inline-date">
+                          <Calendar size={13} />
+                          {formatDateTime(sub.submittedAt)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {sub.marksAwarded !== null ? (
+                          <strong>
+                            {sub.marksAwarded} / {sub.maxMarks}
+                          </strong>
+                        ) : (
+                          <span className="inst-text-muted">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {sub.resultPublished ? (
+                          <Badge variant="success">
+                            <CheckCircle2 size={12} />
+                            Published
+                          </Badge>
+                        ) : (
+                          <Badge variant="neutral">Hidden</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell align="right">
+                        <TableActions>
+                          <Button
+                            as={Link}
+                            to={`/instructor/submissions/${sub.id}`}
+                            variant={isPending ? 'primary' : 'secondary'}
+                            size="sm"
+                          >
+                            {isPending ? 'Evaluate' : 'Review'}
+                          </Button>
+                        </TableActions>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
 
-      {!error && !loading && submissions.length > 0 && (
-        <div className="inst-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13.5px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-subtle)' }}>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Learner</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Submitted</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Attempt</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Status</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Score</th>
-                <th style={{ padding: '0.85rem 1rem', textAlign: 'right', fontSize: '12px', color: 'var(--color-text-muted)' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {submissions.map((s) => (
-                <tr key={s.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <div style={{ fontWeight: 600 }}>{s.learnerFirstName} {s.learnerLastName}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{s.learnerEmail}</div>
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
-                    {new Date(s.submittedAt).toLocaleString()}
-                    {s.isLate && <span className="inst-badge inst-badge-error" style={{ marginLeft: '0.4rem' }}>Late</span>}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}><span className="inst-mono-id">#{s.attemptNumber}</span></td>
-                  <td style={{ padding: '0.85rem 1rem' }}><AssignmentStatusBadge status={s.status} type="submission" /></td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    {s.marksAwarded !== null ? `${s.marksAwarded} / ${s.maxMarks}` : '—'}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                    <Link to={`/instructor/submissions/${s.id}`} className="inst-btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '12.5px' }}>
-                      Evaluate <ArrowRight size={13} />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+          {paginated.totalPages > 1 && (
+            <div className="inst-table-pagination">
+              <span>
+                Showing page {paginated.safePage} of {paginated.totalPages} ({submissions.length}{' '}
+                submission{submissions.length !== 1 ? 's' : ''})
+              </span>
+              <div className="inst-pagination-controls">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginated.safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginated.safePage >= paginated.totalPages}
+                  onClick={() => setPage((p) => Math.min(paginated.totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
       )}
     </div>
   );

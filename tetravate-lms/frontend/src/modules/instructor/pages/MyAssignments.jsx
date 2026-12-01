@@ -1,291 +1,573 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Plus,
-  Search,
-  FileText,
+  Archive,
   Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  Edit3,
   Eye,
-  EyeOff,
-  Edit2,
+  FileText,
+  Globe,
+  Plus,
+  RotateCcw,
+  Search,
   Trash2,
-  AlertCircle,
-  RefreshCw,
-  ArrowRight,
+  Users,
   X,
 } from 'lucide-react';
 import { instructorApi } from '../services/instructorApi';
-import { AssignmentStatusBadge } from '../components/assignments/AssignmentStatusBadge';
 import { AssignmentFormModal } from '../components/assignments/AssignmentFormModal';
+import { AssignmentStatusBadge } from '../components/assignments/AssignmentStatusBadge';
+import { formatDateTime, paginateItems } from '../components/assignments/assignmentUtils';
+import {
+  Badge,
+  Button,
+  Card,
+  ConfirmDialog,
+  FormAlert,
+  IconButton,
+  Input,
+  Select,
+  Tooltip,
+} from '../components/shared/ui';
 
-const controlStyle = {
-  padding: '0.55rem 0.75rem',
-  borderRadius: '8px',
-  border: '1px solid var(--color-border)',
-  background: 'var(--color-bg-subtle)',
-  color: 'var(--color-text-primary)',
-  fontSize: '13.5px',
-};
+const PAGE_SIZE = 9;
 
 export function MyAssignments() {
   const [assignments, setAssignments] = useState([]);
-  const [summary, setSummary] = useState({ totalAssignments: 0, publishedAssignments: 0, totalSubmissions: 0, pendingEvaluations: 0 });
   const [courses, setCourses] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [actionError, setActionError] = useState('');
+  const [summary, setSummary] = useState({
+    totalAssignments: 0,
+    publishedAssignments: 0,
+    totalSubmissions: 0,
+    pendingEvaluations: 0,
+    evaluatedSubmissions: 0,
+    lateSubmissions: 0,
+  });
 
-  const [search, setSearch] = useState('');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [courseId, setCourseId] = useState('ALL');
   const [status, setStatus] = useState('ALL');
   const [dueFilter, setDueFilter] = useState('ALL');
   const [sort, setSort] = useState('created_desc');
+  const [page, setPage] = useState(1);
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [banner, setBanner] = useState(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const res = await instructorApi.getAssignments({ search, courseId, status, dueFilter, sort });
-    if (res.success && res.data) {
-      setAssignments(res.data.assignments || []);
-      setSummary(res.data.summary || {});
-      setCourses(res.data.courses || []);
-    } else {
-      setError(res.message || 'Failed to load assignments');
-    }
-    setLoading(false);
-  }, [search, courseId, status, dueFilter, sort]);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingAssignment, setEditingAssignment] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, courseId, status, dueFilter, sort]);
+
+  const fetchAssignments = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await instructorApi.getAssignments({
+        search: debouncedSearch,
+        courseId,
+        status,
+        dueFilter,
+        sort,
+      });
+      if (!res.success) {
+        setError(res.message || 'Unable to load assignments.');
+        setLoading(false);
+        return;
+      }
+      setAssignments(res.data?.assignments || []);
+      setCourses(res.data?.courses || []);
+      if (res.data?.summary) setSummary(res.data.summary);
+    } catch {
+      setError('Unable to load assignments right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, [debouncedSearch, courseId, status, dueFilter, sort]);
+
+  useEffect(() => {
+    fetchAssignments();
+  }, [fetchAssignments]);
 
   const handleSave = async (payload) => {
-    const res = editingItem
-      ? await instructorApi.updateAssignment(editingItem.id, payload)
-      : await instructorApi.createAssignment(payload);
+    if (editingAssignment?.id) {
+      const res = await instructorApi.updateAssignment(editingAssignment.id, payload);
+      if (res.success) {
+        setBanner({ variant: 'success', message: 'Assignment updated successfully.' });
+        await fetchAssignments();
+      }
+      return res;
+    }
+    const res = await instructorApi.createAssignment(payload);
     if (res.success) {
-      loadData();
+      setBanner({ variant: 'success', message: 'Assignment created as draft.' });
+      await fetchAssignments();
     }
     return res;
   };
 
-  const handleTogglePublish = async (item) => {
-    setActionError('');
-    const res = await instructorApi.toggleAssignmentPublish(item.id, !item.isPublished);
-    if (!res.success) {
-      setActionError(res.message || 'Failed to update publication status');
-      return;
+  const executeConfirmedAction = async () => {
+    if (!confirmState) return;
+    setActionLoading(true);
+    try {
+      if (confirmState.type === 'publish') {
+        const res = await instructorApi.toggleAssignmentPublish(
+          confirmState.assignment.id,
+          confirmState.nextPublished
+        );
+        if (!res.success) {
+          setBanner({ variant: 'error', message: res.message || 'Failed to update publication status.' });
+        } else {
+          setBanner({
+            variant: 'success',
+            message: confirmState.nextPublished
+              ? `"${confirmState.assignment.title}" is now published to learners.`
+              : `"${confirmState.assignment.title}" moved to Draft.`,
+          });
+          await fetchAssignments();
+        }
+      } else if (confirmState.type === 'remove') {
+        const res = await instructorApi.deleteOrArchiveAssignment(confirmState.assignment.id);
+        if (!res.success) {
+          setBanner({ variant: 'error', message: res.message || 'Failed to remove assignment.' });
+        } else {
+          const archived = res.data?.action === 'ARCHIVED';
+          setBanner({
+            variant: 'success',
+            message: archived
+              ? `"${confirmState.assignment.title}" has submissions and was archived.`
+              : `"${confirmState.assignment.title}" was deleted.`,
+          });
+          await fetchAssignments();
+        }
+      }
+    } catch {
+      setBanner({ variant: 'error', message: 'Action failed due to a network or server error.' });
+    } finally {
+      setActionLoading(false);
+      setConfirmState(null);
     }
-    loadData();
   };
 
-  const handleDeleteOrArchive = async (item) => {
-    setActionError('');
-    const res = await instructorApi.deleteOrArchiveAssignment(item.id);
-    if (!res.success) {
-      setActionError(res.message || 'Failed to delete assignment');
-      return;
-    }
-    loadData();
+  const hasActiveFilters = Boolean(
+    searchInput.trim() ||
+      courseId !== 'ALL' ||
+      status !== 'ALL' ||
+      dueFilter !== 'ALL' ||
+      sort !== 'created_desc'
+  );
+
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setCourseId('ALL');
+    setStatus('ALL');
+    setDueFilter('ALL');
+    setSort('created_desc');
+    setPage(1);
   };
 
-  const hasFilters = Boolean(search.trim()) || courseId !== 'ALL' || status !== 'ALL' || dueFilter !== 'ALL';
+  const paginated = useMemo(() => paginateItems(assignments, page, PAGE_SIZE), [assignments, page]);
+
+  const kpiCards = [
+    { label: 'Total Assignments', value: summary.totalAssignments, icon: FileText, tone: 'accent' },
+    { label: 'Published', value: summary.publishedAssignments, icon: CheckCircle2, tone: 'success' },
+    {
+      label: 'Pending Evaluation',
+      value: summary.pendingEvaluations,
+      icon: Clock,
+      tone: summary.pendingEvaluations > 0 ? 'warning' : 'neutral',
+    },
+    { label: 'Evaluated', value: summary.evaluatedSubmissions, icon: ClipboardCheck, tone: 'info' },
+    {
+      label: 'Late Submissions',
+      value: summary.lateSubmissions,
+      icon: Users,
+      tone: summary.lateSubmissions > 0 ? 'error' : 'neutral',
+    },
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Top Action + Summary */}
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div style={{ fontSize: '13.5px', color: 'var(--color-text-muted)' }}>
-          Create, publish, and manage assignments for your courses.
-        </div>
-        <button
-          type="button"
-          className="inst-btn-primary"
-          onClick={() => {
-            setEditingItem(null);
-            setModalOpen(true);
-          }}
-        >
-          <Plus size={15} /> Create Assignment
-        </button>
-      </div>
-
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem' }}>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Total Assignments</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '26px', fontWeight: 700, marginTop: '0.25rem' }}>
-            {summary.totalAssignments || 0}
-          </div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Published</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '26px', fontWeight: 700, color: 'var(--color-success)', marginTop: '0.25rem' }}>
-            {summary.publishedAssignments || 0}
-          </div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Total Submissions</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '26px', fontWeight: 700, color: 'var(--color-primary)', marginTop: '0.25rem' }}>
-            {summary.totalSubmissions || 0}
-          </div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Pending Evaluations</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '26px', fontWeight: 700, color: 'var(--color-warning)', marginTop: '0.25rem' }}>
-            {summary.pendingEvaluations || 0}
-          </div>
-        </div>
-      </div>
-
-      {actionError && (
-        <div className="inst-card" style={{ background: 'var(--color-error-soft)', color: 'var(--color-error)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <AlertCircle size={16} /> <span style={{ fontSize: '13.5px' }}>{actionError}</span>
-        </div>
-      )}
-
-      {/* Filters */}
-      <div className="inst-card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem', alignItems: 'center' }}>
-        <div style={{ position: 'relative', flex: '1 1 200px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search assignments..."
-            style={{ ...controlStyle, width: '100%', paddingLeft: '2.25rem' }}
-          />
-        </div>
-
-        <select value={courseId} onChange={(e) => setCourseId(e.target.value)} style={controlStyle}>
-          <option value="ALL">All Courses</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </select>
-
-        <select value={status} onChange={(e) => setStatus(e.target.value)} style={controlStyle}>
-          <option value="ALL">All Statuses</option>
-          <option value="PUBLISHED">Published</option>
-          <option value="DRAFT">Draft</option>
-          <option value="ARCHIVED">Archived</option>
-        </select>
-
-        <select value={dueFilter} onChange={(e) => setDueFilter(e.target.value)} style={controlStyle}>
-          <option value="ALL">All Due Dates</option>
-          <option value="UPCOMING">Upcoming</option>
-          <option value="PAST_DUE">Past Due</option>
-        </select>
-
-        <select value={sort} onChange={(e) => setSort(e.target.value)} style={controlStyle}>
-          <option value="created_desc">Newest Created</option>
-          <option value="created_asc">Oldest Created</option>
-          <option value="due_asc">Due Soonest</option>
-          <option value="due_desc">Due Latest</option>
-        </select>
-
-        {hasFilters && (
-          <button
-            type="button"
-            className="inst-btn-secondary"
-            onClick={() => {
-              setSearch('');
-              setCourseId('ALL');
-              setStatus('ALL');
-              setDueFilter('ALL');
-            }}
-          >
-            <X size={14} /> Clear
-          </button>
-        )}
-      </div>
-
-      {error && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2rem' }}>
-          <AlertCircle size={26} style={{ color: 'var(--color-error)', marginBottom: '0.5rem' }} />
-          <div style={{ fontWeight: 700, marginBottom: '0.35rem' }}>Unable to Load Assignments</div>
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>{error}</p>
-          <button type="button" className="inst-btn-primary" onClick={loadData}><RefreshCw size={14} /> Retry</button>
-        </div>
-      )}
-
-      {!error && loading && <div className="inst-card" style={{ height: '180px', opacity: 0.65 }} />}
-
-      {!error && !loading && assignments.length === 0 && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          <FileText size={30} style={{ color: 'var(--color-text-muted)', marginBottom: '0.6rem' }} />
-          <h3 style={{ fontSize: '16px', fontWeight: 700, marginBottom: '0.35rem' }}>
-            {hasFilters ? 'No assignments match your filters' : 'No assignments created yet'}
-          </h3>
-          <p style={{ fontSize: '13.5px', color: 'var(--color-text-muted)' }}>
-            {hasFilters ? 'Try clearing filters.' : 'Create your first assignment to start collecting submissions.'}
+    <div className="inst-page">
+      <div className="inst-asg-page-header">
+        <div>
+          <h1 className="inst-asg-heading">Assignments</h1>
+          <p className="inst-asg-subheading">
+            Author, publish, and manage assignment deliverables across your assigned courses.
           </p>
         </div>
-      )}
+        <div className="inst-page-header-actions">
+          <Button as={Link} to="/instructor/grading" variant="secondary">
+            <ClipboardCheck size={15} />
+            Grading Queue
+          </Button>
+          <Button
+            variant="primary"
+            onClick={() => setShowCreateModal(true)}
+            disabled={courses.length === 0}
+          >
+            <Plus size={15} />
+            Create Assignment
+          </Button>
+        </div>
+      </div>
 
-      {!error && !loading && assignments.length > 0 && (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '1rem' }}>
-          {assignments.map((a) => (
-            <div key={a.id} className="inst-card" style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: '0.9rem' }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                  <span className="inst-badge inst-badge-info">{a.courseTitle}</span>
-                  <AssignmentStatusBadge status={a.status} />
-                </div>
-                <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '16px', fontWeight: 700, marginBottom: '0.35rem' }}>
-                  {a.title}
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--color-text-body)' }}>
-                  {a.description || 'No description provided.'}
-                </p>
-              </div>
-
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '12px', color: 'var(--color-text-muted)', paddingTop: '0.7rem', borderTop: '1px solid var(--color-border)', marginBottom: '0.75rem' }}>
-                  <span>Max: <strong>{a.maxMarks}</strong></span>
-                  <span>Submissions: <strong>{a.submissionCount}</strong> ({a.pendingCount} pending)</span>
-                </div>
-                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', marginBottom: '0.85rem', display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-                  <Calendar size={13} /> Due: {new Date(a.dueDate).toLocaleString()}
-                </div>
-
-                <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-                  <Link to={`/instructor/assignments/${a.id}`} className="inst-btn-primary" style={{ flex: 1, justifyContent: 'center' }}>
-                    Details <ArrowRight size={14} />
-                  </Link>
-                  <Link to={`/instructor/assignments/${a.id}/submissions`} className="inst-btn-secondary">
-                    Submissions
-                  </Link>
-                  <button type="button" className="inst-icon-btn" onClick={() => handleTogglePublish(a)} title={a.isPublished ? 'Unpublish' : 'Publish'}>
-                    {a.isPublished ? <EyeOff size={14} /> : <Eye size={14} />}
-                  </button>
-                  <button
-                    type="button"
-                    className="inst-icon-btn"
-                    onClick={() => {
-                      setEditingItem(a);
-                      setModalOpen(true);
-                    }}
-                    title="Edit"
-                  >
-                    <Edit2 size={14} />
-                  </button>
-                  <button type="button" className="inst-icon-btn" onClick={() => handleDeleteOrArchive(a)} title="Delete / Archive" style={{ color: 'var(--color-error)' }}>
-                    <Trash2 size={14} />
-                  </button>
-                </div>
-              </div>
-            </div>
-          ))}
+      {banner && (
+        <div className="inst-asg-banner">
+          <FormAlert variant={banner.variant}>{banner.message}</FormAlert>
+          <IconButton aria-label="Dismiss notification" onClick={() => setBanner(null)}>
+            <X size={14} />
+          </IconButton>
         </div>
       )}
 
-      {modalOpen && (
+      <div className="inst-asg-kpi-grid">
+        {kpiCards.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Card key={item.label} compact className="inst-asg-kpi-card">
+              <div className="inst-asg-kpi-top">
+                <span className="inst-asg-kpi-label">{item.label}</span>
+                <span className={`inst-asg-kpi-icon tone-${item.tone}`}>
+                  <Icon size={15} />
+                </span>
+              </div>
+              <div className="inst-asg-kpi-value">{item.value}</div>
+            </Card>
+          );
+        })}
+      </div>
+
+      <Card compact className="inst-asg-filter-card">
+        <div className="inst-filter-bar">
+          <div className="inst-search-wrap">
+            <Search size={15} className="inst-search-icon" />
+            <Input
+              type="text"
+              placeholder="Search assignment or course..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="inst-search-input"
+              aria-label="Search assignments"
+            />
+          </div>
+
+          <Select
+            value={courseId}
+            onChange={(e) => setCourseId(e.target.value)}
+            aria-label="Filter by course"
+          >
+            <option value="ALL">All Courses</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            aria-label="Filter by status"
+          >
+            <option value="ALL">All Statuses</option>
+            <option value="PUBLISHED">Published</option>
+            <option value="DRAFT">Draft</option>
+            <option value="ARCHIVED">Archived</option>
+          </Select>
+
+          <Select
+            value={dueFilter}
+            onChange={(e) => setDueFilter(e.target.value)}
+            aria-label="Filter by due window"
+          >
+            <option value="ALL">All Due Dates</option>
+            <option value="UPCOMING">Upcoming</option>
+            <option value="PAST_DUE">Past Due</option>
+          </Select>
+
+          <Select
+            value={sort}
+            onChange={(e) => setSort(e.target.value)}
+            aria-label="Sort assignments"
+          >
+            <option value="created_desc">Newest First</option>
+            <option value="due_asc">Due Date (Earliest)</option>
+            <option value="due_desc">Due Date (Latest)</option>
+            <option value="title_asc">Title (A–Z)</option>
+            <option value="max_marks_desc">Highest Marks</option>
+          </Select>
+
+          {hasActiveFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+              Clear Filters
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {loading ? (
+        <div className="inst-asg-grid">
+          {[1, 2, 3].map((n) => (
+            <Card key={n} className="inst-skeleton" style={{ height: '215px' }} />
+          ))}
+        </div>
+      ) : error ? (
+        <Card className="inst-empty-state">
+          <FormAlert variant="error">{error}</FormAlert>
+          <div style={{ marginTop: '1rem' }}>
+            <Button variant="secondary" onClick={fetchAssignments}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      ) : assignments.length === 0 ? (
+        <Card className="inst-empty-state">
+          <FileText size={32} className="inst-empty-icon" />
+          <h3>{hasActiveFilters ? 'No matching assignments' : 'No assignments yet'}</h3>
+          <p className="inst-text-muted">
+            {hasActiveFilters
+              ? 'Try clearing or adjusting your active search and filters.'
+              : 'Create your first course assignment to start receiving learner submissions.'}
+          </p>
+          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
+            {hasActiveFilters ? (
+              <Button variant="secondary" onClick={handleClearFilters}>
+                Clear Filters
+              </Button>
+            ) : (
+              <Button
+                variant="primary"
+                onClick={() => setShowCreateModal(true)}
+                disabled={courses.length === 0}
+              >
+                <Plus size={15} />
+                Create Assignment
+              </Button>
+            )}
+          </div>
+        </Card>
+      ) : (
+        <>
+          <div className="inst-asg-grid">
+            {paginated.items.map((a) => {
+              const isPastDue = new Date(a.dueDate) < new Date();
+              const isArchived = a.status === 'ARCHIVED';
+              return (
+                <Card key={a.id} className="inst-asg-card">
+                  <div className="inst-asg-card-header">
+                    <span className="inst-asg-course-name" title={a.courseTitle}>
+                      {a.courseTitle}
+                    </span>
+                    <div className="inst-asg-badges">
+                      <AssignmentStatusBadge status={a.status} type="assignment" />
+                    </div>
+                  </div>
+
+                  <div className="inst-asg-card-body">
+                    <Link to={`/instructor/assignments/${a.id}`} className="inst-asg-card-title">
+                      {a.title}
+                    </Link>
+                    <p className="inst-asg-card-desc">
+                      {a.description || 'No overview description provided.'}
+                    </p>
+                  </div>
+
+                  <div className="inst-asg-card-meta">
+                    <div className="inst-asg-meta-row">
+                      <span>
+                        Max Marks: <strong>{a.maxMarks}</strong>
+                      </span>
+                      <span className={isPastDue ? 'inst-asg-due-past' : ''}>
+                        <Calendar size={13} />
+                        {formatDateTime(a.dueDate)}
+                      </span>
+                    </div>
+                    <div className="inst-asg-meta-stats">
+                      <Badge variant="neutral">
+                        {a.submissionCount} submission{a.submissionCount !== 1 ? 's' : ''}
+                      </Badge>
+                      {a.pendingCount > 0 && (
+                        <Badge variant="warning">{a.pendingCount} pending review</Badge>
+                      )}
+                      {isPastDue && a.status === 'PUBLISHED' && (
+                        <Badge variant="error">Past Due</Badge>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="inst-asg-card-footer">
+                    <div className="inst-asg-card-links">
+                      <Button as={Link} to={`/instructor/assignments/${a.id}/submissions`} variant="secondary" size="sm">
+                        Submissions
+                      </Button>
+                      <Button as={Link} to={`/instructor/assignments/${a.id}`} variant="ghost" size="sm">
+                        <Eye size={14} />
+                        Details
+                      </Button>
+                    </div>
+
+                    <div className="inst-asg-card-actions">
+                      <Tooltip content="Edit assignment" placement="bottom">
+                        <IconButton aria-label="Edit assignment" onClick={() => setEditingAssignment(a)}>
+                          <Edit3 size={15} />
+                        </IconButton>
+                      </Tooltip>
+
+                      {isArchived ? (
+                        <Tooltip content="Restore to Draft" placement="bottom">
+                          <IconButton
+                            aria-label="Restore assignment to draft"
+                            onClick={() =>
+                              setConfirmState({
+                                type: 'publish',
+                                assignment: a,
+                                nextPublished: false,
+                                title: 'Restore Assignment to Draft',
+                                message: `Restore "${a.title}" from Archived back to Draft?`,
+                                details: 'You can review instructions and due dates before publishing again.',
+                                confirmLabel: 'Restore to Draft',
+                                variant: 'primary',
+                              })
+                            }
+                          >
+                            <RotateCcw size={15} />
+                          </IconButton>
+                        </Tooltip>
+                      ) : (
+                        <Tooltip content={a.isPublished ? 'Move to Draft' : 'Publish Assignment'} placement="bottom">
+                          <IconButton
+                            aria-label={a.isPublished ? 'Unpublish assignment' : 'Publish assignment'}
+                            onClick={() =>
+                              setConfirmState({
+                                type: 'publish',
+                                assignment: a,
+                                nextPublished: !a.isPublished,
+                                title: a.isPublished ? 'Move Assignment to Draft' : 'Publish Assignment',
+                                message: a.isPublished
+                                  ? `Move "${a.title}" back to Draft?`
+                                  : `Publish "${a.title}" to enrolled learners?`,
+                                details: a.isPublished
+                                  ? 'Existing learner submissions stay preserved, and you can re-publish anytime.'
+                                  : 'Learners in this course will see the instructions, marks, and due date.',
+                                confirmLabel: a.isPublished ? 'Move to Draft' : 'Publish',
+                                variant: 'primary',
+                              })
+                            }
+                          >
+                            <Globe size={15} />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+
+                      <Tooltip
+                        content={a.submissionCount > 0 ? 'Archive Assignment' : 'Delete Assignment'}
+                        placement="bottom"
+                      >
+                        <IconButton
+                          aria-label={a.submissionCount > 0 ? 'Archive assignment' : 'Delete assignment'}
+                          className="danger"
+                          onClick={() =>
+                            setConfirmState({
+                              type: 'remove',
+                              assignment: a,
+                              title: a.submissionCount > 0 ? 'Archive Assignment' : 'Delete Assignment',
+                              message:
+                                a.submissionCount > 0
+                                  ? `Archive "${a.title}"?`
+                                  : `Delete "${a.title}" permanently?`,
+                              details:
+                                a.submissionCount > 0
+                                  ? `This assignment has ${a.submissionCount} learner submission(s), so it will be archived safely instead of permanently deleted.`
+                                  : 'No submissions exist yet. This action cannot be undone.',
+                              confirmLabel: a.submissionCount > 0 ? 'Archive' : 'Delete',
+                              variant: 'destructive',
+                            })
+                          }
+                        >
+                          {a.submissionCount > 0 ? <Archive size={15} /> : <Trash2 size={15} />}
+                        </IconButton>
+                      </Tooltip>
+                    </div>
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+
+          {paginated.totalPages > 1 && (
+            <div className="inst-table-pagination">
+              <span>
+                Showing page {paginated.safePage} of {paginated.totalPages} ({assignments.length}{' '}
+                assignment{assignments.length !== 1 ? 's' : ''})
+              </span>
+              <div className="inst-pagination-controls">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginated.safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginated.safePage >= paginated.totalPages}
+                  onClick={() => setPage((p) => Math.min(paginated.totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </>
+      )}
+
+      {showCreateModal && (
         <AssignmentFormModal
           courses={courses}
-          initialData={editingItem}
-          onClose={() => setModalOpen(false)}
+          onClose={() => setShowCreateModal(false)}
           onSave={handleSave}
+        />
+      )}
+
+      {editingAssignment && (
+        <AssignmentFormModal
+          courses={courses}
+          initialData={editingAssignment}
+          onClose={() => setEditingAssignment(null)}
+          onSave={handleSave}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmDialog
+          open
+          title={confirmState.title}
+          message={confirmState.message}
+          details={confirmState.details}
+          confirmLabel={confirmState.confirmLabel}
+          variant={confirmState.variant}
+          loading={actionLoading}
+          onConfirm={executeConfirmedAction}
+          onCancel={() => setConfirmState(null)}
         />
       )}
     </div>

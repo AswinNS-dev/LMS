@@ -57,7 +57,7 @@ export const assessmentModel = {
     let idx = 3;
 
     if (search && search.trim()) {
-      conditions.push(`q.title ILIKE $${idx}`);
+      conditions.push(`(q.title ILIKE $${idx} OR c.title ILIKE $${idx})`);
       params.push(`%${search.trim()}%`);
       idx += 1;
     }
@@ -72,7 +72,14 @@ export const assessmentModel = {
       idx += 1;
     }
 
-    const orderBy = sort === 'created_asc' ? 'q.created_at ASC' : 'q.created_at DESC';
+    const sortMap = {
+      created_desc: 'q.created_at DESC',
+      created_asc: 'q.created_at ASC',
+      title_asc: 'LOWER(q.title) ASC, q.created_at DESC',
+      marks_desc: 'q.total_marks DESC, q.created_at DESC',
+      attempts_desc: '"attemptCount" DESC, q.created_at DESC',
+    };
+    const orderBy = sortMap[sort] || sortMap.created_desc;
 
     const sql = `
       SELECT
@@ -93,7 +100,8 @@ export const assessmentModel = {
         q.updated_at AS "updatedAt",
         (SELECT COUNT(*) FROM quiz_questions qq WHERE qq.quiz_id = q.id) AS "questionCount",
         (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id) AS "attemptCount",
-        (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.status = 'PENDING_EVALUATION') AS "pendingEvaluations"
+        (SELECT COUNT(*) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.status = 'PENDING_EVALUATION') AS "pendingEvaluations",
+        (SELECT ROUND(AVG(qa.final_marks), 2) FROM quiz_attempts qa WHERE qa.quiz_id = q.id AND qa.status IN ('AUTO_GRADED', 'GRADED')) AS "averageScore"
       FROM quizzes q
       INNER JOIN courses c ON q.course_id = c.id
       WHERE ${conditions.join(' AND ')}
@@ -107,6 +115,7 @@ export const assessmentModel = {
       questionCount: parseInt(r.questionCount, 10) || 0,
       attemptCount: parseInt(r.attemptCount, 10) || 0,
       pendingEvaluations: parseInt(r.pendingEvaluations, 10) || 0,
+      averageScore: r.averageScore !== null ? Number(r.averageScore) : null,
     }));
   },
 
@@ -546,14 +555,28 @@ export const assessmentModel = {
   },
 
   // ─── Attempts, Grading & Results ────────────────────────────────────────────
-  async findAttempts({ instructorId, organizationId, quizId, status } = {}) {
+  async findAttempts({
+    instructorId,
+    organizationId,
+    quizId,
+    courseId,
+    status,
+    publishedFilter,
+    search,
+    sort,
+  } = {}) {
     const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 'qa.organization_id = $2'];
     const params = [instructorId, organizationId];
     let idx = 3;
 
-    if (quizId) {
+    if (quizId && quizId !== 'ALL') {
       conditions.push(`qa.quiz_id = $${idx}`);
       params.push(quizId);
+      idx += 1;
+    }
+    if (courseId && courseId !== 'ALL') {
+      conditions.push(`qa.course_id = $${idx}`);
+      params.push(courseId);
       idx += 1;
     }
     if (status && status !== 'ALL') {
@@ -561,6 +584,28 @@ export const assessmentModel = {
       params.push(status);
       idx += 1;
     }
+    if (publishedFilter === 'PUBLISHED') {
+      conditions.push('qa.result_published = TRUE');
+    } else if (publishedFilter === 'UNPUBLISHED') {
+      conditions.push('qa.result_published = FALSE');
+    }
+    if (search && search.trim()) {
+      conditions.push(
+        `(CONCAT(u.first_name, ' ', u.last_name) ILIKE $${idx} OR u.email ILIKE $${idx} OR q.title ILIKE $${idx} OR c.title ILIKE $${idx})`
+      );
+      params.push(`%${search.trim()}%`);
+      idx += 1;
+    }
+
+    const sortMap = {
+      started_desc: 'qa.started_at DESC',
+      started_asc: 'qa.started_at ASC',
+      submitted_desc: 'qa.submitted_at DESC NULLS LAST, qa.started_at DESC',
+      score_desc: 'qa.final_marks DESC, qa.started_at DESC',
+      score_asc: 'qa.final_marks ASC, qa.started_at DESC',
+      learner_asc: 'LOWER(u.first_name) ASC, LOWER(u.last_name) ASC, qa.started_at DESC',
+    };
+    const orderBy = sortMap[sort] || sortMap.started_desc;
 
     const res = await query(
       `SELECT
@@ -571,20 +616,23 @@ export const assessmentModel = {
          u.last_name AS "learnerLastName", u.email AS "learnerEmail",
          qa.attempt_number AS "attemptNumber", qa.status,
          qa.started_at AS "startedAt", qa.submitted_at AS "submittedAt",
+         EXTRACT(EPOCH FROM (qa.submitted_at - qa.started_at)) AS "durationSeconds",
          qa.auto_marks AS "autoMarks", qa.manual_marks AS "manualMarks",
-         qa.final_marks AS "finalMarks", qa.result_published AS "resultPublished"
+         qa.final_marks AS "finalMarks", qa.result_published AS "resultPublished",
+         qa.published_at AS "publishedAt"
        FROM quiz_attempts qa
        INNER JOIN quizzes q ON qa.quiz_id = q.id
        INNER JOIN courses c ON qa.course_id = c.id
        INNER JOIN users u ON qa.learner_id = u.id
        WHERE ${conditions.join(' AND ')}
-       ORDER BY qa.started_at DESC`,
+       ORDER BY ${orderBy}`,
       params
     );
     return res.rows.map((r) => ({
       ...r,
       totalMarks: Number(r.totalMarks),
       passingPercentage: Number(r.passingPercentage),
+      durationSeconds: r.durationSeconds !== null ? Math.max(0, Math.round(Number(r.durationSeconds))) : null,
       autoMarks: Number(r.autoMarks),
       manualMarks: Number(r.manualMarks),
       finalMarks: Number(r.finalMarks),
@@ -602,8 +650,10 @@ export const assessmentModel = {
          u.last_name AS "learnerLastName", u.email AS "learnerEmail",
          qa.attempt_number AS "attemptNumber", qa.status,
          qa.started_at AS "startedAt", qa.submitted_at AS "submittedAt",
+         EXTRACT(EPOCH FROM (qa.submitted_at - qa.started_at)) AS "durationSeconds",
          qa.auto_marks AS "autoMarks", qa.manual_marks AS "manualMarks",
-         qa.final_marks AS "finalMarks", qa.result_published AS "resultPublished"
+         qa.final_marks AS "finalMarks", qa.result_published AS "resultPublished",
+         qa.published_at AS "publishedAt"
        FROM quiz_attempts qa
        INNER JOIN quizzes q ON qa.quiz_id = q.id
        INNER JOIN courses c ON qa.course_id = c.id
@@ -617,6 +667,7 @@ export const assessmentModel = {
       ...r,
       totalMarks: Number(r.totalMarks),
       passingPercentage: Number(r.passingPercentage),
+      durationSeconds: r.durationSeconds !== null ? Math.max(0, Math.round(Number(r.durationSeconds))) : null,
       autoMarks: Number(r.autoMarks),
       manualMarks: Number(r.manualMarks),
       finalMarks: Number(r.finalMarks),
@@ -673,10 +724,12 @@ export const assessmentModel = {
     organizationId,
     evaluatorId,
     questionScores,
+    autoMarks,
     manualMarks,
     finalMarks,
+    attemptStatus = 'GRADED',
     feedback,
-    publishResult,
+    resultPublished = null,
   }) {
     const client = await pool.connect();
     try {
@@ -701,7 +754,7 @@ export const assessmentModel = {
            (attempt_id, quiz_id, course_id, organization_id, evaluator_id,
             question_scores, manual_marks, final_marks, feedback, action, is_latest)
          VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, 'GRADED', TRUE)
-         RETURNING id, manual_marks AS "manualMarks", final_marks AS "finalMarks", feedback, evaluated_at AS "evaluatedAt"`,
+         RETURNING id, manual_marks AS "manualMarks", final_marks AS "finalMarks", feedback, action, is_latest AS "isLatest", evaluated_at AS "evaluatedAt"`,
         [
           attemptId,
           quizId,
@@ -715,20 +768,38 @@ export const assessmentModel = {
         ]
       );
 
-      await client.query(
-        `UPDATE quiz_attempts
-         SET manual_marks = $1,
-             final_marks = $2,
-             status = 'GRADED',
-             result_published = COALESCE($3, result_published),
-             published_at = CASE WHEN $3 = TRUE THEN NOW() ELSE published_at END,
-             updated_at = NOW()
-         WHERE id = $4 AND organization_id = $5`,
-        [manualMarks, finalMarks, typeof publishResult === 'boolean' ? publishResult : null, attemptId, organizationId]
-      );
+      if (resultPublished === null) {
+        await client.query(
+          `UPDATE quiz_attempts
+           SET auto_marks = $1,
+               manual_marks = $2,
+               final_marks = $3,
+               status = $4,
+               updated_at = NOW()
+           WHERE id = $5 AND organization_id = $6`,
+          [autoMarks, manualMarks, finalMarks, attemptStatus, attemptId, organizationId]
+        );
+      } else {
+        await client.query(
+          `UPDATE quiz_attempts
+           SET auto_marks = $1,
+               manual_marks = $2,
+               final_marks = $3,
+               status = $4,
+               result_published = $5,
+               published_at = CASE WHEN $5 = TRUE THEN COALESCE(published_at, NOW()) ELSE NULL END,
+               updated_at = NOW()
+           WHERE id = $6 AND organization_id = $7`,
+          [autoMarks, manualMarks, finalMarks, attemptStatus, resultPublished, attemptId, organizationId]
+        );
+      }
 
       await client.query('COMMIT');
-      return evRes.rows[0];
+      return {
+        ...evRes.rows[0],
+        manualMarks: Number(evRes.rows[0].manualMarks),
+        finalMarks: Number(evRes.rows[0].finalMarks),
+      };
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;
@@ -737,15 +808,78 @@ export const assessmentModel = {
     }
   },
 
-  async publishAttemptResult(attemptId, organizationId) {
-    const res = await query(
-      `UPDATE quiz_attempts
-       SET result_published = TRUE, published_at = NOW(), updated_at = NOW()
-       WHERE id = $1 AND organization_id = $2
-       RETURNING id, result_published AS "resultPublished", published_at AS "publishedAt"`,
-      [attemptId, organizationId]
-    );
-    return res.rows[0] || null;
+  async publishAttemptResult(attemptId, organizationId, { evaluatorId = null, resultPublished = true } = {}) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const existingRes = await client.query(
+        `SELECT id, quiz_id AS "quizId", course_id AS "courseId",
+                manual_marks AS "manualMarks", final_marks AS "finalMarks",
+                result_published AS "resultPublished"
+         FROM quiz_attempts
+         WHERE id = $1 AND organization_id = $2
+         FOR UPDATE`,
+        [attemptId, organizationId]
+      );
+      const existing = existingRes.rows[0];
+      if (!existing) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const updateRes = await client.query(
+        `UPDATE quiz_attempts
+         SET result_published = $3,
+             published_at = CASE WHEN $3 = TRUE THEN COALESCE(published_at, NOW()) ELSE NULL END,
+             updated_at = NOW()
+         WHERE id = $1 AND organization_id = $2
+         RETURNING id, result_published AS "resultPublished", published_at AS "publishedAt"`,
+        [attemptId, organizationId, Boolean(resultPublished)]
+      );
+
+      if (resultPublished && !existing.resultPublished && evaluatorId) {
+        const latestRes = await client.query(
+          `SELECT question_scores AS "questionScores", feedback
+           FROM quiz_evaluations
+           WHERE attempt_id = $1 AND organization_id = $2 AND is_latest = TRUE
+           LIMIT 1`,
+          [attemptId, organizationId]
+        );
+        const latest = latestRes.rows[0];
+        await client.query(
+          `UPDATE quiz_evaluations
+           SET is_latest = FALSE
+           WHERE attempt_id = $1 AND organization_id = $2 AND is_latest = TRUE`,
+          [attemptId, organizationId]
+        );
+        await client.query(
+          `INSERT INTO quiz_evaluations
+             (attempt_id, quiz_id, course_id, organization_id, evaluator_id,
+              question_scores, manual_marks, final_marks, feedback, action, is_latest)
+           VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9, 'RESULT_PUBLISHED', TRUE)`,
+          [
+            attemptId,
+            existing.quizId,
+            existing.courseId,
+            organizationId,
+            evaluatorId,
+            JSON.stringify(latest?.questionScores || []),
+            Number(existing.manualMarks),
+            Number(existing.finalMarks),
+            latest?.feedback || '',
+          ]
+        );
+      }
+
+      await client.query('COMMIT');
+      return updateRes.rows[0] || null;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   },
 
   async getQuizQuestionAnalysis(quizId, organizationId) {
@@ -757,7 +891,9 @@ export const assessmentModel = {
          qq.marks,
          COUNT(qr.id) AS "responseCount",
          COUNT(qr.id) FILTER (WHERE qr.is_correct = TRUE) AS "correctCount",
-         COUNT(qr.id) FILTER (WHERE qr.is_correct = FALSE) AS "incorrectCount"
+         COUNT(qr.id) FILTER (WHERE qr.is_correct = FALSE) AS "incorrectCount",
+         COUNT(qr.id) FILTER (WHERE qr.requires_manual_grading = TRUE) AS "pendingCount",
+         ROUND(AVG(qr.marks_awarded), 2) AS "averageMarks"
        FROM quiz_questions qq
        LEFT JOIN quiz_responses qr
          ON qr.question_id = qq.id AND qr.organization_id = $2
@@ -770,16 +906,22 @@ export const assessmentModel = {
       const total = parseInt(r.responseCount, 10) || 0;
       const correct = parseInt(r.correctCount, 10) || 0;
       const incorrect = parseInt(r.incorrectCount, 10) || 0;
+      const pending = parseInt(r.pendingCount, 10) || 0;
+      const isDescriptive = r.questionType === 'DESCRIPTIVE';
       return {
         questionId: r.questionId,
         questionText: r.questionText,
         questionType: r.questionType,
         marks: Number(r.marks),
         responseCount: total,
-        correctCount: correct,
-        incorrectCount: incorrect,
-        correctPercentage: total > 0 ? Math.round((correct / total) * 10000) / 100 : null,
-        incorrectPercentage: total > 0 ? Math.round((incorrect / total) * 10000) / 100 : null,
+        correctCount: isDescriptive ? null : correct,
+        incorrectCount: isDescriptive ? null : incorrect,
+        pendingCount: isDescriptive ? pending : 0,
+        averageMarks: total > 0 && r.averageMarks !== null ? Number(r.averageMarks) : null,
+        correctPercentage:
+          !isDescriptive && total > 0 ? Math.round((correct / total) * 10000) / 100 : null,
+        incorrectPercentage:
+          !isDescriptive && total > 0 ? Math.round((incorrect / total) * 10000) / 100 : null,
       };
     });
   },

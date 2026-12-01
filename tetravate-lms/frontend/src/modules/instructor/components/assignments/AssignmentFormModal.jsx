@@ -1,15 +1,6 @@
 import React, { useState } from 'react';
-import { X, AlertCircle } from 'lucide-react';
-
-const inputStyle = {
-  width: '100%',
-  padding: '0.55rem 0.75rem',
-  borderRadius: '8px',
-  border: '1px solid var(--color-border)',
-  background: 'var(--color-bg-subtle)',
-  color: 'var(--color-text-primary)',
-  fontSize: '13.5px',
-};
+import { Button, FormAlert, FormField, Input, Modal, Select, Textarea } from '../shared/ui';
+import { isSafeHttpUrl, toLocalDateTimeInput } from './assignmentUtils';
 
 export function AssignmentFormModal({ courses = [], initialData = null, onClose, onSave }) {
   const isEdit = Boolean(initialData?.id);
@@ -18,9 +9,7 @@ export function AssignmentFormModal({ courses = [], initialData = null, onClose,
   const [description, setDescription] = useState(initialData?.description || '');
   const [instructions, setInstructions] = useState(initialData?.instructions || '');
   const [maxMarks, setMaxMarks] = useState(initialData?.maxMarks ?? 100);
-  const [dueDate, setDueDate] = useState(
-    initialData?.dueDate ? new Date(initialData.dueDate).toISOString().slice(0, 16) : ''
-  );
+  const [dueDate, setDueDate] = useState(toLocalDateTimeInput(initialData?.dueDate));
   const [attachmentUrl, setAttachmentUrl] = useState(initialData?.attachmentUrl || '');
   const [attachmentName, setAttachmentName] = useState(initialData?.attachmentName || '');
   const [error, setError] = useState('');
@@ -29,142 +18,186 @@ export function AssignmentFormModal({ courses = [], initialData = null, onClose,
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setSubmitting(true);
 
-    const res = await onSave({
-      ...(isEdit ? {} : { courseId }),
-      title,
-      description,
-      instructions,
-      maxMarks: Number(maxMarks),
-      dueDate,
-      attachmentUrl: attachmentUrl.trim() || null,
-      attachmentName: attachmentName.trim() || null,
-    });
-
-    setSubmitting(false);
-    if (!res.success) {
-      setError(res.message || 'Failed to save assignment');
+    if (!isEdit && !courseId) {
+      setError('Please select a course for this assignment.');
       return;
     }
-    onClose();
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setError('Assignment title is required.');
+      return;
+    }
+
+    const numericMarks = Number(maxMarks);
+    if (!Number.isFinite(numericMarks) || numericMarks <= 0) {
+      setError('Maximum marks must be a positive number.');
+      return;
+    }
+
+    const parsedDue = dueDate ? new Date(dueDate) : null;
+    if (!parsedDue || Number.isNaN(parsedDue.getTime())) {
+      setError('Please enter a valid due date and time.');
+      return;
+    }
+
+    const trimmedAttachmentUrl = attachmentUrl.trim();
+    if (trimmedAttachmentUrl && !isSafeHttpUrl(trimmedAttachmentUrl)) {
+      setError('Reference attachment URL must start with http:// or https://');
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await onSave({
+        ...(isEdit ? {} : { courseId }),
+        title: trimmedTitle,
+        description: description.trim(),
+        instructions: instructions.trim(),
+        maxMarks: numericMarks,
+        dueDate: parsedDue.toISOString(),
+        attachmentUrl: trimmedAttachmentUrl || null,
+        attachmentName: attachmentName.trim() || null,
+      });
+
+      if (!res?.success) {
+        setError(res?.message || 'Failed to save assignment.');
+        return;
+      }
+      onClose();
+    } catch {
+      setError('Unexpected error while saving assignment.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        background: 'rgba(15, 23, 42, 0.5)',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1rem',
-        zIndex: 60,
-      }}
+    <Modal
+      title={isEdit ? 'Edit Assignment' : 'Create Assignment'}
+      onClose={submitting ? undefined : onClose}
+      closeOnBackdrop={!submitting}
+      size="md"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
+            Cancel
+          </Button>
+          <Button type="submit" form="inst-assignment-form" variant="primary" loading={submitting}>
+            {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Assignment'}
+          </Button>
+        </>
+      }
     >
-      <div className="inst-card" style={{ maxWidth: '580px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 700 }}>
-            {isEdit ? 'Edit Assignment' : 'Create Assignment'}
-          </h3>
-          <button type="button" className="inst-icon-btn" onClick={onClose} aria-label="Close modal">
-            <X size={16} />
-          </button>
+      {error && (
+        <div style={{ marginBottom: '1rem' }}>
+          <FormAlert variant="error">{error}</FormAlert>
         </div>
+      )}
 
-        {error && (
-          <div
-            style={{
-              background: 'var(--color-error-soft)',
-              color: 'var(--color-error)',
-              padding: '0.65rem 0.85rem',
-              borderRadius: '8px',
-              fontSize: '13px',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              marginBottom: '1rem',
-            }}
-          >
-            <AlertCircle size={15} /> {error}
-          </div>
+      <form id="inst-assignment-form" onSubmit={handleSubmit} className="inst-asg-form">
+        {!isEdit ? (
+          <FormField label="Course" required>
+            <Select
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+              disabled={submitting}
+              required
+            >
+              <option value="">-- Select a course --</option>
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </Select>
+          </FormField>
+        ) : (
+          initialData?.courseTitle && (
+            <div className="inst-asg-course-readonly">
+              <span className="inst-asg-readonly-label">Course</span>
+              <span className="inst-asg-readonly-value">{initialData.courseTitle}</span>
+            </div>
+          )
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {!isEdit && (
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-                Course *
-              </label>
-              <select value={courseId} onChange={(e) => setCourseId(e.target.value)} required style={inputStyle}>
-                <option value="">-- Select a course --</option>
-                {courses.map((c) => (
-                  <option key={c.id} value={c.id}>{c.title}</option>
-                ))}
-              </select>
-            </div>
-          )}
+        <FormField label="Title" required>
+          <Input
+            type="text"
+            maxLength={255}
+            placeholder="e.g. REST API Security Lab"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            disabled={submitting}
+            required
+          />
+        </FormField>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-              Title *
-            </label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required style={inputStyle} />
-          </div>
+        <FormField label="Description">
+          <Textarea
+            rows={2}
+            placeholder="Brief overview for learners..."
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            disabled={submitting}
+          />
+        </FormField>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-              Description
-            </label>
-            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} style={inputStyle} />
-          </div>
+        <FormField label="Instructions" hint="Required before publishing to learners">
+          <Textarea
+            rows={3}
+            placeholder="Deliverables, grading expectations, and submission format..."
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+            disabled={submitting}
+          />
+        </FormField>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-              Instructions (required to publish)
-            </label>
-            <textarea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} style={inputStyle} />
-          </div>
+        <div className="inst-modal-grid-2">
+          <FormField label="Maximum Marks" required>
+            <Input
+              type="number"
+              min="1"
+              step="0.5"
+              value={maxMarks}
+              onChange={(e) => setMaxMarks(e.target.value)}
+              disabled={submitting}
+              required
+            />
+          </FormField>
+          <FormField label="Due Date" required>
+            <Input
+              type="datetime-local"
+              value={dueDate}
+              onChange={(e) => setDueDate(e.target.value)}
+              disabled={submitting}
+              required
+            />
+          </FormField>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-                Maximum Marks *
-              </label>
-              <input type="number" min="1" step="0.5" value={maxMarks} onChange={(e) => setMaxMarks(e.target.value)} required style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-                Due Date *
-              </label>
-              <input type="datetime-local" value={dueDate} onChange={(e) => setDueDate(e.target.value)} required style={inputStyle} />
-            </div>
-          </div>
-
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-                Reference Attachment URL (optional)
-              </label>
-              <input type="url" placeholder="https://..." value={attachmentUrl} onChange={(e) => setAttachmentUrl(e.target.value)} style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>
-                Attachment Label (optional)
-              </label>
-              <input type="text" placeholder="e.g. Rubric.pdf" value={attachmentName} onChange={(e) => setAttachmentName(e.target.value)} style={inputStyle} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <button type="button" className="inst-btn-secondary" onClick={onClose}>Cancel</button>
-            <button type="submit" className="inst-btn-primary" disabled={submitting}>
-              {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Create Assignment'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <div className="inst-modal-grid-2">
+          <FormField label="Reference Attachment URL" hint="Optional (http/https)">
+            <Input
+              type="url"
+              placeholder="https://..."
+              value={attachmentUrl}
+              onChange={(e) => setAttachmentUrl(e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+          <FormField label="Attachment Label" hint="Optional">
+            <Input
+              type="text"
+              placeholder="e.g. Grading Rubric.pdf"
+              value={attachmentName}
+              onChange={(e) => setAttachmentName(e.target.value)}
+              disabled={submitting}
+            />
+          </FormField>
+        </div>
+      </form>
+    </Modal>
   );
 }

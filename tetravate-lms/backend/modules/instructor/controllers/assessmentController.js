@@ -218,11 +218,12 @@ export const assessmentController = {
   // ─── Attempts, Grading & Results ────────────────────────────────────────────
   listQuizAttempts: async (req, res, next) => {
     try {
+      const { status, publishedFilter, search, sort } = req.query;
       const data = await assessmentService.listQuizAttempts(
         req.params.quizId,
         req.user.id,
         req.user.organizationId,
-        { status: req.query.status }
+        { status, publishedFilter, search, sort }
       );
       return sendResponse({ res, statusCode: 200, message: 'Quiz attempts retrieved', data });
     } catch (err) {
@@ -232,8 +233,14 @@ export const assessmentController = {
 
   listGradingQueue: async (req, res, next) => {
     try {
+      const { status, courseId, quizId, publishedFilter, search, sort } = req.query;
       const data = await assessmentService.listGradingQueue(req.user.id, req.user.organizationId, {
-        status: req.query.status,
+        status,
+        courseId,
+        quizId,
+        publishedFilter,
+        search,
+        sort,
       });
       return sendResponse({ res, statusCode: 200, message: 'Assessment grading queue retrieved', data });
     } catch (err) {
@@ -283,12 +290,20 @@ export const assessmentController = {
 
   publishAttemptResult: async (req, res, next) => {
     try {
+      const resultPublished =
+        typeof req.body?.resultPublished === 'boolean' ? req.body.resultPublished : true;
       const attempt = await assessmentService.publishAttemptResult(
         req.params.attemptId,
         req.user.id,
-        req.user.organizationId
+        req.user.organizationId,
+        { resultPublished }
       );
-      return sendResponse({ res, statusCode: 200, message: 'Attempt result published', data: { attempt } });
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: resultPublished ? 'Attempt result published' : 'Attempt result unpublished',
+        data: { attempt },
+      });
     } catch (err) {
       return next(err);
     }

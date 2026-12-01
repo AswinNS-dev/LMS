@@ -101,11 +101,12 @@ export const assignmentController = {
 
   listSubmissions: async (req, res, next) => {
     try {
+      const { status, publishedFilter, search, sort } = req.query;
       const data = await assignmentService.listAssignmentSubmissions(
         req.params.assignmentId,
         req.user.id,
         req.user.organizationId,
-        { status: req.query.status }
+        { status, publishedFilter, search, sort }
       );
       return sendResponse({ res, statusCode: 200, message: 'Assignment submissions retrieved', data });
     } catch (err) {
@@ -115,9 +116,14 @@ export const assignmentController = {
 
   listGradingQueue: async (req, res, next) => {
     try {
+      const { status, courseId, assignmentId, publishedFilter, search, sort } = req.query;
       const data = await assignmentService.listGradingQueue(req.user.id, req.user.organizationId, {
-        status: req.query.status,
-        courseId: req.query.courseId,
+        status,
+        courseId,
+        assignmentId,
+        publishedFilter,
+        search,
+        sort,
       });
       return sendResponse({ res, statusCode: 200, message: 'Grading queue retrieved', data });
     } catch (err) {
@@ -180,12 +186,20 @@ export const assignmentController = {
 
   publishResult: async (req, res, next) => {
     try {
+      const resultPublished =
+        typeof req.body?.resultPublished === 'boolean' ? req.body.resultPublished : true;
       const result = await assignmentService.publishSubmissionResult(
         req.params.submissionId,
         req.user.id,
-        req.user.organizationId
+        req.user.organizationId,
+        { resultPublished }
       );
-      return sendResponse({ res, statusCode: 200, message: 'Submission result published', data: { submission: result } });
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: resultPublished ? 'Submission result published' : 'Submission result unpublished',
+        data: { submission: result },
+      });
     } catch (err) {
       return next(err);
     }

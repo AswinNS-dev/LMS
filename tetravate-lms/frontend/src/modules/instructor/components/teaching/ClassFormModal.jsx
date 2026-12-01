@@ -1,15 +1,5 @@
 import React, { useState } from 'react';
-import { X, AlertCircle } from 'lucide-react';
-
-const inputStyle = {
-  width: '100%',
-  padding: '0.55rem 0.75rem',
-  borderRadius: '8px',
-  border: '1px solid var(--color-border)',
-  background: 'var(--color-bg-subtle)',
-  color: 'var(--color-text-primary)',
-  fontSize: '13.5px',
-};
+import { Modal, FormField, Input, Select, Textarea, FormAlert, Button } from '../shared/ui';
 
 function toLocalDate(iso) {
   if (!iso) return '';
@@ -71,93 +61,125 @@ export function ClassFormModal({ courses = [], initialData = null, onClose, onSa
   };
 
   return (
-    <div style={{ position: 'fixed', inset: 0, background: 'rgba(15, 23, 42, 0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '1rem', zIndex: 60 }}>
-      <div className="inst-card" style={{ maxWidth: '580px', width: '100%', maxHeight: '90vh', overflowY: 'auto' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
-          <h3 style={{ fontFamily: 'var(--font-heading)', fontSize: '18px', fontWeight: 700 }}>
-            {isEdit ? 'Edit Class Session' : 'Schedule New Class'}
-          </h3>
-          <button type="button" className="inst-icon-btn" onClick={onClose}><X size={16} /></button>
+    <Modal
+      title={isEdit ? 'Edit Class Session' : 'Schedule New Class'}
+      onClose={onClose}
+      size="md"
+      footer={
+        <>
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" form="inst-class-form" variant="primary" loading={submitting}>
+            {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Schedule Class'}
+          </Button>
+        </>
+      }
+    >
+      {error && (
+        <div style={{ marginBottom: '1rem' }}>
+          <FormAlert variant="error">{error}</FormAlert>
         </div>
+      )}
 
-        {error && (
-          <div style={{ background: 'var(--color-error-soft)', color: 'var(--color-error)', padding: '0.65rem 0.85rem', borderRadius: '8px', fontSize: '13px', display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '1rem' }}>
-            <AlertCircle size={15} /> {error}
-          </div>
+      <form
+        id="inst-class-form"
+        onSubmit={handleSubmit}
+        style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
+      >
+        {!isEdit && (
+          <FormField label="Course" required>
+            <Select value={courseId} onChange={(e) => setCourseId(e.target.value)} required>
+              <option value="">-- Select course --</option>
+              {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </Select>
+          </FormField>
         )}
 
-        <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '0.85rem' }}>
-          {!isEdit && (
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Course *</label>
-              <select value={courseId} onChange={(e) => setCourseId(e.target.value)} required style={inputStyle}>
-                <option value="">-- Select course --</option>
-                {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-              </select>
-            </div>
-          )}
+        <FormField label="Class Title" required>
+          <Input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required />
+        </FormField>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Class Title *</label>
-            <input type="text" value={title} onChange={(e) => setTitle(e.target.value)} required style={inputStyle} />
-          </div>
+        <div className="inst-modal-grid-2">
+          <FormField label="Start Date" required>
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                if (!endDate) setEndDate(e.target.value);
+              }}
+              required
+            />
+          </FormField>
+          <FormField label="Start Time" required>
+            <Input
+              type="time"
+              value={startTime}
+              onChange={(e) => setStartTime(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="End Date" required>
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => setEndDate(e.target.value)}
+              required
+            />
+          </FormField>
+          <FormField label="End Time" required>
+            <Input
+              type="time"
+              value={endTime}
+              onChange={(e) => setEndTime(e.target.value)}
+              required
+            />
+          </FormField>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))', gap: '0.65rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Start Date *</label>
-              <input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); if (!endDate) setEndDate(e.target.value); }} required style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Start Time *</label>
-              <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} required style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>End Date *</label>
-              <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} required style={inputStyle} />
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>End Time *</label>
-              <input type="time" value={endTime} onChange={(e) => setEndTime(e.target.value)} required style={inputStyle} />
-            </div>
-          </div>
+        <div className="inst-modal-grid-2">
+          <FormField label="Class Type" required>
+            <Select value={classType} onChange={(e) => setClassType(e.target.value)}>
+              <option value="ONLINE">Online</option>
+              <option value="OFFLINE">Offline / In-Person</option>
+            </Select>
+          </FormField>
+          <FormField label="Location / Room">
+            <Input
+              type="text"
+              placeholder="e.g. Room 204 or Virtual"
+              value={location}
+              onChange={(e) => setLocation(e.target.value)}
+            />
+          </FormField>
+        </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.75rem' }}>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Class Type *</label>
-              <select value={classType} onChange={(e) => setClassType(e.target.value)} style={inputStyle}>
-                <option value="ONLINE">Online</option>
-                <option value="OFFLINE">Offline / In-Person</option>
-              </select>
-            </div>
-            <div>
-              <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Location / Room</label>
-              <input type="text" placeholder="e.g. Room 204 or Virtual" value={location} onChange={(e) => setLocation(e.target.value)} style={inputStyle} />
-            </div>
-          </div>
+        <FormField label="Meeting Link (https://)">
+          <Input
+            type="url"
+            placeholder="https://meet.example.com/..."
+            value={meetingUrl}
+            onChange={(e) => setMeetingUrl(e.target.value)}
+          />
+        </FormField>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Meeting Link (https://)</label>
-            <input type="url" placeholder="https://meet.example.com/..." value={meetingUrl} onChange={(e) => setMeetingUrl(e.target.value)} style={inputStyle} />
-          </div>
+        <FormField label="Description">
+          <Textarea
+            rows={2}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </FormField>
 
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Description</label>
-            <textarea rows={2} value={description} onChange={(e) => setDescription(e.target.value)} style={inputStyle} />
-          </div>
-
-          <div>
-            <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, marginBottom: '0.3rem' }}>Meeting Instructions (optional)</label>
-            <textarea rows={2} value={instructions} onChange={(e) => setInstructions(e.target.value)} style={inputStyle} />
-          </div>
-
-          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.5rem', marginTop: '0.5rem' }}>
-            <button type="button" className="inst-btn-secondary" onClick={onClose}>Cancel</button>
-            <button type="submit" className="inst-btn-primary" disabled={submitting}>
-              {submitting ? 'Saving...' : isEdit ? 'Save Changes' : 'Schedule Class'}
-            </button>
-          </div>
-        </form>
-      </div>
-    </div>
+        <FormField label="Meeting Instructions" hint="Optional">
+          <Textarea
+            rows={2}
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+          />
+        </FormField>
+      </form>
+    </Modal>
   );
 }

@@ -1,6 +1,7 @@
 import React from 'react';
 import { RefreshCw, AlertCircle } from 'lucide-react';
 import { useInstructorDashboard } from '../hooks/useInstructorDashboard';
+import { Card, Button } from '../components/shared/ui';
 import { WelcomeSection } from '../components/dashboard/WelcomeSection';
 import { DashboardStats } from '../components/dashboard/DashboardStats';
 import { MyCoursesWidget } from '../components/dashboard/MyCoursesWidget';
@@ -14,16 +15,8 @@ export function Dashboard() {
 
   if (error) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-        <div
-          style={{
-            background: 'var(--color-bg-surface)',
-            border: '1px solid var(--color-error-soft)',
-            borderRadius: '12px',
-            padding: '2rem',
-            textAlign: 'center',
-          }}
-        >
+      <div className="inst-dash-stack">
+        <Card style={{ padding: '2.25rem 1.5rem', textAlign: 'center', borderColor: 'var(--color-error-soft)' }}>
           <div
             style={{
               width: '48px',
@@ -39,72 +32,53 @@ export function Dashboard() {
           >
             <AlertCircle size={24} />
           </div>
-          <h3
+          <h2
             style={{
-              fontSize: '16px',
+              fontFamily: 'var(--font-heading)',
+              fontSize: '17px',
               fontWeight: 700,
               color: 'var(--color-text-primary)',
               marginBottom: '0.4rem',
             }}
           >
             Unable to Load Dashboard
-          </h3>
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
+          </h2>
+          <p style={{ fontSize: '13.5px', color: 'var(--color-text-muted)', marginBottom: '1.25rem' }}>
             {error}
           </p>
-          <button
-            type="button"
-            className="inst-btn-primary"
-            onClick={refetch}
-            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', margin: '0 auto' }}
-          >
+          <Button variant="primary" onClick={refetch}>
             <RefreshCw size={15} />
             Retry
-          </button>
-        </div>
+          </Button>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Welcome */}
+    <div className="inst-dash-stack">
       <WelcomeSection />
 
-      {/* KPI Stats */}
       <DashboardStats kpis={data?.kpis} loading={loading} />
 
-      {/* Quick Actions */}
       <QuickActions />
 
-      {/* Two-column section: courses + activity */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
+      <div className="inst-dash-grid">
         <MyCoursesWidget courses={data?.courses} loading={loading} />
-        <RecentActivityWidget activity={data?.recentActivity} loading={loading} />
-      </div>
-
-      {/* Two-column section: evaluations + schedule */}
-      <div
-        style={{
-          display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-          gap: '1.25rem',
-        }}
-      >
         <PendingEvaluationsWidget
           evaluations={data?.pendingEvaluations}
-          available={data?.meta?.pendingEvaluationsAvailable}
+          totalPending={data?.kpis?.pendingEvaluations}
+          loading={loading}
         />
+      </div>
+
+      <div className="inst-dash-grid">
         <UpcomingClassesWidget
           classes={data?.upcomingClasses}
-          available={data?.meta?.upcomingClassesAvailable}
+          totalUpcoming={data?.kpis?.upcomingClasses}
+          loading={loading}
         />
+        <RecentActivityWidget activity={data?.recentActivity} loading={loading} />
       </div>
     </div>
   );

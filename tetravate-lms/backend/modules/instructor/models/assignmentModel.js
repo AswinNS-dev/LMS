@@ -51,7 +51,7 @@ export const assignmentModel = {
     let idx = 3;
 
     if (search && search.trim()) {
-      conditions.push(`a.title ILIKE $${idx}`);
+      conditions.push(`(a.title ILIKE $${idx} OR c.title ILIKE $${idx})`);
       params.push(`%${search.trim()}%`);
       idx += 1;
     }
@@ -79,6 +79,8 @@ export const assignmentModel = {
       created_asc: 'a.created_at ASC',
       due_asc: 'a.due_date ASC',
       due_desc: 'a.due_date DESC',
+      title_asc: 'LOWER(a.title) ASC, a.created_at DESC',
+      max_marks_desc: 'a.max_marks DESC, a.created_at DESC',
     };
     const orderBy = sortMap[sort] || sortMap.created_desc;
 
@@ -268,12 +270,21 @@ export const assignmentModel = {
   },
 
   // ─── Submissions ────────────────────────────────────────────────────────────
-  async findSubmissions({ instructorId, organizationId, assignmentId, status, courseId } = {}) {
+  async findSubmissions({
+    instructorId,
+    organizationId,
+    assignmentId,
+    status,
+    courseId,
+    publishedFilter,
+    search,
+    sort,
+  } = {}) {
     const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 's.organization_id = $2'];
     const params = [instructorId, organizationId];
     let idx = 3;
 
-    if (assignmentId) {
+    if (assignmentId && assignmentId !== 'ALL') {
       conditions.push(`s.assignment_id = $${idx}`);
       params.push(assignmentId);
       idx += 1;
@@ -287,15 +298,42 @@ export const assignmentModel = {
 
     if (status === 'PENDING') {
       conditions.push(`s.status IN ('SUBMITTED', 'LATE', 'UNDER_REVIEW', 'RESUBMITTED')`);
-    } else if (status === 'EVALUATED') {
+    } else if (status === 'EVALUATED' || status === 'GRADED') {
       conditions.push(`s.status = 'GRADED'`);
     } else if (status === 'LATE') {
       conditions.push('s.is_late = TRUE');
+    } else if (status === 'SUBMITTED') {
+      conditions.push(`s.status = 'SUBMITTED'`);
+    } else if (status === 'UNDER_REVIEW') {
+      conditions.push(`s.status = 'UNDER_REVIEW'`);
     } else if (status === 'RESUBMITTED') {
-      conditions.push(`(s.status = 'RESUBMITTED' OR s.attempt_number > 1)`);
+      conditions.push(`s.status = 'RESUBMITTED'`);
     } else if (status === 'RESUBMISSION_REQUESTED') {
       conditions.push(`s.status = 'RESUBMISSION_REQUESTED'`);
     }
+
+    if (publishedFilter === 'PUBLISHED') {
+      conditions.push('s.result_published = TRUE');
+    } else if (publishedFilter === 'UNPUBLISHED') {
+      conditions.push('s.result_published = FALSE');
+    }
+
+    if (search && search.trim()) {
+      conditions.push(
+        `(CONCAT(u.first_name, ' ', u.last_name) ILIKE $${idx} OR u.email ILIKE $${idx} OR a.title ILIKE $${idx} OR c.title ILIKE $${idx})`
+      );
+      params.push(`%${search.trim()}%`);
+      idx += 1;
+    }
+
+    const sortMap = {
+      submitted_desc: 's.submitted_at DESC',
+      submitted_asc: 's.submitted_at ASC',
+      marks_desc: 'ev.marks_awarded DESC NULLS LAST, s.submitted_at DESC',
+      marks_asc: 'ev.marks_awarded ASC NULLS LAST, s.submitted_at DESC',
+      learner_asc: 'LOWER(u.first_name) ASC, LOWER(u.last_name) ASC, s.submitted_at DESC',
+    };
+    const orderBy = sortMap[sort] || sortMap.submitted_desc;
 
     const sql = `
       SELECT
@@ -303,6 +341,7 @@ export const assignmentModel = {
         s.assignment_id AS "assignmentId",
         a.title AS "assignmentTitle",
         a.max_marks AS "maxMarks",
+        a.due_date AS "dueDate",
         s.course_id AS "courseId",
         c.title AS "courseTitle",
         s.learner_id AS "learnerId",
@@ -316,6 +355,8 @@ export const assignmentModel = {
         s.result_published AS "resultPublished",
         s.published_at AS "publishedAt",
         ev.marks_awarded AS "marksAwarded",
+        ev.feedback AS "latestFeedback",
+        ev.action AS "latestAction",
         ev.evaluated_at AS "evaluatedAt"
       FROM assignment_submissions s
       INNER JOIN assignments a ON s.assignment_id = a.id
@@ -324,7 +365,7 @@ export const assignmentModel = {
       LEFT JOIN assignment_evaluations ev
         ON ev.submission_id = s.id AND ev.is_latest = TRUE
       WHERE ${conditions.join(' AND ')}
-      ORDER BY s.submitted_at DESC
+      ORDER BY ${orderBy}
     `;
 
     const res = await query(sql, params);
@@ -387,20 +428,29 @@ export const assignmentModel = {
         c.id AS "courseId",
         c.title AS "courseTitle",
         s.id AS "submissionId",
+        s.attempt_number AS "attemptNumber",
         s.status AS "submissionStatus",
         s.is_late AS "isLate",
         s.submitted_at AS "submittedAt",
         s.result_published AS "resultPublished",
-        ev.marks_awarded AS "marksAwarded"
+        s.published_at AS "publishedAt",
+        ev.marks_awarded AS "marksAwarded",
+        ev.feedback
       FROM enrollments e
       INNER JOIN courses c ON e.course_id = c.id
-      INNER JOIN assignments a ON a.course_id = c.id AND a.organization_id = $3
-      LEFT JOIN assignment_submissions s
-        ON s.assignment_id = a.id AND s.learner_id = $1 AND s.organization_id = $3
+      INNER JOIN assignments a ON a.course_id = c.id AND a.organization_id = $3 AND a.status = 'PUBLISHED'
+      LEFT JOIN LATERAL (
+        SELECT sub.*
+        FROM assignment_submissions sub
+        WHERE sub.assignment_id = a.id AND sub.learner_id = $1 AND sub.organization_id = $3
+        ORDER BY sub.attempt_number DESC, sub.submitted_at DESC
+        LIMIT 1
+      ) s ON TRUE
       LEFT JOIN assignment_evaluations ev
         ON ev.submission_id = s.id AND ev.is_latest = TRUE
       WHERE e.user_id = $1
         AND e.organization_id = $3
+        AND e.status = 'ACTIVE'
         AND c.instructor_id = $2
         AND c.organization_id = $3
       ORDER BY a.due_date DESC
@@ -483,7 +533,7 @@ export const assignmentModel = {
           `UPDATE assignment_submissions
            SET status = $1,
                result_published = $2,
-               published_at = CASE WHEN $2 = TRUE THEN NOW() ELSE NULL END,
+               published_at = CASE WHEN $2 = TRUE THEN COALESCE(published_at, NOW()) ELSE NULL END,
                updated_at = NOW()
            WHERE id = $3 AND organization_id = $4`,
           [submissionStatus, resultPublished, submissionId, organizationId]
@@ -500,14 +550,75 @@ export const assignmentModel = {
     }
   },
 
-  async publishResult(submissionId, organizationId) {
-    const res = await query(
-      `UPDATE assignment_submissions
-       SET result_published = TRUE, published_at = NOW(), updated_at = NOW()
-       WHERE id = $1 AND organization_id = $2
-       RETURNING id, result_published AS "resultPublished", published_at AS "publishedAt"`,
-      [submissionId, organizationId]
-    );
-    return res.rows[0] || null;
+  async publishResult(submissionId, organizationId, { evaluatorId = null, resultPublished = true } = {}) {
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+
+      const existingRes = await client.query(
+        `SELECT id, assignment_id AS "assignmentId", course_id AS "courseId", result_published AS "resultPublished"
+         FROM assignment_submissions
+         WHERE id = $1 AND organization_id = $2
+         FOR UPDATE`,
+        [submissionId, organizationId]
+      );
+      const existing = existingRes.rows[0];
+      if (!existing) {
+        await client.query('ROLLBACK');
+        return null;
+      }
+
+      const updateRes = await client.query(
+        `UPDATE assignment_submissions
+         SET result_published = $3,
+             published_at = CASE WHEN $3 = TRUE THEN COALESCE(published_at, NOW()) ELSE NULL END,
+             updated_at = NOW()
+         WHERE id = $1 AND organization_id = $2
+         RETURNING id, result_published AS "resultPublished", published_at AS "publishedAt"`,
+        [submissionId, organizationId, Boolean(resultPublished)]
+      );
+
+      if (resultPublished && !existing.resultPublished && evaluatorId) {
+        const latestRes = await client.query(
+          `SELECT marks_awarded AS "marksAwarded", feedback
+           FROM assignment_evaluations
+           WHERE submission_id = $1 AND organization_id = $2 AND is_latest = TRUE
+           LIMIT 1`,
+          [submissionId, organizationId]
+        );
+        const latest = latestRes.rows[0];
+        if (latest) {
+          await client.query(
+            `UPDATE assignment_evaluations
+             SET is_latest = FALSE
+             WHERE submission_id = $1 AND organization_id = $2 AND is_latest = TRUE`,
+            [submissionId, organizationId]
+          );
+          await client.query(
+            `INSERT INTO assignment_evaluations
+               (submission_id, assignment_id, course_id, organization_id, evaluator_id,
+                marks_awarded, feedback, action, is_latest)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, 'RESULT_PUBLISHED', TRUE)`,
+            [
+              submissionId,
+              existing.assignmentId,
+              existing.courseId,
+              organizationId,
+              evaluatorId,
+              Number(latest.marksAwarded),
+              latest.feedback || '',
+            ]
+          );
+        }
+      }
+
+      await client.query('COMMIT');
+      return updateRes.rows[0] || null;
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
   },
 };

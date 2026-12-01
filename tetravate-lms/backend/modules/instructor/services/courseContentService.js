@@ -343,7 +343,10 @@ export const courseContentService = {
       title,
       resourceType,
       resourceUrl,
-      fileName: payload.fileName !== undefined ? payload.fileName : existing.fileName,
+      fileName:
+        payload.fileName !== undefined
+          ? String(payload.fileName || '').trim() || null
+          : existing.fileName,
       mimeType: payload.mimeType !== undefined ? payload.mimeType : existing.mimeType,
       fileSize: payload.fileSize !== undefined ? payload.fileSize : existing.fileSize,
       isPublished: payload.isPublished !== undefined ? payload.isPublished : existing.isPublished,
