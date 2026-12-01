@@ -32,6 +32,86 @@ export const learnerModel = {
     return result.rows[0] || null;
   },
 
+  // Instructor-authored curriculum lives in course_lessons, while the learner
+  // pages read lessons. Mirror only instructor lessons for courses the learner
+  // is enrolled in, using the learner-owned row so progress keeps its existing
+  // foreign keys. The marker lets us remove the mirror if the source is deleted.
+  async syncInstructorLessons(userId, organizationId) {
+    const marker = 'tetravate://instructor/course-lesson';
+    await query(
+      `INSERT INTO lessons
+         (id, module_id, course_id, organization_id, title, description,
+          content_type, content_url, content_text, estimated_minutes, position,
+          is_published, created_at, updated_at)
+       SELECT cl.id, cl.module_id, cl.course_id, cl.organization_id, cl.title, cl.description,
+              'TEXT', $3, cl.description, NULL, cl.sort_order + 1,
+              cl.is_published, cl.created_at, cl.updated_at
+       FROM course_lessons cl
+       INNER JOIN enrollments e
+         ON e.course_id = cl.course_id AND e.user_id = $1 AND e.organization_id = $2
+       WHERE cl.organization_id = $2
+       ON CONFLICT (id) DO UPDATE SET
+         module_id = EXCLUDED.module_id,
+         course_id = EXCLUDED.course_id,
+         title = EXCLUDED.title,
+         description = EXCLUDED.description,
+         position = EXCLUDED.position,
+         is_published = EXCLUDED.is_published,
+         updated_at = EXCLUDED.updated_at
+       WHERE lessons.content_url = $3`,
+      [userId, organizationId, marker]
+    );
+
+    await query(
+      `DELETE FROM lessons l
+       WHERE l.content_url = $2
+         AND l.organization_id = $1
+         AND NOT EXISTS (SELECT 1 FROM course_lessons cl WHERE cl.id = l.id)`,
+      [organizationId, marker]
+    );
+  },
+
+  async listAvailableCourses(userId, organizationId) {
+    const result = await query(
+      `SELECT
+         c.id,
+         c.title,
+         c.description,
+         c.category,
+         c.duration,
+         c.level,
+         c.status,
+         CONCAT(i.first_name, ' ', i.last_name) AS instructor,
+         (SELECT COUNT(*)::int FROM (
+            SELECT l.id FROM lessons l
+              WHERE l.course_id = c.id AND l.organization_id = c.organization_id
+                AND l.is_published = TRUE
+            UNION
+            SELECT cl.id FROM course_lessons cl
+              WHERE cl.course_id = c.id AND cl.organization_id = c.organization_id
+                AND cl.is_published = TRUE
+          ) course_lessons) AS "lessonCount",
+         ((SELECT COUNT(*) FROM assessments a
+             WHERE a.course_id = c.id AND a.organization_id = c.organization_id
+               AND a.status = 'PUBLISHED')
+          +
+          (SELECT COUNT(*) FROM quizzes q
+             WHERE q.course_id = c.id AND q.organization_id = c.organization_id
+               AND q.status = 'PUBLISHED'))::int AS "assessmentCount"
+       FROM courses c
+       LEFT JOIN users i ON i.id = c.instructor_id
+       WHERE c.organization_id = $2
+         AND c.status = 'PUBLISHED'
+         AND NOT EXISTS (
+           SELECT 1 FROM enrollments e
+           WHERE e.user_id = $1 AND e.course_id = c.id AND e.organization_id = $2
+         )
+       ORDER BY c.created_at DESC, c.title`,
+      [userId, organizationId]
+    );
+    return result.rows;
+  },
+
   async listEnrolledCourses(userId, organizationId) {
     const result = await query(
       `SELECT
@@ -92,7 +172,12 @@ export const learnerModel = {
        LEFT JOIN lesson_progress lp
          ON lp.lesson_id = l.id AND lp.user_id = $1 AND lp.organization_id = $2 AND lp.status = 'COMPLETED'
        WHERE l.organization_id = $2 AND l.is_published = TRUE AND lp.id IS NULL
-       ORDER BY l.course_id, m.position, l.position`,
+       ORDER BY l.course_id,
+         CASE WHEN EXISTS (
+           SELECT 1 FROM course_lessons cl
+           WHERE cl.course_id = l.course_id AND cl.organization_id = l.organization_id
+         ) THEN m.sort_order ELSE m.position END,
+         l.position`,
       [userId, organizationId]
     );
     return result.rows;
@@ -106,7 +191,11 @@ export const learnerModel = {
        LEFT JOIN lesson_progress lp
          ON lp.lesson_id = l.id AND lp.user_id = $2 AND lp.organization_id = $3 AND lp.status = 'COMPLETED'
        WHERE l.course_id = $1 AND l.organization_id = $3 AND l.is_published = TRUE AND lp.id IS NULL
-       ORDER BY m.position, l.position
+       ORDER BY CASE WHEN EXISTS (
+         SELECT 1 FROM course_lessons cl
+         WHERE cl.course_id = $1 AND cl.organization_id = $3
+       ) THEN m.sort_order ELSE m.position END,
+       l.position
        LIMIT 1`,
       [courseId, userId, organizationId]
     );
@@ -115,10 +204,17 @@ export const learnerModel = {
 
   async getCourseModules(courseId, organizationId) {
     const result = await query(
-      `SELECT id, title, description, position
+      `SELECT id, title, description,
+              CASE WHEN EXISTS (
+                SELECT 1 FROM course_lessons cl
+                WHERE cl.course_id = $1 AND cl.organization_id = $2
+              ) THEN sort_order + 1 ELSE position END AS position
        FROM course_modules
        WHERE course_id = $1 AND organization_id = $2
-       ORDER BY position, title`,
+       ORDER BY CASE WHEN EXISTS (
+         SELECT 1 FROM course_lessons cl
+         WHERE cl.course_id = $1 AND cl.organization_id = $2
+       ) THEN sort_order ELSE position END, title`,
       [courseId, organizationId]
     );
     return result.rows;
@@ -189,6 +285,34 @@ export const learnerModel = {
     return result.rows;
   },
 
+  // Instructor resources remain in their own table. Read them only for a
+  // lesson the learner has already been authorized to open, so the learner UI
+  // can show published handouts and links without duplicating or modifying them.
+  async listInstructorLessonResources(lessonId, courseId, organizationId) {
+    const result = await query(
+      `SELECT
+         id,
+         title,
+         CASE
+           WHEN resource_type = 'VIDEO' THEN 'VIDEO'
+           WHEN resource_type = 'EXTERNAL_URL' THEN 'LINK'
+           ELSE 'DOCUMENT'
+         END AS "resourceType",
+         resource_url AS url,
+         FALSE AS "isDownloadable"
+       FROM learning_resources
+       WHERE lesson_id = $1
+         AND course_id = $2
+         AND organization_id = $3
+         AND is_published = TRUE
+         AND resource_url IS NOT NULL
+         AND resource_url <> ''
+       ORDER BY sort_order, created_at`,
+      [lessonId, courseId, organizationId]
+    );
+    return result.rows;
+  },
+
   async listLessonSequence(courseId, userId, organizationId) {
     const result = await query(
       `SELECT
@@ -202,7 +326,11 @@ export const learnerModel = {
        LEFT JOIN lesson_progress lp
          ON lp.lesson_id = l.id AND lp.user_id = $2 AND lp.organization_id = $3
        WHERE l.course_id = $1 AND l.organization_id = $3 AND l.is_published = TRUE
-       ORDER BY m.position, l.position`,
+       ORDER BY CASE WHEN EXISTS (
+         SELECT 1 FROM course_lessons cl
+         WHERE cl.course_id = $1 AND cl.organization_id = $3
+       ) THEN m.sort_order ELSE m.position END,
+       l.position`,
       [courseId, userId, organizationId]
     );
     return result.rows;
@@ -302,9 +430,13 @@ export const learnerModel = {
 
   async countCourseAssessments(courseId, organizationId) {
     const result = await query(
-      `SELECT COUNT(*)::int AS total
-       FROM assessments
-       WHERE course_id = $1 AND organization_id = $2 AND status = 'PUBLISHED'`,
+      `SELECT (
+         (SELECT COUNT(*) FROM assessments
+            WHERE course_id = $1 AND organization_id = $2 AND status = 'PUBLISHED')
+         +
+         (SELECT COUNT(*) FROM quizzes
+            WHERE course_id = $1 AND organization_id = $2 AND status = 'PUBLISHED')
+       )::int AS total`,
       [courseId, organizationId]
     );
     return result.rows[0]?.total || 0;

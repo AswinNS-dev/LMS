@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   Award,
   Bell,
@@ -32,7 +32,10 @@ const ACCOUNT_NAV = [
 
 function NavItem({ item, onNavigate, collapsed, unreadCount }) {
   const Icon = item.icon;
+  const location = useLocation();
   const showBadge = item.badge && unreadCount > 0;
+  const quizSectionActive =
+    item.to === '/learner/assessments' && location.pathname.startsWith('/learner/quizzes');
 
   return (
     <li>
@@ -40,7 +43,9 @@ function NavItem({ item, onNavigate, collapsed, unreadCount }) {
         to={item.to}
         end={item.end}
         onClick={onNavigate}
-        className={({ isActive }) => 'lr-nav__link' + (isActive ? ' is-active' : '')}
+        className={({ isActive }) =>
+          'lr-nav__link' + (isActive || quizSectionActive ? ' is-active' : '')
+        }
         title={collapsed ? item.label : undefined}
       >
         <span className="lr-nav__icon" aria-hidden="true">

@@ -301,6 +301,7 @@ function buildMonthlyLessonHistory(rows, months = 6) {
 
 export const learnerService = {
   async listCourses(userId, organizationId) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const [rows, continueRows, lastRows] = await Promise.all([
       learnerModel.listEnrolledCourses(userId, organizationId),
       learnerModel.listContinueLessons(userId, organizationId),
@@ -312,11 +313,29 @@ export const learnerService = {
     return rows.map((row) => mapCourse(row, continueMap, lastMap));
   },
 
+  async listCourseCatalog(userId, organizationId) {
+    const rows = await learnerModel.listAvailableCourses(userId, organizationId);
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description || '',
+      category: row.category || 'General',
+      duration: row.duration || null,
+      level: row.level || null,
+      instructor: row.instructor || 'Instructor',
+      lessonCount: num(row.lessonCount),
+      assessmentCount: num(row.assessmentCount),
+      courseStatus: row.status,
+    }));
+  },
+
   async getCourse(userId, organizationId, courseId) {
     const enrollment = await learnerModel.findEnrollment(userId, courseId, organizationId);
     if (!enrollment) {
       throw httpError(403, 'COURSE_ACCESS_DENIED', 'You are not enrolled in this course.');
     }
+
+    await learnerModel.syncInstructorLessons(userId, organizationId);
 
     const [modules, lessons, assessmentCount, certificate, nextLesson, lastRows] = await Promise.all([
       learnerModel.getCourseModules(courseId, organizationId),
@@ -362,17 +381,23 @@ export const learnerService = {
   },
 
   async getLesson(userId, organizationId, lessonId) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
     if (!lesson) {
       throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');
     }
 
-    const [resources, sequence, modules, courseLessons] = await Promise.all([
+    const [resources, instructorResources, sequence, modules, courseLessons] = await Promise.all([
       learnerModel.listLessonResources(lessonId, organizationId),
+      learnerModel.listInstructorLessonResources(lessonId, lesson.courseId, organizationId),
       learnerModel.listLessonSequence(lesson.courseId, userId, organizationId),
       learnerModel.getCourseModules(lesson.courseId, organizationId),
       learnerModel.getCourseLessons(lesson.courseId, userId, organizationId),
     ]);
+    const resourceIds = new Set(resources.map((resource) => resource.id));
+    const allResources = resources.concat(
+      instructorResources.filter((resource) => !resourceIds.has(resource.id))
+    );
 
     await learnerModel.touchLessonProgress({
       userId,
@@ -404,7 +429,7 @@ export const learnerService = {
           title: lesson.courseTitle,
           modules: shapeCurriculum(modules, courseLessons),
         },
-        resources,
+        resources: allResources,
         isCompleted: lesson.progressStatus === 'COMPLETED',
         lastPositionSeconds: num(lesson.lastPositionSeconds),
         completedAt: lesson.completedAt || null,
@@ -420,6 +445,7 @@ export const learnerService = {
   },
 
   async completeLesson(userId, organizationId, lessonId) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
     if (!lesson) {
       throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');
@@ -453,6 +479,7 @@ export const learnerService = {
   },
 
   async saveLessonPosition(userId, organizationId, lessonId, positionSeconds) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
     if (!lesson) {
       throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');

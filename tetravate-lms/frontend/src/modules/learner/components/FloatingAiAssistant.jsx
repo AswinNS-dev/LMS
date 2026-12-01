@@ -74,6 +74,9 @@ function resolveRouteContext(pathname) {
   if (pathname.startsWith('/learner/recommendations')) {
     return { surface: 'recommendations', courseId: null, lessonId: null, assessmentId: null, label: 'Recommendation explanations' };
   }
+  if (pathname.startsWith('/learner/quizzes')) {
+    return { surface: 'assessment', courseId: null, lessonId: null, assessmentId: null, label: 'Course quiz · concepts only' };
+  }
   if (pathname.startsWith('/learner/assessments')) {
     return { surface: 'assessment', courseId: null, lessonId: null, assessmentId: null, label: 'Assessments · concepts only' };
   }

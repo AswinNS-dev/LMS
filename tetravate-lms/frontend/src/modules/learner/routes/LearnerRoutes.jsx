@@ -8,6 +8,7 @@ import { CourseDetailPage } from '../pages/CourseDetailPage';
 import { LearningSpacePage } from '../pages/LearningSpacePage';
 import { AssessmentsPage } from '../pages/AssessmentsPage';
 import { AssessmentDetailPage } from '../pages/AssessmentDetailPage';
+import { InstructorQuizPage } from '../pages/InstructorQuizPage';
 import { ProgressPage } from '../pages/ProgressPage';
 import { RecommendationsPage } from '../pages/RecommendationsPage';
 import { AiAssistantPage } from '../pages/AiAssistantPage';
@@ -34,6 +35,7 @@ export function LearnerRoutes() {
         <Route path="courses/:courseId/learn/:lessonId" element={<LearningSpacePage />} />
         <Route path="assessments" element={<AssessmentsPage />} />
         <Route path="assessments/:assessmentId" element={<AssessmentDetailPage />} />
+        <Route path="quizzes/:quizId" element={<InstructorQuizPage />} />
         <Route path="progress" element={<ProgressPage />} />
         <Route path="recommendations" element={<RecommendationsPage />} />
         <Route path="ai-assistant" element={<AiAssistantPage />} />

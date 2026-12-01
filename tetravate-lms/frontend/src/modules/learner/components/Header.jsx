@@ -9,6 +9,7 @@ function pageLabel(pathname) {
   if (pathname.includes('/learn/')) return 'Learning space';
   if (/^\/learner\/courses\/[^/]+$/.test(pathname)) return 'Course details';
   if (pathname.startsWith('/learner/courses')) return 'My Courses';
+  if (pathname.startsWith('/learner/quizzes/')) return 'Course quiz';
   if (pathname.startsWith('/learner/assessments/')) return 'Assessment';
   if (pathname.startsWith('/learner/assessments')) return 'Assessments';
   if (pathname.startsWith('/learner/recommendations')) return 'Recommendations';

@@ -1,9 +1,10 @@
 import React, { useMemo, useState } from 'react';
-import { BookOpen, Search, SlidersHorizontal } from 'lucide-react';
+import { AlertCircle, BookOpen, CheckCircle2, Search, SlidersHorizontal } from 'lucide-react';
 import { useLearnerResource } from '../hooks/useLearnerResource';
-import { learnerApi } from '../services/learnerApi';
+import { learnerApi, notifyBadgeChanged, unwrap } from '../services/learnerApi';
 import { PageHeader } from '../components/PageHeader';
 import { CourseCard } from '../components/CourseCard';
+import { CatalogCourseCard } from '../components/CatalogCourseCard';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 
 const FILTERS = [
@@ -30,11 +31,42 @@ export function CoursesPage() {
     () => learnerApi.getCourses(),
     []
   );
+  const {
+    data: catalogData,
+    loading: catalogLoading,
+    error: catalogError,
+    refetch: refetchCatalog,
+  } = useLearnerResource(() => learnerApi.getCourseCatalog(), []);
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('recent');
+  const [enrollingId, setEnrollingId] = useState('');
+  const [enrollMessage, setEnrollMessage] = useState('');
+  const [enrollError, setEnrollError] = useState('');
 
   const courses = data?.courses || [];
+  const catalogCourses = catalogData?.courses || [];
+
+  async function handleEnroll(course) {
+    setEnrollingId(course.id);
+    setEnrollError('');
+    setEnrollMessage('');
+    try {
+      const response = await learnerApi.enrollInCourse(course.id);
+      unwrap(response);
+      setEnrollMessage(
+        response?.message === 'Already enrolled in this course'
+          ? 'You are already enrolled in ' + course.title + '.'
+          : 'You are now enrolled in ' + course.title + '.'
+      );
+      await Promise.all([refetch(), refetchCatalog()]);
+      notifyBadgeChanged();
+    } catch (requestError) {
+      setEnrollError(requestError.message || 'The enrollment could not be completed.');
+    } finally {
+      setEnrollingId('');
+    }
+  }
 
   const counts = useMemo(() => ({
     all: courses.length,
@@ -74,13 +106,24 @@ export function CoursesPage() {
     return sorted;
   }, [courses, filter, query, sort]);
 
+  const filteredCatalog = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    if (!term) return catalogCourses;
+    return catalogCourses.filter((course) =>
+      [course.title, course.description, course.category, course.instructor]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(term))
+    );
+  }, [catalogCourses, query]);
+
   const hasFilters = query.trim() !== '' || filter !== 'all';
+  const showCatalog = filter === 'all' && !loading && !error;
 
   return (
     <div className="lr-page">
       <PageHeader
         title="My Courses"
-        description="Every course your organization has enrolled you in, with your progress and next lesson."
+        description="Your enrolled courses, progress and next lesson, plus published courses you can join."
         actions={<span className="lr-count-pill">{courses.length} enrolled</span>}
       />
 
@@ -157,9 +200,58 @@ export function CoursesPage() {
         <EmptyState
           icon={BookOpen}
           title="No courses yet"
-          description="When your organization enrolls you in a course, it will appear here with its curriculum and assessments."
+          description="When your organization enrolls you in a course, it will appear here. You can also join a published course below."
         />
       )}
+
+      {showCatalog ? (
+        <section className="lr-catalog-section" aria-labelledby="lr-catalog-heading">
+          <div className="lr-catalog-section__head">
+            <div>
+              <h2 id="lr-catalog-heading">Available to enroll</h2>
+              <p>Published courses from your organization that you have not joined yet.</p>
+            </div>
+            <span className="lr-count-pill">{catalogCourses.length} available</span>
+          </div>
+
+          {enrollMessage ? (
+            <div className="lr-alert lr-alert--success" role="status">
+              <CheckCircle2 size={18} />
+              <span>{enrollMessage}</span>
+            </div>
+          ) : null}
+
+          {enrollError ? (
+            <div className="lr-alert lr-alert--error" role="alert">
+              <AlertCircle size={18} />
+              <span>{enrollError}</span>
+            </div>
+          ) : null}
+
+          {catalogLoading ? (
+            <LoadingState label="Loading available courses" rows={3} variant="cards" />
+          ) : catalogError ? (
+            <ErrorState error={catalogError} onRetry={refetchCatalog} />
+          ) : filteredCatalog.length ? (
+            <div className="lr-course-grid">
+              {filteredCatalog.map((course) => (
+                <CatalogCourseCard
+                  course={course}
+                  enrolling={enrollingId === course.id}
+                  key={course.id}
+                  onEnroll={handleEnroll}
+                />
+              ))}
+            </div>
+          ) : (
+            <p className="lr-catalog-section__empty">
+              {query.trim()
+                ? 'No available courses match your search.'
+                : 'You are enrolled in every published course available to you.'}
+            </p>
+          )}
+        </section>
+      ) : null}
     </div>
   );
 }

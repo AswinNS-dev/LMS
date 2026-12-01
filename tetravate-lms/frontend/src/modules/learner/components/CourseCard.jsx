@@ -40,7 +40,7 @@ export function CourseCard({ course }) {
         <div className="lr-course-banner__meta">
           <span className="lr-course-banner__category">{course.category}</span>
           <span className="lr-course-banner__lessons">
-            <Layers size={13} /> {course.lessonCount} lessons
+            <Layers size={13} /> {course.lessonCount} {course.lessonCount === 1 ? 'lesson' : 'lessons'}
           </span>
         </div>
       </div>
@@ -82,7 +82,7 @@ export function CourseCard({ course }) {
             label={'Progress in ' + course.title}
           />
           <p className="lr-course-card__progress-note">
-            {course.completedLessons} of {course.lessonCount} lessons complete
+            {course.completedLessons} of {course.lessonCount} {course.lessonCount === 1 ? 'lesson' : 'lessons'} complete
           </p>
           {course.isCompleted && course.completedAt ? (
             <p className="lr-course-card__completed">
