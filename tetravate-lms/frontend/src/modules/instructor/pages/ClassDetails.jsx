@@ -1,137 +1,415 @@
-import React, { useEffect, useState, useCallback } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft, Calendar, ExternalLink, Edit2, XCircle, UserCheck, MapPin, Video } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  Calendar,
+  CheckCircle2,
+  Clock,
+  Edit3,
+  ExternalLink,
+  MapPin,
+  RefreshCw,
+  User,
+  UserCheck,
+  Video,
+  X,
+  XCircle,
+} from 'lucide-react';
 import { instructorApi } from '../services/instructorApi';
 import { ClassFormModal } from '../components/teaching/ClassFormModal';
+import { ClassStatusBadge } from '../components/teaching/ClassStatusBadge';
+import {
+  formatDateTime,
+  formatDurationMinutes,
+  isSafeHttpsUrl,
+} from '../components/teaching/scheduleUtils';
+import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  FormAlert,
+  IconButton,
+} from '../components/shared/ui';
 
 export function ClassDetails() {
   const { classId } = useParams();
+
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [banner, setBanner] = useState(null);
+
   const [editOpen, setEditOpen] = useState(false);
+  const [rescheduleMode, setRescheduleMode] = useState(false);
+  const [confirmState, setConfirmState] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
 
   const loadDetails = useCallback(async () => {
     setLoading(true);
     setError('');
-    const res = await instructorApi.getClassById(classId);
-    if (res.success && res.data?.classSession) {
+    try {
+      const res = await instructorApi.getClassById(classId);
+      if (!res.success || !res.data?.classSession) {
+        setError(res.message || 'Class session not found or access denied.');
+        setLoading(false);
+        return;
+      }
       setData(res.data);
-    } else {
-      setError(res.message || 'Class not found');
+    } catch {
+      setError('Unable to load class details right now.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
   }, [classId]);
 
   useEffect(() => {
     loadDetails();
   }, [loadDetails]);
 
-  const handleCancel = async () => {
-    const res = await instructorApi.cancelClass(classId);
-    if (res.success) loadDetails();
+  const handleSaveEdit = async (payload) => {
+    const res = await instructorApi.updateClass(classId, payload);
+    if (res.success) {
+      const conflicts = res.data?.conflicts || [];
+      setBanner({
+        variant: conflicts.length > 0 ? 'warning' : 'success',
+        message:
+          conflicts.length > 0
+            ? `Schedule updated, with overlap against "${conflicts[0].title}" (${formatDateTime(
+                conflicts[0].startTime
+              )}).`
+            : rescheduleMode
+            ? 'Class session rescheduled cleanly.'
+            : 'Class details updated cleanly.',
+      });
+      await loadDetails();
+    }
+    return res;
   };
 
-  if (loading) return <div className="inst-card" style={{ height: '220px', opacity: 0.65 }} />;
-  if (error || !data) {
+  const executeConfirmedAction = async () => {
+    if (!confirmState) return;
+    setActionLoading(true);
+    try {
+      const res =
+        confirmState.type === 'complete'
+          ? await instructorApi.completeClass(classId)
+          : await instructorApi.cancelClass(classId);
+
+      if (!res.success) {
+        setBanner({ variant: 'error', message: res.message || 'Failed to update class status.' });
+      } else {
+        setBanner({
+          variant: 'success',
+          message:
+            confirmState.type === 'complete'
+              ? 'Class marked as Completed.'
+              : 'Class session cancelled.',
+        });
+        await loadDetails();
+      }
+    } catch {
+      setBanner({ variant: 'error', message: 'Action failed due to a network or server error.' });
+    } finally {
+      setActionLoading(false);
+      setConfirmState(null);
+    }
+  };
+
+  if (loading) {
     return (
-      <div className="inst-card" style={{ textAlign: 'center', padding: '2rem' }}>
-        <p style={{ marginBottom: '1rem' }}>{error}</p>
-        <Link to="/instructor/schedule" className="inst-btn-secondary"><ArrowLeft size={14} /> Back to Schedule</Link>
+      <div className="inst-page">
+        <Card className="inst-skeleton" style={{ height: '320px' }} />
       </div>
     );
   }
 
-  const { classSession, enrolledLearners, attendanceSummary } = data;
+  if (error || !data) {
+    return (
+      <div className="inst-page">
+        <Link to="/instructor/schedule" className="inst-back-link">
+          <ArrowLeft size={16} /> Back to Schedule
+        </Link>
+        <Card className="inst-empty-state" style={{ marginTop: '1rem' }}>
+          <FormAlert variant="error">{error || 'Class session not found.'}</FormAlert>
+          <div style={{ marginTop: '1rem' }}>
+            <Button variant="secondary" onClick={loadDetails}>
+              <RefreshCw size={14} /> Retry
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const { classSession, enrolledLearners = [], attendanceSummary } = data;
+  const isScheduled = classSession.status === 'SCHEDULED';
+  const isCancelled = classSession.status === 'CANCELLED';
+  const safeMeetingUrl = classSession.meetingUrl && isSafeHttpsUrl(classSession.meetingUrl);
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <Link to="/instructor/schedule" className="inst-btn-secondary"><ArrowLeft size={14} /> Back to Schedule</Link>
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {classSession.status !== 'CANCELLED' && (
+    <div className="inst-page">
+      <div>
+        <Link to="/instructor/schedule" className="inst-back-link">
+          <ArrowLeft size={16} /> Back to Schedule
+        </Link>
+      </div>
+
+      <div className="inst-asg-page-header">
+        <div>
+          <div className="inst-asg-detail-meta-row">
+            <span className="inst-asg-course-pill">{classSession.courseTitle}</span>
+            <ClassStatusBadge status={classSession.status} />
+            <Badge variant="neutral">
+              {classSession.classType === 'ONLINE' ? <Video size={12} /> : <MapPin size={12} />}
+              {classSession.classType}
+            </Badge>
+          </div>
+          <h1 className="inst-asg-heading">{classSession.title}</h1>
+          <p className="inst-asg-subheading">
+            {classSession.instructorName && (
+              <span className="inst-asg-inline-date">
+                <User size={14} />
+                {classSession.instructorName}
+              </span>
+            )}{' '}
+            ·{' '}
+            <span className="inst-asg-inline-date">
+              <Calendar size={14} />
+              {formatDateTime(classSession.startTime)} – {formatDateTime(classSession.endTime)}
+            </span>{' '}
+            ·{' '}
+            <span className="inst-asg-inline-date">
+              <Clock size={14} />
+              {formatDurationMinutes(classSession.durationMinutes)}
+            </span>
+          </p>
+        </div>
+
+        <div className="inst-page-header-actions">
+          {!isCancelled && (
+            <Button as={Link} to={`/instructor/attendance?classId=${classSession.id}`} variant="primary">
+              <UserCheck size={15} />
+              {attendanceSummary.markedCount > 0 ? 'Update Attendance' : 'Mark Attendance'}
+            </Button>
+          )}
+
+          {isScheduled && (
             <>
-              <Link to={`/instructor/attendance?classId=${classSession.id}`} className="inst-btn-primary">
-                <UserCheck size={14} /> Mark Attendance
-              </Link>
-              <button type="button" className="inst-btn-secondary" onClick={() => setEditOpen(true)}>
-                <Edit2 size={14} /> Edit
-              </button>
-              <button type="button" className="inst-btn-secondary" style={{ color: 'var(--color-error)' }} onClick={handleCancel}>
-                <XCircle size={14} /> Cancel Class
-              </button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRescheduleMode(false);
+                  setEditOpen(true);
+                }}
+              >
+                <Edit3 size={15} />
+                Edit
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  setRescheduleMode(true);
+                  setEditOpen(true);
+                }}
+              >
+                <Calendar size={15} />
+                Reschedule
+              </Button>
+              <Button
+                variant="secondary"
+                onClick={() =>
+                  setConfirmState({
+                    type: 'complete',
+                    title: 'Mark Class Completed',
+                    message: `Mark "${classSession.title}" as Completed?`,
+                    details: 'This confirms the teaching session took place and preserves attendance history.',
+                    confirmLabel: 'Mark Completed',
+                    variant: 'primary',
+                  })
+                }
+              >
+                <CheckCircle2 size={15} />
+                Mark Completed
+              </Button>
+              <Button
+                variant="destructive"
+                onClick={() =>
+                  setConfirmState({
+                    type: 'cancel',
+                    title: 'Cancel Class Session',
+                    message: `Cancel "${classSession.title}"?`,
+                    details: 'Cancelled sessions cannot be edited or have new attendance marked.',
+                    confirmLabel: 'Cancel Class',
+                    variant: 'destructive',
+                  })
+                }
+              >
+                <XCircle size={15} />
+                Cancel Class
+              </Button>
             </>
           )}
         </div>
       </div>
 
-      <div className="inst-card">
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.6rem' }}>
-          <span className="inst-badge inst-badge-info">{classSession.courseTitle}</span>
-          <span className={`inst-badge ${classSession.status === 'CANCELLED' ? 'inst-badge-error' : 'inst-badge-success'}`}>
-            {classSession.status}
-          </span>
-          <span className="inst-badge inst-badge-info">
-            {classSession.classType === 'ONLINE' ? <Video size={12} /> : <MapPin size={12} />} {classSession.classType}
-          </span>
+      {banner && (
+        <div className="inst-asg-banner">
+          <FormAlert variant={banner.variant}>{banner.message}</FormAlert>
+          <IconButton aria-label="Dismiss notification" onClick={() => setBanner(null)}>
+            <X size={14} />
+          </IconButton>
         </div>
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 700, marginBottom: '0.4rem' }}>{classSession.title}</h2>
-        <div style={{ fontSize: '13.5px', color: 'var(--color-text-muted)', display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
-          <Calendar size={14} /> {new Date(classSession.startTime).toLocaleString()} – {new Date(classSession.endTime).toLocaleString()}
+      )}
+
+      {isCancelled && (
+        <FormAlert variant="error">
+          This class session has been cancelled and is excluded from completed session counts and attendance marking.
+        </FormAlert>
+      )}
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Session Details & Instructions</CardTitle>
+          <CardDescription>
+            Created {formatDateTime(classSession.createdAt)} · Updated {formatDateTime(classSession.updatedAt)}
+          </CardDescription>
+        </CardHeader>
+
+        <div className="inst-asg-detail-sections">
+          <div className="inst-asg-detail-section">
+            <h4>Description</h4>
+            <p className="inst-asg-prose">
+              {classSession.description || 'No description provided for this session.'}
+            </p>
+          </div>
+
+          <div className="inst-asg-detail-section">
+            <h4>Session Instructions</h4>
+            <div className="inst-asg-instructions-box">
+              {classSession.instructions || 'No special joining or preparation instructions provided.'}
+            </div>
+          </div>
+
+          <div className="inst-asg-detail-stats">
+            {classSession.location && (
+              <div>
+                <span className="inst-asg-kpi-label">Location / Room</span>
+                <div className="inst-asg-detail-date">
+                  <MapPin size={14} />
+                  {classSession.location}
+                </div>
+              </div>
+            )}
+
+            {classSession.meetingUrl && (
+              <div>
+                <span className="inst-asg-kpi-label">Meeting Link</span>
+                <div style={{ marginTop: '0.35rem' }}>
+                  {safeMeetingUrl ? (
+                    <a
+                      href={classSession.meetingUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inst-asg-attachment-link"
+                    >
+                      <Video size={14} />
+                      <span>Join Online Session</span>
+                      <ExternalLink size={13} />
+                    </a>
+                  ) : (
+                    <FormAlert variant="warning">
+                      Meeting URL does not use https:// and cannot be opened directly.
+                    </FormAlert>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        {classSession.description && <p style={{ fontSize: '14px', marginBottom: '0.75rem' }}>{classSession.description}</p>}
-        {classSession.location && <div style={{ fontSize: '13px', marginBottom: '0.5rem' }}>Location: <strong>{classSession.location}</strong></div>}
-        {classSession.meetingUrl && (
-          <a href={classSession.meetingUrl} target="_blank" rel="noreferrer" className="inst-btn-secondary">
-            <ExternalLink size={14} /> Join Meeting Link
-          </a>
-        )}
+      </Card>
+
+      {/* Attendance Summary Strip */}
+      <div className="inst-quiz-kpi-grid">
+        <Card compact>
+          <span className="inst-asg-kpi-label">Active Enrolled</span>
+          <div className="inst-asg-kpi-value">{attendanceSummary.totalEnrolled}</div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Marked</span>
+          <div className="inst-asg-kpi-value">{attendanceSummary.markedCount}</div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Present</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-success)' }}>
+            {attendanceSummary.presentCount}
+          </div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Absent</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-error)' }}>
+            {attendanceSummary.absentCount}
+          </div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Late / Excused</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-warning)' }}>
+            {attendanceSummary.lateCount + attendanceSummary.excusedCount}
+          </div>
+        </Card>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem' }}>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Enrolled</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 700 }}>{attendanceSummary.totalEnrolled}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Present</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 700, color: 'var(--color-success)' }}>{attendanceSummary.presentCount}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Absent</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 700, color: 'var(--color-error)' }}>{attendanceSummary.absentCount}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', color: 'var(--color-text-muted)', fontWeight: 600 }}>Late / Excused</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '22px', fontWeight: 700, color: 'var(--color-warning)' }}>{attendanceSummary.lateCount + attendanceSummary.excusedCount}</div>
-        </div>
-      </div>
+      {/* Enrolled Learners */}
+      <Card>
+        <CardHeader>
+          <CardTitle>Enrolled Learners ({enrolledLearners.length})</CardTitle>
+          <CardDescription>Active learners in {classSession.courseTitle}</CardDescription>
+        </CardHeader>
 
-      <div className="inst-card">
-        <h3 className="inst-card-title" style={{ marginBottom: '0.75rem' }}>Enrolled Learners ({enrolledLearners.length})</h3>
         {enrolledLearners.length === 0 ? (
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>No learners enrolled in this course yet.</p>
+          <p className="inst-text-muted">No active learners enrolled in this course yet.</p>
         ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+          <div className="inst-cls-compact-list">
             {enrolledLearners.map((l) => (
-              <div key={l.learnerId} style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13.5px', padding: '0.45rem 0', borderBottom: '1px solid var(--color-border)' }}>
-                <span><strong>{l.firstName} {l.lastName}</strong> ({l.email})</span>
-                <Link to={`/instructor/attendance/learners/${l.learnerId}`} style={{ color: 'var(--color-primary)', fontSize: '12.5px', textDecoration: 'none' }}>Attendance History</Link>
+              <div key={l.learnerId} className="inst-cls-compact-item">
+                <div>
+                  <div className="inst-asg-cell-primary">
+                    {l.firstName} {l.lastName}
+                  </div>
+                  <div className="inst-asg-cell-sub">{l.email}</div>
+                </div>
+                <Link to={`/instructor/attendance/learners/${l.learnerId}`} className="inst-asg-table-link">
+                  Attendance History
+                </Link>
               </div>
             ))}
           </div>
         )}
-      </div>
+      </Card>
 
       {editOpen && (
         <ClassFormModal
           initialData={classSession}
+          rescheduleMode={rescheduleMode}
           onClose={() => setEditOpen(false)}
-          onSave={async (payload) => {
-            const res = await instructorApi.updateClass(classId, payload);
-            if (res.success) loadDetails();
-            return res;
-          }}
+          onSave={handleSaveEdit}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmDialog
+          open
+          title={confirmState.title}
+          message={confirmState.message}
+          details={confirmState.details}
+          confirmLabel={confirmState.confirmLabel}
+          variant={confirmState.variant}
+          loading={actionLoading}
+          onConfirm={executeConfirmedAction}
+          onCancel={() => setConfirmState(null)}
         />
       )}
     </div>

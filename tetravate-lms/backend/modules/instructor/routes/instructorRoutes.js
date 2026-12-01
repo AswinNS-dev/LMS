@@ -109,9 +109,10 @@ router.patch('/attempts/:attemptId/publish-result', ...protect, assessmentContro
 router.get('/classes/summary', ...protect, teachingOpsController.getClassSummary);
 router.get('/classes',         ...protect, teachingOpsController.listClasses);
 router.post('/classes',        ...protect, teachingOpsController.createClass);
-router.get('/classes/:classId',         ...protect, teachingOpsController.getClassById);
-router.put('/classes/:classId',         ...protect, teachingOpsController.updateClass);
-router.patch('/classes/:classId/cancel', ...protect, teachingOpsController.cancelClass);
+router.get('/classes/:classId',          ...protect, teachingOpsController.getClassById);
+router.put('/classes/:classId',          ...protect, teachingOpsController.updateClass);
+router.patch('/classes/:classId/cancel',   ...protect, teachingOpsController.cancelClass);
+router.patch('/classes/:classId/complete', ...protect, teachingOpsController.completeClass);
 
 router.get('/attendance/summary', ...protect, teachingOpsController.getAttendanceSummary);
 router.get('/attendance',         ...protect, teachingOpsController.getAttendanceHistory);

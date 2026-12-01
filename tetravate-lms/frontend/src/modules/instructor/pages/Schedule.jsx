@@ -1,61 +1,121 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Plus,
+  Calendar as CalendarIcon,
+  CalendarDays,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Calendar as CalendarIcon,
-  Search,
-  Video,
+  Clock,
+  Edit3,
+  Eye,
   MapPin,
-  AlertCircle,
-  RefreshCw,
+  Plus,
+  Search,
+  User,
+  Video,
+  X,
+  XCircle,
 } from 'lucide-react';
 import { instructorApi } from '../services/instructorApi';
 import { ClassFormModal } from '../components/teaching/ClassFormModal';
+import { ClassStatusBadge } from '../components/teaching/ClassStatusBadge';
+import {
+  formatDateTime,
+  formatDurationMinutes,
+  formatTimeShort,
+  isSameLocalDay,
+  paginateItems,
+} from '../components/teaching/scheduleUtils';
+import {
+  Badge,
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  ConfirmDialog,
+  FormAlert,
+  IconButton,
+  Input,
+  Select,
+  Tooltip,
+} from '../components/shared/ui';
 
-const controlStyle = {
-  padding: '0.5rem 0.75rem',
-  borderRadius: '8px',
-  border: '1px solid var(--color-border)',
-  background: 'var(--color-bg-subtle)',
-  color: 'var(--color-text-primary)',
-  fontSize: '13.5px',
-};
-
-const STATUS_BADGE = {
-  SCHEDULED: 'inst-badge inst-badge-info',
-  COMPLETED: 'inst-badge inst-badge-success',
-  CANCELLED: 'inst-badge inst-badge-error',
-};
+const PAGE_SIZE = 10;
 
 export function Schedule() {
   const [classes, setClasses] = useState([]);
   const [courses, setCourses] = useState([]);
-  const [summary, setSummary] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [summary, setSummary] = useState({
+    totalClasses: 0,
+    upcomingClasses: 0,
+    completedClasses: 0,
+    cancelledClasses: 0,
+    todayClasses: 0,
+    thisWeekClasses: 0,
+  });
 
   const [view, setView] = useState('month');
   const [anchorDate, setAnchorDate] = useState(() => new Date());
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [courseId, setCourseId] = useState('ALL');
   const [status, setStatus] = useState('ALL');
-  const [search, setSearch] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [sort, setSort] = useState('start_asc');
+  const [page, setPage] = useState(1);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [banner, setBanner] = useState(null);
+
   const [modalOpen, setModalOpen] = useState(false);
+  const [editingClass, setEditingClass] = useState(null);
+  const [confirmState, setConfirmState] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [debouncedSearch, courseId, status, startDate, endDate, sort]);
 
   const loadClasses = useCallback(async () => {
     setLoading(true);
     setError('');
-    const res = await instructorApi.getClasses({ courseId, status, search });
-    if (res.success && res.data) {
+    try {
+      const startIso = startDate ? new Date(`${startDate}T00:00:00`).toISOString() : '';
+      const endIso = endDate ? new Date(`${endDate}T23:59:59.999`).toISOString() : '';
+      const res = await instructorApi.getClasses({
+        courseId,
+        status,
+        search: debouncedSearch,
+        startDate: startIso,
+        endDate: endIso,
+        sort,
+      });
+      if (!res.success || !res.data) {
+        setError(res.message || 'Failed to load class schedule.');
+        setLoading(false);
+        return;
+      }
       setClasses(res.data.classes || []);
-      setSummary(res.data.summary || {});
+      if (res.data.summary) setSummary(res.data.summary);
       setCourses(res.data.courses || []);
-    } else {
-      setError(res.message || 'Failed to load class schedule');
+    } catch {
+      setError('Unable to load class schedule right now.');
+    } finally {
+      setLoading(false);
     }
-    setLoading(false);
-  }, [courseId, status, search]);
+  }, [courseId, status, debouncedSearch, startDate, endDate, sort]);
 
   useEffect(() => {
     loadClasses();
@@ -69,24 +129,15 @@ export function Schedule() {
     setAnchorDate(next);
   };
 
-  const isSameDay = (d1, d2) =>
-    d1.getFullYear() === d2.getFullYear() &&
-    d1.getMonth() === d2.getMonth() &&
-    d1.getDate() === d2.getDate();
-
-  const getMonthDays = () => {
+  const monthDays = useMemo(() => {
     const y = anchorDate.getFullYear();
     const m = anchorDate.getMonth();
     const first = new Date(y, m, 1);
     const startOffset = first.getDay();
-    const days = [];
-    for (let i = -startOffset; i < 42 - startOffset; i += 1) {
-      days.push(new Date(y, m, 1 + i));
-    }
-    return days;
-  };
+    return Array.from({ length: 42 }, (_, i) => new Date(y, m, 1 - startOffset + i));
+  }, [anchorDate]);
 
-  const getWeekDays = () => {
+  const weekDays = useMemo(() => {
     const start = new Date(anchorDate);
     start.setDate(anchorDate.getDate() - anchorDate.getDay());
     return Array.from({ length: 7 }, (_, i) => {
@@ -94,235 +145,665 @@ export function Schedule() {
       d.setDate(start.getDate() + i);
       return d;
     });
+  }, [anchorDate]);
+
+  const handleSaveClass = async (payload) => {
+    const res = editingClass?.id
+      ? await instructorApi.updateClass(editingClass.id, payload)
+      : await instructorApi.createClass(payload);
+
+    if (res.success) {
+      const conflicts = res.data?.conflicts || [];
+      if (conflicts.length > 0) {
+        setBanner({
+          variant: 'warning',
+          message: `Session saved, with an overlap against "${conflicts[0].title}" (${formatDateTime(
+            conflicts[0].startTime
+          )}).`,
+        });
+      } else {
+        setBanner({
+          variant: 'success',
+          message: editingClass?.id ? 'Class session updated.' : 'Class session scheduled.',
+        });
+      }
+      await loadClasses();
+    }
+    return res;
   };
 
-  const upcomingClasses = classes.filter(
-    (c) => c.status === 'SCHEDULED' && new Date(c.endTime) >= new Date()
+  const executeConfirmedAction = async () => {
+    if (!confirmState) return;
+    setActionLoading(true);
+    try {
+      const res =
+        confirmState.type === 'complete'
+          ? await instructorApi.completeClass(confirmState.session.id)
+          : await instructorApi.cancelClass(confirmState.session.id);
+
+      if (!res.success) {
+        setBanner({ variant: 'error', message: res.message || 'Unable to update class status.' });
+      } else {
+        setBanner({
+          variant: 'success',
+          message:
+            confirmState.type === 'complete'
+              ? `"${confirmState.session.title}" marked as Completed.`
+              : `"${confirmState.session.title}" cancelled.`,
+        });
+        await loadClasses();
+      }
+    } catch {
+      setBanner({ variant: 'error', message: 'Action failed due to a network or server error.' });
+    } finally {
+      setActionLoading(false);
+      setConfirmState(null);
+    }
+  };
+
+  const hasFilters = Boolean(
+    searchInput.trim() ||
+      courseId !== 'ALL' ||
+      status !== 'ALL' ||
+      startDate ||
+      endDate ||
+      sort !== 'start_asc'
   );
 
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
-          <button type="button" className="inst-btn-secondary" onClick={() => setAnchorDate(new Date())}>Today</button>
-          <button type="button" className="inst-icon-btn" onClick={() => shiftDate(-1)} aria-label="Previous"><ChevronLeft size={16} /></button>
-          <button type="button" className="inst-icon-btn" onClick={() => shiftDate(1)} aria-label="Next"><ChevronRight size={16} /></button>
-          <span style={{ fontFamily: 'var(--font-heading)', fontWeight: 700, fontSize: '16px', marginLeft: '0.25rem' }}>
-            {anchorDate.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-          </span>
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setCourseId('ALL');
+    setStatus('ALL');
+    setStartDate('');
+    setEndDate('');
+    setSort('start_asc');
+    setPage(1);
+  };
+
+  const now = new Date();
+  const upcomingClasses = useMemo(
+    () => classes.filter((c) => c.status === 'SCHEDULED' && new Date(c.endTime) >= now),
+    [classes]
+  );
+  const pastClasses = useMemo(
+    () =>
+      classes
+        .filter((c) => c.status !== 'SCHEDULED' || new Date(c.endTime) < now)
+        .sort((a, b) => new Date(b.startTime) - new Date(a.startTime)),
+    [classes]
+  );
+
+  const dayClasses = useMemo(
+    () => classes.filter((c) => isSameLocalDay(new Date(c.startTime), anchorDate)),
+    [classes, anchorDate]
+  );
+  const paginatedList = useMemo(() => paginateItems(classes, page, PAGE_SIZE), [classes, page]);
+
+  const periodLabel = useMemo(() => {
+    if (view === 'day') {
+      return anchorDate.toLocaleDateString([], {
+        weekday: 'short',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      });
+    }
+    if (view === 'week') {
+      const first = weekDays[0];
+      const last = weekDays[6];
+      return `${first.toLocaleDateString([], { month: 'short', day: 'numeric' })} – ${last.toLocaleDateString([], {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })}`;
+    }
+    return anchorDate.toLocaleDateString([], { month: 'long', year: 'numeric' });
+  }, [view, anchorDate, weekDays]);
+
+  const kpiCards = [
+    { label: 'Total Classes', value: summary.totalClasses, icon: CalendarIcon, tone: 'accent' },
+    { label: 'Today', value: summary.todayClasses ?? 0, icon: CalendarDays, tone: 'info' },
+    { label: 'This Week', value: summary.thisWeekClasses ?? 0, icon: Clock, tone: 'accent' },
+    { label: 'Upcoming', value: summary.upcomingClasses, icon: Video, tone: 'info' },
+    { label: 'Completed', value: summary.completedClasses, icon: CheckCircle2, tone: 'success' },
+    { label: 'Cancelled', value: summary.cancelledClasses, icon: XCircle, tone: 'error' },
+  ];
+
+  const renderSessionRow = (c) => {
+    const isScheduled = c.status === 'SCHEDULED';
+    const isPastScheduled = isScheduled && new Date(c.endTime) < now;
+    return (
+      <div key={c.id} className="inst-cls-session-row">
+        <div className="inst-cls-session-info">
+          <div className="inst-cls-session-badges">
+            <Badge variant="info">{c.courseTitle}</Badge>
+            <ClassStatusBadge status={c.status} />
+            {isPastScheduled && <Badge variant="warning">Past End Time</Badge>}
+            <Badge variant="neutral">
+              {c.classType === 'ONLINE' ? <Video size={11} /> : <MapPin size={11} />}
+              {c.classType}
+            </Badge>
+          </div>
+          <Link to={`/instructor/classes/${c.id}`} className="inst-asg-card-title">
+            {c.title}
+          </Link>
+          <div className="inst-cls-session-meta">
+            <span>
+              <CalendarIcon size={13} />
+              {formatDateTime(c.startTime)} – {formatTimeShort(c.endTime)}
+            </span>
+            <span>
+              <Clock size={13} />
+              {formatDurationMinutes(c.durationMinutes)}
+            </span>
+            {c.instructorName && (
+              <span>
+                <User size={13} />
+                {c.instructorName}
+              </span>
+            )}
+            {c.location && (
+              <span>
+                <MapPin size={13} />
+                {c.location}
+              </span>
+            )}
+          </div>
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          {['month', 'week', 'day', 'list'].map((v) => (
-            <button
-              key={v}
-              type="button"
-              className={view === v ? 'inst-btn-primary' : 'inst-btn-secondary'}
-              onClick={() => setView(v)}
-              style={{ textTransform: 'capitalize' }}
-            >
-              {v}
-            </button>
-          ))}
-          <button type="button" className="inst-btn-primary" onClick={() => setModalOpen(true)}>
-            <Plus size={15} /> Schedule Class
-          </button>
-        </div>
-      </div>
-
-      {/* Summary KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '1rem' }}>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Total Classes</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700 }}>{summary.totalClasses || 0}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Upcoming</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: 'var(--color-primary)' }}>{summary.upcomingClasses || 0}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Completed</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: 'var(--color-success)' }}>{summary.completedClasses || 0}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Cancelled</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: 'var(--color-error)' }}>{summary.cancelledClasses || 0}</div>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="inst-card" style={{ display: 'flex', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <div style={{ position: 'relative', flex: '1 1 200px' }}>
-          <Search size={16} style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: 'var(--color-text-muted)' }} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search class title..." style={{ ...controlStyle, width: '100%', paddingLeft: '2.25rem' }} />
-        </div>
-        <select value={courseId} onChange={(e) => setCourseId(e.target.value)} style={controlStyle}>
-          <option value="ALL">All Courses</option>
-          {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
-        </select>
-        <select value={status} onChange={(e) => setStatus(e.target.value)} style={controlStyle}>
-          <option value="ALL">All Statuses</option>
-          <option value="SCHEDULED">Scheduled</option>
-          <option value="COMPLETED">Completed</option>
-          <option value="CANCELLED">Cancelled</option>
-        </select>
-      </div>
-
-      {error && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2rem' }}>
-          <AlertCircle size={24} style={{ color: 'var(--color-error)', marginBottom: '0.5rem' }} />
-          <p style={{ fontSize: '13.5px', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>{error}</p>
-          <button type="button" className="inst-btn-primary" onClick={loadClasses}><RefreshCw size={14} /> Retry</button>
-        </div>
-      )}
-
-      {!error && loading && <div className="inst-card" style={{ height: '240px', opacity: 0.65 }} />}
-
-      {!error && !loading && view === 'month' && (
-        <div className="inst-card" style={{ padding: '0.75rem', overflowX: 'auto' }}>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(105px, 1fr))', gap: '4px' }}>
-            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
-              <div key={d} style={{ padding: '0.4rem', fontSize: '11.5px', fontWeight: 700, color: 'var(--color-text-muted)', textAlign: 'center' }}>{d}</div>
-            ))}
-            {getMonthDays().map((day) => {
-              const dayClasses = classes.filter((c) => isSameDay(new Date(c.startTime), day));
-              const inMonth = day.getMonth() === anchorDate.getMonth();
-              return (
-                <div
-                  key={day.toISOString()}
-                  onClick={() => { setAnchorDate(day); setView('day'); }}
-                  style={{
-                    minHeight: '86px',
-                    padding: '0.4rem',
-                    borderRadius: '6px',
-                    border: '1px solid var(--color-border)',
-                    background: inMonth ? 'var(--color-bg-surface)' : 'var(--color-bg-subtle)',
-                    opacity: inMonth ? 1 : 0.55,
-                    cursor: 'pointer',
+        <div className="inst-asg-card-actions">
+          <Button as={Link} to={`/instructor/classes/${c.id}`} variant="secondary" size="sm">
+            <Eye size={14} />
+            Details
+          </Button>
+          {isScheduled && (
+            <>
+              <Tooltip content="Edit / Reschedule" placement="bottom">
+                <IconButton
+                  aria-label="Edit class"
+                  onClick={() => {
+                    setEditingClass(c);
+                    setModalOpen(true);
                   }}
                 >
-                  <div style={{ fontSize: '12px', fontWeight: 600, marginBottom: '0.25rem' }}>{day.getDate()}</div>
-                  {dayClasses.slice(0, 2).map((c) => (
-                    <Link
-                      key={c.id}
-                      to={`/instructor/classes/${c.id}`}
-                      onClick={(e) => e.stopPropagation()}
-                      style={{
-                        display: 'block',
-                        fontSize: '11px',
-                        padding: '2px 4px',
-                        borderRadius: '4px',
-                        background: 'var(--color-primary-soft)',
-                        color: 'var(--color-primary)',
-                        marginBottom: '2px',
-                        textDecoration: 'none',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        whiteSpace: 'nowrap',
-                      }}
-                    >
-                      {c.title}
-                    </Link>
-                  ))}
-                  {dayClasses.length > 2 && <div style={{ fontSize: '10.5px', color: 'var(--color-text-muted)' }}>+{dayClasses.length - 2} more</div>}
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {!error && !loading && view === 'week' && (
-        <div className="inst-card" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '0.75rem' }}>
-          {getWeekDays().map((day) => {
-            const dayClasses = classes.filter((c) => isSameDay(new Date(c.startTime), day));
-            return (
-              <div key={day.toISOString()} style={{ padding: '0.75rem', borderRadius: '8px', background: 'var(--color-bg-subtle)', border: '1px solid var(--color-border)' }}>
-                <div style={{ fontWeight: 700, fontSize: '13px', marginBottom: '0.5rem' }}>
-                  {day.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
-                </div>
-                {dayClasses.length === 0 ? (
-                  <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>No classes</div>
-                ) : (
-                  dayClasses.map((c) => (
-                    <Link key={c.id} to={`/instructor/classes/${c.id}`} style={{ display: 'block', padding: '0.45rem', borderRadius: '6px', background: 'var(--color-bg-surface)', border: '1px solid var(--color-border)', marginBottom: '0.4rem', textDecoration: 'none', color: 'var(--color-text-primary)', fontSize: '12.5px' }}>
-                      <div style={{ fontWeight: 600 }}>{c.title}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>{new Date(c.startTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
-                    </Link>
-                  ))
-                )}
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {!error && !loading && (view === 'day' || view === 'list') && (
-        <div className="inst-card" style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <h3 className="inst-card-title">
-            {view === 'day'
-              ? `Classes on ${anchorDate.toLocaleDateString()}`
-              : 'All Scheduled Classes'}
-          </h3>
-          {(view === 'day' ? classes.filter((c) => isSameDay(new Date(c.startTime), anchorDate)) : classes).length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '2rem', color: 'var(--color-text-muted)' }}>
-              <CalendarIcon size={28} style={{ marginBottom: '0.5rem' }} />
-              <div>No classes found for this selection.</div>
-            </div>
-          ) : (
-            (view === 'day' ? classes.filter((c) => isSameDay(new Date(c.startTime), anchorDate)) : classes).map((c) => (
-              <Link
-                key={c.id}
-                to={`/instructor/classes/${c.id}`}
-                style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem', padding: '0.85rem', borderRadius: '8px', background: 'var(--color-bg-subtle)', border: '1px solid var(--color-border)', textDecoration: 'none', color: 'inherit' }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, color: 'var(--color-text-primary)' }}>{c.title}</div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
-                    {c.courseTitle} · {new Date(c.startTime).toLocaleString()} – {new Date(c.endTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                  </div>
-                </div>
-                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                  <span className="inst-badge inst-badge-info">
-                    {c.classType === 'ONLINE' ? <Video size={12} /> : <MapPin size={12} />} {c.classType}
-                  </span>
-                  <span className={STATUS_BADGE[c.status] || 'inst-badge'}>{c.status}</span>
-                </div>
-              </Link>
-            ))
+                  <Edit3 size={14} />
+                </IconButton>
+              </Tooltip>
+              <Tooltip content="Mark Completed" placement="bottom">
+                <IconButton
+                  aria-label="Mark class completed"
+                  onClick={() =>
+                    setConfirmState({
+                      type: 'complete',
+                      session: c,
+                      title: 'Mark Class Completed',
+                      message: `Mark "${c.title}" as Completed?`,
+                      details: 'Completed sessions remain visible in history and attendance analytics.',
+                      confirmLabel: 'Mark Completed',
+                      variant: 'primary',
+                    })
+                  }
+                >
+                  <CheckCircle2 size={14} />
+                </IconButton>
+              </Tooltip>
+              <Tooltip content="Cancel Class" placement="bottom">
+                <IconButton
+                  aria-label="Cancel class"
+                  className="danger"
+                  onClick={() =>
+                    setConfirmState({
+                      type: 'cancel',
+                      session: c,
+                      title: 'Cancel Class Session',
+                      message: `Cancel "${c.title}"?`,
+                      details: 'Cancelled classes are excluded from completed counts and attendance marking.',
+                      confirmLabel: 'Cancel Class',
+                      variant: 'destructive',
+                    })
+                  }
+                >
+                  <XCircle size={14} />
+                </IconButton>
+              </Tooltip>
+            </>
           )}
         </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="inst-page">
+      <div className="inst-asg-page-header">
+        <div>
+          <h1 className="inst-asg-heading">Classes & Schedule</h1>
+          <p className="inst-asg-subheading">
+            Plan live online or in-person sessions, manage reschedules, and track session completion across your courses.
+          </p>
+        </div>
+        <div className="inst-page-header-actions">
+          <Button
+            variant="primary"
+            onClick={() => {
+              setEditingClass(null);
+              setModalOpen(true);
+            }}
+            disabled={courses.length === 0}
+          >
+            <Plus size={15} />
+            Schedule Class
+          </Button>
+        </div>
+      </div>
+
+      {banner && (
+        <div className="inst-asg-banner">
+          <FormAlert variant={banner.variant}>{banner.message}</FormAlert>
+          <IconButton aria-label="Dismiss notification" onClick={() => setBanner(null)}>
+            <X size={14} />
+          </IconButton>
+        </div>
       )}
 
-      {/* Upcoming Classes */}
-      <div className="inst-card">
-        <h3 className="inst-card-title" style={{ marginBottom: '0.75rem' }}>Upcoming Classes</h3>
-        {upcomingClasses.length === 0 ? (
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>No upcoming classes scheduled.</p>
-        ) : (
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-            {upcomingClasses.slice(0, 5).map((c) => (
-              <div key={c.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '13px', padding: '0.5rem 0', borderBottom: '1px solid var(--color-border)' }}>
-                <div>
-                  <Link to={`/instructor/classes/${c.id}`} style={{ fontWeight: 600, color: 'var(--color-primary)', textDecoration: 'none' }}>{c.title}</Link>
-                  <span style={{ color: 'var(--color-text-muted)', marginLeft: '0.5rem' }}>({c.courseTitle})</span>
-                </div>
-                <span style={{ color: 'var(--color-text-muted)', fontSize: '12px' }}>{new Date(c.startTime).toLocaleString()}</span>
+      {/* Summary KPIs */}
+      <div className="inst-quiz-kpi-grid">
+        {kpiCards.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Card key={item.label} compact className="inst-asg-kpi-card">
+              <div className="inst-asg-kpi-top">
+                <span className="inst-asg-kpi-label">{item.label}</span>
+                <span className={`inst-asg-kpi-icon tone-${item.tone}`}>
+                  <Icon size={15} />
+                </span>
               </div>
+              <div className="inst-asg-kpi-value">{item.value}</div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Calendar Navigation & View Bar */}
+      <Card compact>
+        <div className="inst-cls-toolbar">
+          <div className="inst-cls-nav-group">
+            <Button variant="secondary" size="sm" onClick={() => setAnchorDate(new Date())}>
+              Today
+            </Button>
+            <IconButton aria-label="Previous period" onClick={() => shiftDate(-1)}>
+              <ChevronLeft size={16} />
+            </IconButton>
+            <IconButton aria-label="Next period" onClick={() => shiftDate(1)}>
+              <ChevronRight size={16} />
+            </IconButton>
+            <span className="inst-cls-period-label">{periodLabel}</span>
+          </div>
+
+          <div className="inst-cls-view-tabs" role="tablist" aria-label="Schedule view">
+            {[
+              { id: 'month', label: 'Month' },
+              { id: 'week', label: 'Week' },
+              { id: 'day', label: 'Day' },
+              { id: 'list', label: 'List' },
+            ].map((v) => (
+              <Button
+                key={v.id}
+                variant={view === v.id ? 'primary' : 'secondary'}
+                size="sm"
+                onClick={() => setView(v.id)}
+              >
+                {v.label}
+              </Button>
             ))}
           </div>
-        )}
-      </div>
+        </div>
+      </Card>
+
+      {/* Filters */}
+      <Card compact>
+        <div className="inst-filter-bar">
+          <div className="inst-search-wrap">
+            <Search size={15} className="inst-search-icon" />
+            <Input
+              type="text"
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search class title, course, or location..."
+              className="inst-search-input"
+              aria-label="Search classes"
+            />
+          </div>
+
+          <Select value={courseId} onChange={(e) => setCourseId(e.target.value)} aria-label="Filter by course">
+            <option value="ALL">All Courses</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </Select>
+
+          <Select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Filter by status">
+            <option value="ALL">All Statuses</option>
+            <option value="SCHEDULED">Scheduled</option>
+            <option value="COMPLETED">Completed</option>
+            <option value="CANCELLED">Cancelled</option>
+          </Select>
+
+          <Input
+            type="date"
+            value={startDate}
+            onChange={(e) => setStartDate(e.target.value)}
+            aria-label="Filter from date"
+            title="From date"
+            style={{ width: 'auto' }}
+          />
+          <Input
+            type="date"
+            value={endDate}
+            onChange={(e) => setEndDate(e.target.value)}
+            aria-label="Filter to date"
+            title="To date"
+            style={{ width: 'auto' }}
+          />
+
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort classes">
+            <option value="start_asc">Date (Earliest)</option>
+            <option value="start_desc">Date (Latest)</option>
+            <option value="title_asc">Title (A–Z)</option>
+            <option value="course_asc">Course (A–Z)</option>
+          </Select>
+
+          {hasFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+              Clear Filters
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {/* Main Calendar / Schedule Content */}
+      {loading ? (
+        <Card className="inst-skeleton" style={{ height: '280px' }} />
+      ) : error ? (
+        <Card className="inst-empty-state">
+          <FormAlert variant="error">{error}</FormAlert>
+          <div style={{ marginTop: '1rem' }}>
+            <Button variant="secondary" onClick={loadClasses}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <>
+          {view === 'month' && (
+            <Card compact>
+              {/* Desktop/Tablet 7-col Calendar */}
+              <div className="inst-cls-month-grid">
+                {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map((d) => (
+                  <div key={d} className="inst-cls-weekday-hdr">
+                    {d}
+                  </div>
+                ))}
+                {monthDays.map((day) => {
+                  const daySessions = classes.filter((c) => isSameLocalDay(new Date(c.startTime), day));
+                  const inMonth = day.getMonth() === anchorDate.getMonth();
+                  const isToday = isSameLocalDay(day, now);
+                  return (
+                    <div
+                      key={day.toISOString()}
+                      className={`inst-cls-day-cell ${inMonth ? '' : 'is-outside'} ${
+                        isToday ? 'is-today' : ''
+                      }`}
+                      onClick={() => {
+                        setAnchorDate(day);
+                        setView('day');
+                      }}
+                    >
+                      <div className="inst-cls-day-num">{day.getDate()}</div>
+                      <div className="inst-cls-day-events">
+                        {daySessions.slice(0, 2).map((c) => (
+                          <Link
+                            key={c.id}
+                            to={`/instructor/classes/${c.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className={`inst-cls-pill status-${c.status.toLowerCase()}`}
+                            title={`${c.title} (${formatTimeShort(c.startTime)})`}
+                          >
+                            {formatTimeShort(c.startTime)} {c.title}
+                          </Link>
+                        ))}
+                        {daySessions.length > 2 && (
+                          <span className="inst-cls-more">+{daySessions.length - 2} more</span>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Mobile Compact Month Agenda (<640px) */}
+              <div className="inst-cls-mobile-agenda">
+                {classes.filter(
+                  (c) =>
+                    new Date(c.startTime).getMonth() === anchorDate.getMonth() &&
+                    new Date(c.startTime).getFullYear() === anchorDate.getFullYear()
+                ).length === 0 ? (
+                  <div className="inst-empty-state" style={{ padding: '1.5rem 1rem' }}>
+                    <CalendarIcon size={26} className="inst-empty-icon" />
+                    <p className="inst-text-muted">No classes scheduled in {periodLabel}.</p>
+                  </div>
+                ) : (
+                  classes
+                    .filter(
+                      (c) =>
+                        new Date(c.startTime).getMonth() === anchorDate.getMonth() &&
+                        new Date(c.startTime).getFullYear() === anchorDate.getFullYear()
+                    )
+                    .map(renderSessionRow)
+                )}
+              </div>
+            </Card>
+          )}
+
+          {view === 'week' && (
+            <div className="inst-cls-week-grid">
+              {weekDays.map((day) => {
+                const daySessions = classes.filter((c) => isSameLocalDay(new Date(c.startTime), day));
+                const isToday = isSameLocalDay(day, now);
+                return (
+                  <Card
+                    key={day.toISOString()}
+                    compact
+                    className={`inst-cls-week-col ${isToday ? 'is-today' : ''}`}
+                  >
+                    <div className="inst-cls-week-day-hdr">
+                      {day.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}
+                    </div>
+                    {daySessions.length === 0 ? (
+                      <div className="inst-asg-cell-sub">No classes</div>
+                    ) : (
+                      <div className="inst-cls-week-list">
+                        {daySessions.map((c) => (
+                          <Link
+                            key={c.id}
+                            to={`/instructor/classes/${c.id}`}
+                            className={`inst-cls-week-item status-${c.status.toLowerCase()}`}
+                          >
+                            <div className="inst-asg-cell-primary">{c.title}</div>
+                            <div className="inst-asg-cell-sub">
+                              {formatTimeShort(c.startTime)} – {formatTimeShort(c.endTime)}
+                            </div>
+                            <div style={{ marginTop: '0.25rem' }}>
+                              <ClassStatusBadge status={c.status} />
+                            </div>
+                          </Link>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {view === 'day' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>Classes on {periodLabel}</CardTitle>
+                <CardDescription>
+                  {dayClasses.length} session{dayClasses.length !== 1 ? 's' : ''} scheduled
+                </CardDescription>
+              </CardHeader>
+
+              {dayClasses.length === 0 ? (
+                <div className="inst-empty-state" style={{ padding: '1.75rem 1rem' }}>
+                  <CalendarIcon size={28} className="inst-empty-icon" />
+                  <p className="inst-text-muted">No classes scheduled on this day.</p>
+                </div>
+              ) : (
+                <div className="inst-cls-session-list">{dayClasses.map(renderSessionRow)}</div>
+              )}
+            </Card>
+          )}
+
+          {view === 'list' && (
+            <Card>
+              <CardHeader>
+                <CardTitle>All Class Sessions ({classes.length})</CardTitle>
+                <CardDescription>
+                  Chronological list of scheduled, completed, and cancelled sessions matching your filters.
+                </CardDescription>
+              </CardHeader>
+
+              {classes.length === 0 ? (
+                <div className="inst-empty-state" style={{ padding: '1.75rem 1rem' }}>
+                  <CalendarIcon size={28} className="inst-empty-icon" />
+                  <p className="inst-text-muted">
+                    {hasFilters
+                      ? 'No classes match your active filters.'
+                      : 'No classes have been scheduled yet.'}
+                  </p>
+                  {hasFilters && (
+                    <div style={{ marginTop: '0.85rem' }}>
+                      <Button variant="secondary" onClick={handleClearFilters}>
+                        Clear Filters
+                      </Button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <div className="inst-cls-session-list">{paginatedList.items.map(renderSessionRow)}</div>
+                  {paginatedList.totalPages > 1 && (
+                    <div className="inst-table-pagination" style={{ marginTop: '0.75rem' }}>
+                      <span>
+                        Showing page {paginatedList.safePage} of {paginatedList.totalPages} (
+                        {classes.length} class{classes.length !== 1 ? 'es' : ''})
+                      </span>
+                      <div className="inst-pagination-controls">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={paginatedList.safePage <= 1}
+                          onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        >
+                          Previous
+                        </Button>
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={paginatedList.safePage >= paginatedList.totalPages}
+                          onClick={() => setPage((p) => Math.min(paginatedList.totalPages, p + 1))}
+                        >
+                          Next
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              )}
+            </Card>
+          )}
+
+          {/* Upcoming & Past Summaries */}
+          <div className="inst-cls-split-grid">
+            <Card>
+              <CardHeader>
+                <CardTitle>Upcoming Classes ({upcomingClasses.length})</CardTitle>
+                <CardDescription>Active scheduled sessions ending in the future</CardDescription>
+              </CardHeader>
+              {upcomingClasses.length === 0 ? (
+                <p className="inst-text-muted">No upcoming classes scheduled.</p>
+              ) : (
+                <div className="inst-cls-compact-list">
+                  {upcomingClasses.slice(0, 5).map((c) => (
+                    <div key={c.id} className="inst-cls-compact-item">
+                      <div>
+                        <Link to={`/instructor/classes/${c.id}`} className="inst-asg-table-link">
+                          {c.title}
+                        </Link>
+                        <div className="inst-asg-cell-sub">{c.courseTitle}</div>
+                      </div>
+                      <span className="inst-asg-cell-sub">{formatDateTime(c.startTime)}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+
+            <Card>
+              <CardHeader>
+                <CardTitle>Past & Closed Classes ({pastClasses.length})</CardTitle>
+                <CardDescription>Completed, cancelled, or past-end scheduled sessions</CardDescription>
+              </CardHeader>
+              {pastClasses.length === 0 ? (
+                <p className="inst-text-muted">No past class sessions recorded.</p>
+              ) : (
+                <div className="inst-cls-compact-list">
+                  {pastClasses.slice(0, 5).map((c) => (
+                    <div key={c.id} className="inst-cls-compact-item">
+                      <div>
+                        <Link to={`/instructor/classes/${c.id}`} className="inst-asg-table-link">
+                          {c.title}
+                        </Link>
+                        <div className="inst-asg-cell-sub">
+                          {c.courseTitle} · {formatDateTime(c.startTime)}
+                        </div>
+                      </div>
+                      <ClassStatusBadge status={c.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          </div>
+        </>
+      )}
 
       {modalOpen && (
         <ClassFormModal
           courses={courses}
+          existingClasses={classes}
+          initialData={editingClass}
           onClose={() => setModalOpen(false)}
-          onSave={async (payload) => {
-            const res = await instructorApi.createClass(payload);
-            if (res.success) loadClasses();
-            return res;
-          }}
+          onSave={handleSaveClass}
+        />
+      )}
+
+      {confirmState && (
+        <ConfirmDialog
+          open
+          title={confirmState.title}
+          message={confirmState.message}
+          details={confirmState.details}
+          confirmLabel={confirmState.confirmLabel}
+          variant={confirmState.variant}
+          loading={actionLoading}
+          onConfirm={executeConfirmedAction}
+          onCancel={() => setConfirmState(null)}
         />
       )}
     </div>

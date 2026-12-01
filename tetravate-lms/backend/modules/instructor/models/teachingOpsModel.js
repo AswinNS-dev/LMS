@@ -1,5 +1,33 @@
 import { pool, query } from '../../../config/db.js';
 
+function appendSessionDateFilters(conditions, params, startIdx, { startDate, endDate, overlap = false } = {}) {
+  let idx = startIdx;
+  const startCol = overlap ? 'cs.end_time' : 'cs.start_time';
+  const endCol = 'cs.start_time';
+
+  if (startDate) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(startDate).trim())) {
+      conditions.push(`${startCol} >= $${idx}::timestamptz`);
+      params.push(`${String(startDate).trim()}T00:00:00.000Z`);
+    } else {
+      conditions.push(`${startCol} >= $${idx}`);
+      params.push(startDate);
+    }
+    idx += 1;
+  }
+  if (endDate) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(String(endDate).trim())) {
+      conditions.push(`${endCol} <= $${idx}::timestamptz`);
+      params.push(`${String(endDate).trim()}T23:59:59.999Z`);
+    } else {
+      conditions.push(`${endCol} <= $${idx}`);
+      params.push(endDate);
+    }
+    idx += 1;
+  }
+  return idx;
+}
+
 export const teachingOpsModel = {
   async verifyCourseOwnership(courseId, instructorId, organizationId) {
     const res = await query(
@@ -17,8 +45,18 @@ export const teachingOpsModel = {
       SELECT
         COUNT(*) AS "totalClasses",
         COUNT(*) FILTER (WHERE cs.status = 'SCHEDULED' AND cs.end_time >= NOW()) AS "upcomingClasses",
-        COUNT(*) FILTER (WHERE cs.status = 'COMPLETED' OR (cs.status = 'SCHEDULED' AND cs.end_time < NOW())) AS "completedClasses",
-        COUNT(*) FILTER (WHERE cs.status = 'CANCELLED') AS "cancelledClasses"
+        COUNT(*) FILTER (WHERE cs.status = 'COMPLETED') AS "completedClasses",
+        COUNT(*) FILTER (WHERE cs.status = 'CANCELLED') AS "cancelledClasses",
+        COUNT(*) FILTER (
+          WHERE cs.status = 'SCHEDULED'
+            AND cs.start_time >= DATE_TRUNC('day', NOW())
+            AND cs.start_time < DATE_TRUNC('day', NOW()) + INTERVAL '1 day'
+        ) AS "todayClasses",
+        COUNT(*) FILTER (
+          WHERE cs.status = 'SCHEDULED'
+            AND cs.start_time >= DATE_TRUNC('week', NOW())
+            AND cs.start_time < DATE_TRUNC('week', NOW()) + INTERVAL '7 days'
+        ) AS "thisWeekClasses"
       FROM class_sessions cs
       INNER JOIN courses c ON cs.course_id = c.id
       WHERE c.instructor_id = $1 AND c.organization_id = $2 AND cs.organization_id = $2
@@ -30,10 +68,12 @@ export const teachingOpsModel = {
       upcomingClasses: parseInt(r.upcomingClasses, 10) || 0,
       completedClasses: parseInt(r.completedClasses, 10) || 0,
       cancelledClasses: parseInt(r.cancelledClasses, 10) || 0,
+      todayClasses: parseInt(r.todayClasses, 10) || 0,
+      thisWeekClasses: parseInt(r.thisWeekClasses, 10) || 0,
     };
   },
 
-  async findClasses(instructorId, organizationId, { courseId, status, search, startDate, endDate } = {}) {
+  async findClasses(instructorId, organizationId, { courseId, status, search, startDate, endDate, sort } = {}) {
     const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 'cs.organization_id = $2'];
     const params = [instructorId, organizationId];
     let idx = 3;
@@ -49,39 +89,42 @@ export const teachingOpsModel = {
       idx += 1;
     }
     if (search && search.trim()) {
-      conditions.push(`cs.title ILIKE $${idx}`);
+      conditions.push(`(cs.title ILIKE $${idx} OR c.title ILIKE $${idx} OR cs.location ILIKE $${idx})`);
       params.push(`%${search.trim()}%`);
       idx += 1;
     }
-    if (startDate) {
-      conditions.push(`cs.end_time >= $${idx}`);
-      params.push(startDate);
-      idx += 1;
-    }
-    if (endDate) {
-      conditions.push(`cs.start_time <= $${idx}`);
-      params.push(endDate);
-      idx += 1;
-    }
+    idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate, overlap: true });
+
+    const sortMap = {
+      start_asc: 'cs.start_time ASC',
+      start_desc: 'cs.start_time DESC',
+      title_asc: 'LOWER(cs.title) ASC, cs.start_time ASC',
+      course_asc: 'LOWER(c.title) ASC, cs.start_time ASC',
+    };
+    const orderBy = sortMap[sort] || sortMap.start_asc;
 
     const sql = `
       SELECT
         cs.id, cs.course_id AS "courseId", c.title AS "courseTitle",
+        CONCAT(u.first_name, ' ', u.last_name) AS "instructorName",
         cs.title, cs.description, cs.instructions,
         cs.start_time AS "startTime", cs.end_time AS "endTime",
+        ROUND(EXTRACT(EPOCH FROM (cs.end_time - cs.start_time)) / 60.0)::int AS "durationMinutes",
         cs.class_type AS "classType", cs.location, cs.meeting_url AS "meetingUrl",
         cs.status, cs.created_at AS "createdAt", cs.updated_at AS "updatedAt",
         COUNT(ar.id) AS "attendanceCount"
       FROM class_sessions cs
       INNER JOIN courses c ON cs.course_id = c.id
+      INNER JOIN users u ON cs.instructor_id = u.id
       LEFT JOIN attendance_records ar ON ar.class_session_id = cs.id AND ar.organization_id = $2
       WHERE ${conditions.join(' AND ')}
-      GROUP BY cs.id, c.title
-      ORDER BY cs.start_time ASC
+      GROUP BY cs.id, c.title, u.first_name, u.last_name
+      ORDER BY ${orderBy}
     `;
     const res = await query(sql, params);
     return res.rows.map((r) => ({
       ...r,
+      durationMinutes: parseInt(r.durationMinutes, 10) || 0,
       attendanceCount: parseInt(r.attendanceCount, 10) || 0,
     }));
   },
@@ -91,16 +134,48 @@ export const teachingOpsModel = {
       `SELECT
          cs.id, cs.course_id AS "courseId", c.title AS "courseTitle",
          cs.organization_id AS "organizationId", cs.instructor_id AS "instructorId",
+         CONCAT(u.first_name, ' ', u.last_name) AS "instructorName",
          cs.title, cs.description, cs.instructions,
          cs.start_time AS "startTime", cs.end_time AS "endTime",
+         ROUND(EXTRACT(EPOCH FROM (cs.end_time - cs.start_time)) / 60.0)::int AS "durationMinutes",
          cs.class_type AS "classType", cs.location, cs.meeting_url AS "meetingUrl",
          cs.status, cs.created_at AS "createdAt", cs.updated_at AS "updatedAt"
        FROM class_sessions cs
        INNER JOIN courses c ON cs.course_id = c.id
+       INNER JOIN users u ON cs.instructor_id = u.id
        WHERE cs.id = $1 AND c.instructor_id = $2 AND c.organization_id = $3 AND cs.organization_id = $3`,
       [classId, instructorId, organizationId]
     );
-    return res.rows[0] || null;
+    if (!res.rows[0]) return null;
+    return {
+      ...res.rows[0],
+      durationMinutes: parseInt(res.rows[0].durationMinutes, 10) || 0,
+    };
+  },
+
+  async findConflictingClasses(instructorId, organizationId, startTime, endTime, excludeClassId = null) {
+    const params = [instructorId, organizationId, startTime, endTime];
+    let excludeSql = '';
+    if (excludeClassId) {
+      params.push(excludeClassId);
+      excludeSql = `AND cs.id <> $5`;
+    }
+    const res = await query(
+      `SELECT cs.id, cs.title, c.title AS "courseTitle",
+              cs.start_time AS "startTime", cs.end_time AS "endTime"
+       FROM class_sessions cs
+       INNER JOIN courses c ON cs.course_id = c.id
+       WHERE c.instructor_id = $1
+         AND c.organization_id = $2
+         AND cs.organization_id = $2
+         AND cs.status = 'SCHEDULED'
+         AND cs.start_time < $4
+         AND cs.end_time > $3
+         ${excludeSql}
+       ORDER BY cs.start_time ASC`,
+      params
+    );
+    return res.rows;
   },
 
   async createClass(payload) {
@@ -167,13 +242,23 @@ export const teachingOpsModel = {
     return res.rows[0] || null;
   },
 
+  async completeClass(classId, organizationId) {
+    const res = await query(
+      `UPDATE class_sessions SET status = 'COMPLETED', updated_at = NOW()
+       WHERE id = $1 AND organization_id = $2
+       RETURNING id, status, updated_at AS "updatedAt"`,
+      [classId, organizationId]
+    );
+    return res.rows[0] || null;
+  },
+
   async findCourseEnrollments(courseId, organizationId) {
     const res = await query(
       `SELECT e.id AS "enrollmentId", u.id AS "learnerId",
               u.first_name AS "firstName", u.last_name AS "lastName", u.email
        FROM enrollments e
        INNER JOIN users u ON e.user_id = u.id
-       WHERE e.course_id = $1 AND e.organization_id = $2 AND u.organization_id = $2
+       WHERE e.course_id = $1 AND e.organization_id = $2 AND e.status = 'ACTIVE' AND u.organization_id = $2
        ORDER BY u.first_name ASC, u.last_name ASC`,
       [courseId, organizationId]
     );
@@ -182,7 +267,12 @@ export const teachingOpsModel = {
 
   // ─── Attendance ─────────────────────────────────────────────────────────────
   async getAttendanceSummary(instructorId, organizationId, { courseId, startDate, endDate } = {}) {
-    const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 'ar.organization_id = $2'];
+    const conditions = [
+      'c.instructor_id = $1',
+      'c.organization_id = $2',
+      'ar.organization_id = $2',
+      "cs.status <> 'CANCELLED'",
+    ];
     const params = [instructorId, organizationId];
     let idx = 3;
     if (courseId && courseId !== 'ALL') {
@@ -190,16 +280,7 @@ export const teachingOpsModel = {
       params.push(courseId);
       idx += 1;
     }
-    if (startDate) {
-      conditions.push(`cs.start_time >= $${idx}`);
-      params.push(startDate);
-      idx += 1;
-    }
-    if (endDate) {
-      conditions.push(`cs.start_time <= $${idx}`);
-      params.push(endDate);
-      idx += 1;
-    }
+    idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate });
 
     const sql = `
       SELECT
@@ -240,16 +321,7 @@ export const teachingOpsModel = {
       params.push(courseId);
       idx += 1;
     }
-    if (startDate) {
-      conditions.push(`cs.start_time >= $${idx}`);
-      params.push(startDate);
-      idx += 1;
-    }
-    if (endDate) {
-      conditions.push(`cs.start_time <= $${idx}`);
-      params.push(endDate);
-      idx += 1;
-    }
+    idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate });
 
     const res = await query(
       `SELECT
@@ -378,16 +450,7 @@ export const teachingOpsModel = {
       params.push(`%${search.trim()}%`);
       idx += 1;
     }
-    if (startDate) {
-      conditions.push(`cs.start_time >= $${idx}`);
-      params.push(startDate);
-      idx += 1;
-    }
-    if (endDate) {
-      conditions.push(`cs.start_time <= $${idx}`);
-      params.push(endDate);
-      idx += 1;
-    }
+    idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate });
 
     const res = await query(
       `SELECT
