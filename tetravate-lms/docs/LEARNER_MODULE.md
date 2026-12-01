@@ -323,10 +323,12 @@ The instructor module exposes authoring, publish, submission-list, grading, eval
 - Certificates support an optional existing `downloadUrl`; this module does not generate PDF certificates.
 - Profile photos are not supported; initials are shown with an explicit note.
 - Learners cannot change passwords or emails from this workspace; those are organization-managed.
-- Learners cannot self-enroll; courses appear after an administrator enrolls them.
+- Learners can self-enroll in published courses from the **Available to enroll** catalogue. Enrollment still uses the shared enrollment endpoint, and unpublished, archived or already-enrolled courses are excluded.
 - The AI assistant is disabled unless an OpenAI-compatible endpoint is configured. Material search is keyword-based, not semantic. A real provider should be evaluated against the governance prompt before production use.
 - Recommendations are rule-based and deterministic by design, not AI-generated.
-- Curriculum and assessment authoring is outside the learner module. Administrators or instructors must populate `course_modules`, `lessons` and `assessments`; otherwise the learner pages correctly show empty states.
+- Curriculum and assessment authoring is outside the learner module. Administrators or instructors populate `course_modules`, `course_lessons`, `learning_resources`, `quizzes` and `quiz_questions` through the instructor workspace.
+- Instructor-authored lessons are mirrored read-only into the learner `lessons` table when a learner opens an enrolled course, so the lesson and progress flow works without an instructor schema change. The mirror uses the lesson description as reading text. Published instructor learning resources are read directly from the instructor table and shown on the lesson page; they are not copied. Source edits and deletions are reconciled on the next learner page load. Learner-authored `lessons` and `assessments` remain independent.
+- Instructor-published quizzes appear under **Course quizzes** on the learner assessments page. Learner attempts are recorded in `quiz_attempts` and `quiz_responses`; objective questions are auto-marked, written answers wait for instructor evaluation, and scores become visible only after the instructor publishes the result. The separate learner `assessments` flow is unchanged.
 - The floating assistant is a viewport overlay. On small screens its bottom sheet can cover lesson navigation while open; minimize/close returns the learner to the controls. It is not a replacement for the full assistant page.
 - Learner assignment submission is not implemented. See section 8.1 for the reviewed instructor-side contract and the requirements that must be agreed before a learner flow is added.
 - The SQLite demo schema does not include the full assessment and lesson-progress columns; PostgreSQL is the supported verification path.

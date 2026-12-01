@@ -14,6 +14,9 @@ function buildQuery(params = {}) {
 export const learnerApi = {
   getDashboard: () => fetchJson('/learner/dashboard'),
   getCourses: () => fetchJson('/learner/courses'),
+  getCourseCatalog: () => fetchJson('/learner/catalog'),
+  enrollInCourse: (courseId) =>
+    fetchJson('/enrollments', { method: 'POST', body: JSON.stringify({ courseId }) }),
   getCourse: (courseId) => fetchJson('/learner/courses/' + courseId),
   getLesson: (lessonId) => fetchJson('/learner/lessons/' + lessonId),
   completeLesson: (lessonId) =>
@@ -22,6 +25,18 @@ export const learnerApi = {
     fetchJson('/learner/lessons/' + lessonId + '/position', {
       method: 'PUT',
       body: JSON.stringify({ positionSeconds }),
+    }),
+
+  getQuizzes: () => fetchJson('/learner/quizzes'),
+  getQuiz: (quizId) => fetchJson('/learner/quizzes/' + quizId),
+  startQuizAttempt: (quizId) =>
+    fetchJson('/learner/quizzes/' + quizId + '/attempts', { method: 'POST' }),
+  getQuizAttempt: (quizId, attemptId) =>
+    fetchJson('/learner/quizzes/' + quizId + '/attempts/' + attemptId),
+  submitQuizAttempt: (quizId, attemptId, answers) =>
+    fetchJson('/learner/quizzes/' + quizId + '/attempts/' + attemptId + '/submit', {
+      method: 'POST',
+      body: JSON.stringify({ answers }),
     }),
 
   getAssessments: () => fetchJson('/learner/assessments'),
