@@ -1,6 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import { config } from './config/env.js';
+import { bootstrapDatabase } from './config/dbBootstrap.js';
 import { logger } from './utils/logger.js';
 import { sendResponse } from './utils/response.js';
 import { requestLogger } from './middleware/requestLogger.js';
@@ -68,6 +69,13 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 if (process.env.NODE_ENV !== 'test') {
+  try {
+    await bootstrapDatabase();
+  } catch (err) {
+    logger.error('Database bootstrap failed:', err.message);
+    process.exit(1);
+  }
+
   app.listen(config.port, () => {
     logger.info('===============================================');
     logger.info('TETRAVATE LMS Backend Server Running');
