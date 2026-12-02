@@ -5,6 +5,7 @@ export function formatDate(value, options = {}) {
   if (Number.isNaN(date.getTime())) return '—';
   const formatOptions = { month: 'short', day: 'numeric' };
   if (options.year !== false) formatOptions.year = 'numeric';
+ if (options.weekday) formatOptions.weekday = 'short';
   return date.toLocaleDateString('en-US', formatOptions);
 }
 

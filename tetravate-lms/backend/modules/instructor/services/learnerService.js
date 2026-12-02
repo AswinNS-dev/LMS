@@ -1,5 +1,6 @@
 import { learnerModel } from '../models/learnerModel.js';
 import { instructorCourseModel } from '../models/instructorCourseModel.js';
+import { getDbMode } from '../../../config/db.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -10,20 +11,33 @@ function createError(statusCode, code, message) {
   return err;
 }
 
-const UNAVAILABLE_METRICS = {
-  lastActivityAvailable: false,
-  lessonLevelTrackingAvailable: false,
-  assignmentPerformanceAvailable: false,
-  assessmentPerformanceAvailable: false,
-  attendanceAvailable: false,
-};
+function getMetricCapabilities() {
+  const fullPostgres = getDbMode() !== 'sqlite';
+  return {
+    lastActivityAvailable: fullPostgres,
+    lessonLevelTrackingAvailable: fullPostgres,
+    assignmentPerformanceAvailable: fullPostgres,
+    assessmentPerformanceAvailable: fullPostgres,
+    attendanceAvailable: fullPostgres,
+    atRiskRule: {
+      primaryProgressThreshold: 25,
+      supportingRules: [
+        'Course progress below 25%',
+        'Graded assignment average below 50% (when assignments are graded)',
+        '2 or more overdue published assignments without submission',
+        'Graded quiz average below 50% (when quizzes are graded)',
+        'Attendance below 60% across 2+ recorded non-cancelled sessions',
+      ],
+    },
+  };
+}
 
 export const learnerService = {
   async getSummary(instructorId, organizationId) {
     const summary = await learnerModel.getSummary(instructorId, organizationId);
     return {
       summary,
-      meta: UNAVAILABLE_METRICS,
+      meta: getMetricCapabilities(),
     };
   },
 
@@ -42,7 +56,7 @@ export const learnerService = {
       learners,
       summary,
       courses: courses.map((c) => ({ id: c.id, title: c.title })),
-      meta: UNAVAILABLE_METRICS,
+      meta: getMetricCapabilities(),
     };
   },
 
@@ -66,13 +80,15 @@ export const learnerService = {
     }
 
     return {
-      ...result,
+      learner: result.learner,
+      enrollments: result.enrollments,
       performance: {
-        assignments: null,
-        assessments: null,
-        attendance: null,
+        assignments: result.assignments,
+        assessments: result.assessments,
+        attendance: result.attendance,
       },
-      meta: UNAVAILABLE_METRICS,
+      activity: result.activity,
+      meta: getMetricCapabilities(),
     };
   },
 
@@ -82,15 +98,59 @@ export const learnerService = {
     const avgProgress =
       totalCourses > 0
         ? Math.round(
-            (profileData.enrollments.reduce((acc, e) => acc + e.progress, 0) / totalCourses) * 100
-          ) / 100
+            (profileData.enrollments.reduce((acc, e) => acc + e.progress, 0) / totalCourses) * 10
+          ) / 10
         : 0;
 
     return {
       learnerId: profileData.learner.id,
       averageProgress: avgProgress,
       courses: profileData.enrollments,
-      meta: UNAVAILABLE_METRICS,
+      meta: profileData.meta,
+    };
+  },
+
+  async getLearnerAssessments(learnerId, instructorId, organizationId) {
+    if (!UUID_REGEX.test(learnerId)) {
+      throw createError(400, 'INVALID_LEARNER_ID', 'Invalid learner identifier format');
+    }
+    const profileData = await learnerModel.findAuthorizedLearnerDetails(
+      learnerId,
+      instructorId,
+      organizationId
+    );
+    if (!profileData) {
+      throw createError(
+        404,
+        'LEARNER_NOT_FOUND',
+        'Learner not found or not enrolled in your assigned courses'
+      );
+    }
+    return {
+      learnerId,
+      assessments: profileData.assessments,
+    };
+  },
+
+  async getLearnerActivity(learnerId, instructorId, organizationId) {
+    if (!UUID_REGEX.test(learnerId)) {
+      throw createError(400, 'INVALID_LEARNER_ID', 'Invalid learner identifier format');
+    }
+    const profileData = await learnerModel.findAuthorizedLearnerDetails(
+      learnerId,
+      instructorId,
+      organizationId
+    );
+    if (!profileData) {
+      throw createError(
+        404,
+        'LEARNER_NOT_FOUND',
+        'Learner not found or not enrolled in your assigned courses'
+      );
+    }
+    return {
+      learnerId,
+      activity: profileData.activity,
     };
   },
 };

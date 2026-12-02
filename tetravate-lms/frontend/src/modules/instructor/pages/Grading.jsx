@@ -1,138 +1,413 @@
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckSquare, AlertCircle, RefreshCw, ArrowRight } from 'lucide-react';
+import {
+  Calendar,
+  CheckCircle2,
+  ClipboardCheck,
+  Clock,
+  FileText,
+  Search,
+  Users,
+} from 'lucide-react';
 import { instructorApi } from '../services/instructorApi';
 import { AssignmentStatusBadge } from '../components/assignments/AssignmentStatusBadge';
+import { formatDateTime, paginateItems } from '../components/assignments/assignmentUtils';
+import {
+  Badge,
+  Button,
+  Card,
+  FormAlert,
+  Input,
+  Select,
+  Table,
+  TableActions,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableHeaderCell,
+  TableRow,
+} from '../components/shared/ui';
+
+const PAGE_SIZE = 12;
 
 export function Grading() {
   const [submissions, setSubmissions] = useState([]);
-  const [summary, setSummary] = useState({});
+  const [courses, setCourses] = useState([]);
+  const [assignments, setAssignments] = useState([]);
+  const [summary, setSummary] = useState({
+    totalAssignments: 0,
+    totalSubmissions: 0,
+    pendingEvaluations: 0,
+    evaluatedSubmissions: 0,
+    lateSubmissions: 0,
+  });
+
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [status, setStatus] = useState('PENDING');
+  const [courseId, setCourseId] = useState('ALL');
+  const [assignmentId, setAssignmentId] = useState('ALL');
+  const [publishedFilter, setPublishedFilter] = useState('ALL');
+  const [sort, setSort] = useState('submitted_desc');
+  const [page, setPage] = useState(1);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadQueue = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    const res = await instructorApi.getGradingQueue({ status });
-    if (res.success && res.data) {
-      setSubmissions(res.data.submissions || []);
-      setSummary(res.data.summary || {});
-    } else {
-      setError(res.message || 'Failed to load grading queue');
-    }
-    setLoading(false);
-  }, [status]);
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
 
   useEffect(() => {
-    loadQueue();
-  }, [loadQueue]);
+    setPage(1);
+  }, [debouncedSearch, status, courseId, assignmentId, publishedFilter, sort]);
+
+  const fetchQueue = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await instructorApi.getGradingQueue({
+        status,
+        courseId,
+        assignmentId,
+        publishedFilter,
+        search: debouncedSearch,
+        sort,
+      });
+      if (!res.success) {
+        setError(res.message || 'Unable to load grading queue.');
+        setLoading(false);
+        return;
+      }
+      setSubmissions(res.data?.submissions || []);
+      setCourses(res.data?.courses || []);
+      setAssignments(res.data?.assignments || []);
+      if (res.data?.summary) setSummary(res.data.summary);
+    } catch {
+      setError('Unable to load grading queue right now.');
+    } finally {
+      setLoading(false);
+    }
+  }, [status, courseId, assignmentId, publishedFilter, debouncedSearch, sort]);
+
+  useEffect(() => {
+    fetchQueue();
+  }, [fetchQueue]);
+
+  const handleCourseChange = (nextCourseId) => {
+    setCourseId(nextCourseId);
+    if (nextCourseId !== 'ALL' && assignmentId !== 'ALL') {
+      const selected = assignments.find((a) => a.id === assignmentId);
+      if (selected && selected.courseId !== nextCourseId) {
+        setAssignmentId('ALL');
+      }
+    }
+  };
+
+  const hasNonDefaultFilters = Boolean(
+    searchInput.trim() ||
+      status !== 'ALL' ||
+      courseId !== 'ALL' ||
+      assignmentId !== 'ALL' ||
+      publishedFilter !== 'ALL' ||
+      sort !== 'submitted_desc'
+  );
+
+  const handleClearFilters = () => {
+    setSearchInput('');
+    setDebouncedSearch('');
+    setStatus('ALL');
+    setCourseId('ALL');
+    setAssignmentId('ALL');
+    setPublishedFilter('ALL');
+    setSort('submitted_desc');
+    setPage(1);
+  };
+
+  const paginated = useMemo(() => paginateItems(submissions, page, PAGE_SIZE), [submissions, page]);
+
+  const kpiCards = [
+    {
+      label: 'Pending Evaluation',
+      value: summary.pendingEvaluations,
+      icon: Clock,
+      tone: summary.pendingEvaluations > 0 ? 'warning' : 'neutral',
+    },
+    { label: 'Evaluated', value: summary.evaluatedSubmissions, icon: CheckCircle2, tone: 'success' },
+    {
+      label: 'Late Submissions',
+      value: summary.lateSubmissions,
+      icon: Users,
+      tone: summary.lateSubmissions > 0 ? 'error' : 'neutral',
+    },
+    { label: 'Total Submissions', value: summary.totalSubmissions, icon: ClipboardCheck, tone: 'info' },
+    { label: 'Total Assignments', value: summary.totalAssignments, icon: FileText, tone: 'accent' },
+  ];
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      {/* Grading Summary KPIs */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '1rem' }}>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Total Submissions</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, marginTop: '0.25rem' }}>{summary.totalSubmissions || 0}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Pending Evaluations</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: 'var(--color-warning)', marginTop: '0.25rem' }}>{summary.pendingEvaluations || 0}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Evaluated</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: 'var(--color-success)', marginTop: '0.25rem' }}>{summary.evaluatedSubmissions || 0}</div>
-        </div>
-        <div className="inst-card">
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-text-muted)' }}>Late Submissions</div>
-          <div style={{ fontFamily: 'var(--font-heading)', fontSize: '24px', fontWeight: 700, color: 'var(--color-error)', marginTop: '0.25rem' }}>{summary.lateSubmissions || 0}</div>
-        </div>
-      </div>
-
-      <div className="inst-card" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.75rem' }}>
-        <span style={{ fontWeight: 600 }}>Submission Evaluation Queue</span>
-        <select
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          style={{
-            padding: '0.5rem 0.75rem',
-            borderRadius: '8px',
-            border: '1px solid var(--color-border)',
-            background: 'var(--color-bg-subtle)',
-            color: 'var(--color-text-primary)',
-            fontSize: '13.5px',
-          }}
-        >
-          <option value="PENDING">Pending Evaluation</option>
-          <option value="EVALUATED">Evaluated</option>
-          <option value="LATE">Late</option>
-          <option value="RESUBMITTED">Resubmitted</option>
-          <option value="ALL">All Submissions</option>
-        </select>
-      </div>
-
-      {error && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2rem' }}>
-          <AlertCircle size={26} style={{ color: 'var(--color-error)', marginBottom: '0.5rem' }} />
-          <p style={{ fontSize: '13.5px', color: 'var(--color-text-muted)', marginBottom: '1rem' }}>{error}</p>
-          <button type="button" className="inst-btn-primary" onClick={loadQueue}><RefreshCw size={14} /> Retry</button>
-        </div>
-      )}
-
-      {!error && loading && <div className="inst-card" style={{ height: '180px', opacity: 0.65 }} />}
-
-      {!error && !loading && submissions.length === 0 && (
-        <div className="inst-card" style={{ textAlign: 'center', padding: '2.5rem' }}>
-          <CheckSquare size={30} style={{ color: 'var(--color-text-muted)', marginBottom: '0.6rem' }} />
-          <div style={{ fontWeight: 700, marginBottom: '0.25rem' }}>No submissions in this queue</div>
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>
-            Submissions matching the selected filter will appear here.
+    <div className="inst-page">
+      <div className="inst-asg-page-header">
+        <div>
+          <h1 className="inst-asg-heading">Assignment Grading</h1>
+          <p className="inst-asg-subheading">
+            Review learner submissions, record marks and feedback, and publish results across your courses.
           </p>
         </div>
-      )}
-
-      {!error && !loading && submissions.length > 0 && (
-        <div className="inst-card" style={{ padding: 0, overflowX: 'auto' }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: '13.5px' }}>
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--color-border)', background: 'var(--color-bg-subtle)' }}>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Learner</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Assignment / Course</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Submitted</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Status</th>
-                <th style={{ padding: '0.85rem 1rem', fontSize: '12px', color: 'var(--color-text-muted)' }}>Score</th>
-                <th style={{ padding: '0.85rem 1rem', textAlign: 'right', fontSize: '12px', color: 'var(--color-text-muted)' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {submissions.map((s) => (
-                <tr key={s.id} style={{ borderBottom: '1px solid var(--color-border)' }}>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <div style={{ fontWeight: 600 }}>{s.learnerFirstName} {s.learnerLastName}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{s.learnerEmail}</div>
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    <div style={{ fontWeight: 600 }}>{s.assignmentTitle}</div>
-                    <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{s.courseTitle}</div>
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', fontSize: '12.5px', color: 'var(--color-text-muted)' }}>
-                    {new Date(s.submittedAt).toLocaleString()}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem' }}><AssignmentStatusBadge status={s.status} type="submission" /></td>
-                  <td style={{ padding: '0.85rem 1rem' }}>
-                    {s.marksAwarded !== null ? `${s.marksAwarded} / ${s.maxMarks}` : '—'}
-                  </td>
-                  <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
-                    <Link to={`/instructor/submissions/${s.id}`} className="inst-btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '12.5px' }}>
-                      Grade <ArrowRight size={13} />
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="inst-page-header-actions">
+          <Button as={Link} to="/instructor/assignments" variant="secondary">
+            <FileText size={15} />
+            Manage Assignments
+          </Button>
         </div>
+      </div>
+
+      {/* KPI Strip */}
+      <div className="inst-asg-kpi-grid">
+        {kpiCards.map((item) => {
+          const Icon = item.icon;
+          return (
+            <Card key={item.label} compact className="inst-asg-kpi-card">
+              <div className="inst-asg-kpi-top">
+                <span className="inst-asg-kpi-label">{item.label}</span>
+                <span className={`inst-asg-kpi-icon tone-${item.tone}`}>
+                  <Icon size={15} />
+                </span>
+              </div>
+              <div className="inst-asg-kpi-value">{item.value}</div>
+            </Card>
+          );
+        })}
+      </div>
+
+      {/* Filter Bar */}
+      <Card compact className="inst-asg-filter-card">
+        <div className="inst-filter-bar">
+          <div className="inst-search-wrap">
+            <Search size={15} className="inst-search-icon" />
+            <Input
+              type="text"
+              placeholder="Search learner, email, or assignment..."
+              value={searchInput}
+              onChange={(e) => setSearchInput(e.target.value)}
+              className="inst-search-input"
+              aria-label="Search grading queue"
+            />
+          </div>
+
+          <Select
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+            aria-label="Filter by submission status"
+          >
+            <option value="PENDING">Pending Review (All)</option>
+            <option value="SUBMITTED">Submitted</option>
+            <option value="LATE">Late Submissions</option>
+            <option value="UNDER_REVIEW">Under Review</option>
+            <option value="RESUBMITTED">Resubmitted</option>
+            <option value="GRADED">Graded</option>
+            <option value="RESUBMISSION_REQUESTED">Resubmission Requested</option>
+            <option value="ALL">All Submissions</option>
+          </Select>
+
+          <Select
+            value={courseId}
+            onChange={(e) => handleCourseChange(e.target.value)}
+            aria-label="Filter by course"
+          >
+            <option value="ALL">All Courses</option>
+            {courses.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.title}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            value={assignmentId}
+            onChange={(e) => setAssignmentId(e.target.value)}
+            aria-label="Filter by assignment"
+          >
+            <option value="ALL">All Assignments</option>
+            {assignments.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.title}
+              </option>
+            ))}
+          </Select>
+
+          <Select
+            value={publishedFilter}
+            onChange={(e) => setPublishedFilter(e.target.value)}
+            aria-label="Filter by published results"
+          >
+            <option value="ALL">All Results</option>
+            <option value="PUBLISHED">Result Published</option>
+            <option value="UNPUBLISHED">Result Unpublished</option>
+          </Select>
+
+          <Select value={sort} onChange={(e) => setSort(e.target.value)} aria-label="Sort queue">
+            <option value="submitted_desc">Submitted (Newest)</option>
+            <option value="submitted_asc">Submitted (Oldest)</option>
+            <option value="marks_desc">Highest Marks</option>
+            <option value="marks_asc">Lowest Marks</option>
+            <option value="learner_asc">Learner (A–Z)</option>
+          </Select>
+
+          {hasNonDefaultFilters && (
+            <Button variant="ghost" size="sm" onClick={handleClearFilters}>
+              Show All / Clear
+            </Button>
+          )}
+        </div>
+      </Card>
+
+      {loading ? (
+        <Card className="inst-skeleton" style={{ height: '250px' }} />
+      ) : error ? (
+        <Card className="inst-empty-state">
+          <FormAlert variant="error">{error}</FormAlert>
+          <div style={{ marginTop: '1rem' }}>
+            <Button variant="secondary" onClick={fetchQueue}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      ) : submissions.length === 0 ? (
+        <Card className="inst-empty-state">
+          <ClipboardCheck size={32} className="inst-empty-icon" />
+          <h3>No submissions match this view</h3>
+          <p className="inst-text-muted">
+            {status === 'PENDING' && !searchInput.trim() && courseId === 'ALL' && assignmentId === 'ALL'
+              ? 'All learner assignment submissions have been reviewed.'
+              : 'Try broadening your status, course, assignment, or search filters.'}
+          </p>
+          {hasNonDefaultFilters && (
+            <div style={{ marginTop: '1rem' }}>
+              <Button variant="secondary" onClick={handleClearFilters}>
+                View All Submissions
+              </Button>
+            </div>
+          )}
+        </Card>
+      ) : (
+        <Card className="inst-asg-table-card">
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableHeaderCell>Learner</TableHeaderCell>
+                  <TableHeaderCell>Assignment & Course</TableHeaderCell>
+                  <TableHeaderCell>Attempt</TableHeaderCell>
+                  <TableHeaderCell>Status</TableHeaderCell>
+                  <TableHeaderCell>Submitted</TableHeaderCell>
+                  <TableHeaderCell>Score</TableHeaderCell>
+                  <TableHeaderCell>Result</TableHeaderCell>
+                  <TableHeaderCell align="right">Action</TableHeaderCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {paginated.items.map((sub) => {
+                  const isPending = ['SUBMITTED', 'LATE', 'UNDER_REVIEW', 'RESUBMITTED'].includes(
+                    sub.status
+                  );
+                  return (
+                    <TableRow key={sub.id}>
+                      <TableCell>
+                        <div className="inst-asg-cell-primary">
+                          {sub.learnerFirstName} {sub.learnerLastName}
+                        </div>
+                        <div className="inst-asg-cell-sub">{sub.learnerEmail}</div>
+                      </TableCell>
+                      <TableCell>
+                        <Link
+                          to={`/instructor/assignments/${sub.assignmentId}`}
+                          className="inst-asg-table-link"
+                        >
+                          {sub.assignmentTitle}
+                        </Link>
+                        <div className="inst-asg-cell-sub">{sub.courseTitle}</div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="inst-asg-attempt-cell">
+                          <span>#{sub.attemptNumber}</span>
+                          {sub.isLate && <Badge variant="error">Late</Badge>}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <AssignmentStatusBadge status={sub.status} type="submission" />
+                      </TableCell>
+                      <TableCell className="inst-asg-cell-sub">
+                        <span className="inst-asg-inline-date">
+                          <Calendar size={13} />
+                          {formatDateTime(sub.submittedAt)}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {sub.marksAwarded !== null ? (
+                          <strong>
+                            {sub.marksAwarded} / {sub.maxMarks}
+                          </strong>
+                        ) : (
+                          <span className="inst-text-muted">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {sub.resultPublished ? (
+                          <Badge variant="success">Published</Badge>
+                        ) : (
+                          <Badge variant="neutral">Hidden</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell align="right">
+                        <TableActions>
+                          <Button
+                            as={Link}
+                            to={`/instructor/submissions/${sub.id}`}
+                            variant={isPending ? 'primary' : 'secondary'}
+                            size="sm"
+                          >
+                            {isPending ? 'Grade' : 'Review'}
+                          </Button>
+                        </TableActions>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          {paginated.totalPages > 1 && (
+            <div className="inst-table-pagination">
+              <span>
+                Showing page {paginated.safePage} of {paginated.totalPages} ({submissions.length}{' '}
+                submission{submissions.length !== 1 ? 's' : ''})
+              </span>
+              <div className="inst-pagination-controls">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginated.safePage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={paginated.safePage >= paginated.totalPages}
+                  onClick={() => setPage((p) => Math.min(paginated.totalPages, p + 1))}
+                >
+                  Next
+                </Button>
+              </div>
+            </div>
+          )}
+        </Card>
       )}
     </div>
   );

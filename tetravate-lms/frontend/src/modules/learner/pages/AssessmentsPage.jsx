@@ -5,6 +5,7 @@ import { useLearnerResource } from '../hooks/useLearnerResource';
 import { learnerApi } from '../services/learnerApi';
 import { PageHeader } from '../components/PageHeader';
 import { AssessmentCard } from '../components/AssessmentCard';
+import { QuizCard } from '../components/QuizCard';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 
 const FILTERS = [
@@ -18,12 +19,14 @@ export function AssessmentsPage() {
     () => learnerApi.getAssessments(),
     []
   );
+  const { data: quizzesData } = useLearnerResource(() => learnerApi.getQuizzes(), []);
   const [searchParams, setSearchParams] = useSearchParams();
   const courseFilter = searchParams.get('courseId') || '';
   const [filter, setFilter] = useState('all');
   const [query, setQuery] = useState('');
 
   const assessments = data?.assessments || [];
+  const quizzes = quizzesData?.quizzes || [];
 
   const courseTitle = useMemo(() => {
     if (!courseFilter) return null;
@@ -56,6 +59,17 @@ export function AssessmentsPage() {
     });
   }, [assessments, filter, query, courseFilter]);
 
+  const visibleQuizzes = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return quizzes.filter((quiz) => {
+      if (courseFilter && quiz.courseId !== courseFilter) return false;
+      if (!term) return true;
+      return [quiz.title, quiz.courseTitle]
+        .filter(Boolean)
+        .some((value) => value.toLowerCase().includes(term));
+    });
+  }, [courseFilter, query, quizzes]);
+
   const hasFilters = query.trim() !== '' || filter !== 'all' || courseFilter;
 
   return (
@@ -63,7 +77,7 @@ export function AssessmentsPage() {
       <PageHeader
         title="Assessments"
         description="Quizzes and assessments attached to your enrolled courses. Results and attempt history are saved automatically."
-        actions={<span className="lr-count-pill">{assessments.length} assigned</span>}
+        actions={<span className="lr-count-pill">{assessments.length + quizzes.length} assigned</span>}
       />
 
       {courseFilter ? (
@@ -140,13 +154,28 @@ export function AssessmentsPage() {
             </button>
           )}
         />
-      ) : (
+      ) : visibleQuizzes.length ? null : (
         <EmptyState
           icon={ClipboardList}
           title="No assessments yet"
-          description="Assessments appear here when your instructor publishes them for a course you are enrolled in."
+          description="Assessments and course quizzes appear here when your instructor publishes them for a course you are enrolled in."
         />
       )}
+
+      {visibleQuizzes.length ? (
+        <section className="lr-quiz-section" aria-labelledby="lr-course-quizzes">
+          <div className="lr-quiz-section__head">
+            <div>
+              <h2 id="lr-course-quizzes">Course quizzes</h2>
+              <p>Published by your instructor on the courses you are enrolled in.</p>
+            </div>
+            <span className="lr-count-pill">{visibleQuizzes.length}</span>
+          </div>
+          <div className="lr-assessment-grid">
+            {visibleQuizzes.map((quiz) => <QuizCard quiz={quiz} key={quiz.id} />)}
+          </div>
+        </section>
+      ) : null}
     </div>
   );
 }

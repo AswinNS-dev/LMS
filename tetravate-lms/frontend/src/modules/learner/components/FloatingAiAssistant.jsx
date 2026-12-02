@@ -74,13 +74,28 @@ function resolveRouteContext(pathname) {
   if (pathname.startsWith('/learner/recommendations')) {
     return { surface: 'recommendations', courseId: null, lessonId: null, assessmentId: null, label: 'Recommendation explanations' };
   }
+  if (pathname.startsWith('/learner/quizzes')) {
+    return { surface: 'assessment', courseId: null, lessonId: null, assessmentId: null, label: 'Course quiz · concepts only' };
+  }
   if (pathname.startsWith('/learner/assessments')) {
     return { surface: 'assessment', courseId: null, lessonId: null, assessmentId: null, label: 'Assessments · concepts only' };
   }
   if (pathname.startsWith('/learner/ai-assistant')) {
     return { surface: 'assistant', courseId: null, lessonId: null, assessmentId: null, label: 'Full assistant' };
   }
-  if (pathname === '/learner/dashboard' || pathname === '/learner' || pathname === '/learner/') {
+  if (pathname.startsWith('/learner/study-planner') || pathname.startsWith('/learner/calendar')) {
+ return { surface: 'planner', courseId: null, lessonId: null, assessmentId: null, label: 'Study planning' };
+ }
+ if (pathname.startsWith('/learner/flashcards')) {
+ return { surface: 'flashcards', courseId: null, lessonId: null, assessmentId: null, label: 'Flashcard review' };
+ }
+ if (pathname.startsWith('/learner/practice')) {
+ return { surface: 'practice', courseId: null, lessonId: null, assessmentId: null, label: 'Practice zone' };
+ }
+ if (pathname.startsWith('/learner/notes')) {
+ return { surface: 'notes', courseId: null, lessonId: null, assessmentId: null, label: 'My notes' };
+ }
+ if (pathname === '/learner/dashboard' || pathname === '/learner' || pathname === '/learner/') {
     return { surface: 'dashboard', courseId: null, lessonId: null, assessmentId: null, label: 'Dashboard · general help' };
   }
   return { surface: 'assistant', courseId: null, lessonId: null, assessmentId: null, label: 'Your enrolled courses' };
@@ -127,6 +142,26 @@ const SUGGESTIONS = {
     'Explain a concept in simpler terms.',
     'What should I review before an assessment?',
   ],
+ planner: [
+ 'Help me plan a realistic study week.',
+ 'Which of my courses should I prioritise?',
+ 'How long should each study block be?',
+ ],
+ flashcards: [
+ 'Give me a memory technique for these concepts.',
+ 'Explain a card I am stuck on.',
+ 'How should I space my reviews?',
+ ],
+ practice: [
+ 'Explain why an answer was wrong.',
+ 'Give me a study tip for this topic.',
+ 'Help me understand this concept.',
+ ],
+ notes: [
+ 'Help me summarise this idea in my notes.',
+ 'Explain a concept I am writing about.',
+ 'Suggest how to organise my notes.',
+ ],
 };
 
 function readStoredMessages(userId) {

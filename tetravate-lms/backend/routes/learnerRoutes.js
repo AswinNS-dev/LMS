@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { learnerController } from '../controllers/learnerController.js';
+import learnerExperienceRoutes from './learnerExperienceRoutes.js';
 import { authenticate, authorizeRoles, requireTenant } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -11,11 +12,18 @@ router.use(authenticate, requireTenant, authorizeRoles('LEARNER'));
 router.get('/dashboard', learnerController.dashboard);
 
 router.get('/courses', learnerController.listCourses);
+router.get('/catalog', learnerController.listCatalog);
 router.get('/courses/:courseId', learnerController.getCourse);
 
 router.get('/lessons/:lessonId', learnerController.getLesson);
 router.post('/lessons/:lessonId/complete', learnerController.completeLesson);
 router.put('/lessons/:lessonId/position', learnerController.saveLessonPosition);
+
+router.get('/quizzes', learnerController.listQuizzes);
+router.get('/quizzes/:quizId', learnerController.getQuiz);
+router.post('/quizzes/:quizId/attempts', learnerController.startQuizAttempt);
+router.get('/quizzes/:quizId/attempts/:attemptId', learnerController.getQuizAttempt);
+router.post('/quizzes/:quizId/attempts/:attemptId/submit', learnerController.submitQuizAttempt);
 
 router.get('/assessments', learnerController.listAssessments);
 router.get('/assessments/:assessmentId', learnerController.getAssessment);
@@ -39,5 +47,9 @@ router.put('/settings', learnerController.updateSettings);
 router.get('/ai/status', learnerController.aiStatus);
 router.post('/ai/chat', learnerController.aiChat);
 router.get('/ai/materials', learnerController.aiMaterials);
+
+// Phase 2 learner experience features (study planner, notes, flashcards, practice,
+// discussions, achievements, search, documents, accessibility, feedback).
+router.use('/experience', learnerExperienceRoutes);
 
 export default router;

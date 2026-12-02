@@ -1,4 +1,5 @@
 import { learnerService } from '../services/learnerService.js';
+import { learnerQuizService } from '../services/learnerQuizService.js';
 import { sendResponse } from '../utils/response.js';
 
 // Error codes that indicate the learner schema or database is not available yet.
@@ -69,6 +70,23 @@ export const learnerController = {
         res,
         statusCode: 200,
         message: 'Enrolled courses retrieved',
+        data: { courses, total: courses.length },
+      });
+    } catch (error) {
+      return handleError(error, res, next);
+    }
+  },
+
+  listCatalog: async (req, res, next) => {
+    try {
+      const courses = await learnerService.listCourseCatalog(
+        req.user.id,
+        req.user.organizationId
+      );
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: 'Available courses retrieved',
         data: { courses, total: courses.length },
       });
     } catch (error) {
@@ -275,6 +293,82 @@ export const learnerController = {
         req.user.organizationId
       );
       return sendResponse({ res, statusCode: 200, message: 'Notifications marked as read', data });
+    } catch (error) {
+      return handleError(error, res, next);
+    }
+  },
+
+  listQuizzes: async (req, res, next) => {
+    try {
+      const quizzes = await learnerQuizService.listQuizzes(req.user.id, req.user.organizationId);
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: 'Quizzes retrieved',
+        data: { quizzes, total: quizzes.length },
+      });
+    } catch (error) {
+      return handleError(error, res, next);
+    }
+  },
+
+  getQuiz: async (req, res, next) => {
+    try {
+      const quizId = assertUuid(req.params.quizId, 'quizId');
+      const data = await learnerQuizService.getQuiz(quizId, req.user.id, req.user.organizationId);
+      return sendResponse({ res, statusCode: 200, message: 'Quiz retrieved', data });
+    } catch (error) {
+      return handleError(error, res, next);
+    }
+  },
+
+  startQuizAttempt: async (req, res, next) => {
+    try {
+      const quizId = assertUuid(req.params.quizId, 'quizId');
+      const data = await learnerQuizService.startAttempt(
+        quizId,
+        req.user.id,
+        req.user.organizationId
+      );
+      return sendResponse({
+        res,
+        statusCode: 201,
+        message: data.resumed ? 'Quiz attempt resumed' : 'Quiz attempt started',
+        data,
+      });
+    } catch (error) {
+      return handleError(error, res, next);
+    }
+  },
+
+  getQuizAttempt: async (req, res, next) => {
+    try {
+      const quizId = assertUuid(req.params.quizId, 'quizId');
+      const attemptId = assertUuid(req.params.attemptId, 'attemptId');
+      const data = await learnerQuizService.getAttempt(
+        attemptId,
+        quizId,
+        req.user.id,
+        req.user.organizationId
+      );
+      return sendResponse({ res, statusCode: 200, message: 'Quiz attempt retrieved', data });
+    } catch (error) {
+      return handleError(error, res, next);
+    }
+  },
+
+  submitQuizAttempt: async (req, res, next) => {
+    try {
+      const quizId = assertUuid(req.params.quizId, 'quizId');
+      const attemptId = assertUuid(req.params.attemptId, 'attemptId');
+      const data = await learnerQuizService.submitAttempt(
+        quizId,
+        attemptId,
+        req.user.id,
+        req.user.organizationId,
+        req.body || {}
+      );
+      return sendResponse({ res, statusCode: 200, message: 'Quiz submitted', data });
     } catch (error) {
       return handleError(error, res, next);
     }

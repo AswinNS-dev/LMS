@@ -6,6 +6,7 @@ import { learnerController } from '../controllers/learnerController.js';
 import { assignmentController } from '../controllers/assignmentController.js';
 import { assessmentController } from '../controllers/assessmentController.js';
 import { teachingOpsController } from '../controllers/teachingOpsController.js';
+import { messagingController } from '../controllers/messagingController.js';
 import { analyticsController } from '../controllers/analyticsController.js';
 import {
   authenticate,
@@ -24,9 +25,11 @@ const protect = [authenticate, requireTenant, authorizeRoles('INSTRUCTOR')];
 router.get('/context',   ...protect, instructorController.getContext);
 router.get('/dashboard', ...protect, instructorController.getDashboard);
 
-// Courses (Phase 3)
+// Courses (Phase 3 + Step 3 enhancements)
 router.get('/courses',           ...protect, instructorCourseController.list);
 router.get('/courses/:courseId', ...protect, instructorCourseController.getById);
+router.put('/courses/:courseId', ...protect, instructorCourseController.update);
+router.patch('/courses/:courseId/status', ...protect, instructorCourseController.updateStatus);
 
 // Modules (Phase 3)
 router.get('/courses/:courseId/modules',  ...protect, courseContentController.getCurriculum);
@@ -49,11 +52,13 @@ router.post('/lessons/:lessonId/resources', ...protect, courseContentController.
 router.put('/resources/:resourceId',        ...protect, courseContentController.updateResource);
 router.delete('/resources/:resourceId',     ...protect, courseContentController.deleteResource);
 
-// Learners (Phase 4)
+// Learners (Phase 4 + Step 4 enhancements)
 router.get('/learners/summary',             ...protect, learnerController.getSummary);
 router.get('/learners',                     ...protect, learnerController.list);
 router.get('/learners/:learnerId',          ...protect, learnerController.getProfile);
 router.get('/learners/:learnerId/progress', ...protect, learnerController.getProgress);
+router.get('/learners/:learnerId/assessments', ...protect, learnerController.getAssessments);
+router.get('/learners/:learnerId/activity',    ...protect, learnerController.getActivity);
 router.get('/learners/:learnerId/assignments', ...protect, assignmentController.listLearnerAssignments);
 
 // Assignments, Submissions & Grading (Phase 5)
@@ -105,12 +110,14 @@ router.patch('/attempts/:attemptId/publish-result', ...protect, assessmentContro
 router.get('/classes/summary', ...protect, teachingOpsController.getClassSummary);
 router.get('/classes',         ...protect, teachingOpsController.listClasses);
 router.post('/classes',        ...protect, teachingOpsController.createClass);
-router.get('/classes/:classId',         ...protect, teachingOpsController.getClassById);
-router.put('/classes/:classId',         ...protect, teachingOpsController.updateClass);
-router.patch('/classes/:classId/cancel', ...protect, teachingOpsController.cancelClass);
+router.get('/classes/:classId',          ...protect, teachingOpsController.getClassById);
+router.put('/classes/:classId',          ...protect, teachingOpsController.updateClass);
+router.patch('/classes/:classId/cancel',   ...protect, teachingOpsController.cancelClass);
+router.patch('/classes/:classId/complete', ...protect, teachingOpsController.completeClass);
 
 router.get('/attendance/summary', ...protect, teachingOpsController.getAttendanceSummary);
 router.get('/attendance',         ...protect, teachingOpsController.getAttendanceHistory);
+router.get('/attendance/export',  ...protect, teachingOpsController.exportAttendanceCsv);
 router.get('/classes/:classId/attendance',  ...protect, teachingOpsController.getClassAttendance);
 router.post('/classes/:classId/attendance', ...protect, teachingOpsController.saveClassAttendance);
 router.put('/classes/:classId/attendance',  ...protect, teachingOpsController.saveClassAttendance);
@@ -120,8 +127,20 @@ router.get('/announcements',  ...protect, teachingOpsController.listAnnouncement
 router.post('/announcements', ...protect, teachingOpsController.createAnnouncement);
 router.get('/announcements/:announcementId',          ...protect, teachingOpsController.getAnnouncementById);
 router.put('/announcements/:announcementId',          ...protect, teachingOpsController.updateAnnouncement);
-router.patch('/announcements/:announcementId/publish', ...protect, teachingOpsController.publishAnnouncement);
-router.patch('/announcements/:announcementId/archive', ...protect, teachingOpsController.archiveAnnouncement);
+router.patch('/announcements/:announcementId/publish',   ...protect, teachingOpsController.publishAnnouncement);
+router.patch('/announcements/:announcementId/unpublish', ...protect, teachingOpsController.unpublishAnnouncement);
+router.patch('/announcements/:announcementId/archive',   ...protect, teachingOpsController.archiveAnnouncement);
+
+// Messaging & Communication (Step 10)
+router.get('/messages/recipients',   ...protect, messagingController.listRecipients);
+router.get('/messages/unread-count', ...protect, messagingController.getUnreadCount);
+router.get('/messages/conversations',  ...protect, messagingController.listConversations);
+router.post('/messages/conversations', ...protect, messagingController.initiateConversation);
+router.get('/messages/conversations/:conversationId',          ...protect, messagingController.getConversationById);
+router.post('/messages/conversations/:conversationId/messages', ...protect, messagingController.sendMessage);
+router.patch('/messages/conversations/:conversationId/read',    ...protect, messagingController.markAsRead);
+router.patch('/messages/conversations/:conversationId/archive', ...protect, messagingController.archiveConversation);
+router.patch('/messages/conversations/:conversationId/restore', ...protect, messagingController.restoreConversation);
 
 // Analytics, Reports, Profile & Settings (Phase 8)
 router.get('/analytics/overview',          ...protect, analyticsController.getOverview);

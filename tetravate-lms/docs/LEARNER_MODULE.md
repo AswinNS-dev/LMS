@@ -60,7 +60,18 @@ The root class is `.lr-root`. All learner CSS is scoped beneath it (or `.lr-stan
 | `/learner/certificates` | Certificates |
 | `/learner/notifications` | Notifications |
 | `/learner/profile` | Profile |
-| `/learner/settings` | Settings |
+| `/learner/settings` | Settings (accessibility + offline controls) |
+| `/learner/study-planner` | Personal study planner and weekly goal |
+| `/learner/calendar` | Learning calendar and day agenda |
+| `/learner/notes` | Personal notes |
+| `/learner/bookmarks` | Saved lessons, courses and resources |
+| `/learner/flashcards` | Flashcard decks and spaced review |
+| `/learner/practice` | Practice zone (quick, topic, revision, AI sets) |
+| `/learner/discussions` | Course discussion forum |
+| `/learner/achievements` | Achievement badges and learning streak |
+| `/learner/leaderboard` | Opt-in cohort leaderboard |
+| `/learner/documents` | Personal document library |
+| `/learner/feedback` | Course feedback |
 
 `App.jsx` keeps `/learner/*` outside the existing `MainLayout`. `AppRoutes.jsx` mounts `LearnerRoutes` before the catch-all route. A learner signing in is redirected to `/learner/dashboard`; a requested learner URL is preserved through login. A non-learner authenticated user sees the learner access-denied screen.
 
@@ -323,13 +334,187 @@ The instructor module exposes authoring, publish, submission-list, grading, eval
 - Certificates support an optional existing `downloadUrl`; this module does not generate PDF certificates.
 - Profile photos are not supported; initials are shown with an explicit note.
 - Learners cannot change passwords or emails from this workspace; those are organization-managed.
-- Learners cannot self-enroll; courses appear after an administrator enrolls them.
+- Learners can self-enroll in published courses from the **Available to enroll** catalogue. Enrollment still uses the shared enrollment endpoint, and unpublished, archived or already-enrolled courses are excluded.
 - The AI assistant is disabled unless an OpenAI-compatible endpoint is configured. Material search is keyword-based, not semantic. A real provider should be evaluated against the governance prompt before production use.
 - Recommendations are rule-based and deterministic by design, not AI-generated.
-- Curriculum and assessment authoring is outside the learner module. Administrators or instructors must populate `course_modules`, `lessons` and `assessments`; otherwise the learner pages correctly show empty states.
+- Curriculum and assessment authoring is outside the learner module. Administrators or instructors populate `course_modules`, `course_lessons`, `learning_resources`, `quizzes` and `quiz_questions` through the instructor workspace.
+- Instructor-authored lessons are mirrored read-only into the learner `lessons` table when a learner opens an enrolled course, so the lesson and progress flow works without an instructor schema change. The mirror uses the lesson description as reading text. Published instructor learning resources are read directly from the instructor table and shown on the lesson page; they are not copied. Source edits and deletions are reconciled on the next learner page load. Learner-authored `lessons` and `assessments` remain independent.
+- Instructor-published quizzes appear under **Course quizzes** on the learner assessments page. Learner attempts are recorded in `quiz_attempts` and `quiz_responses`; objective questions are auto-marked, written answers wait for instructor evaluation, and scores become visible only after the instructor publishes the result. The separate learner `assessments` flow is unchanged.
 - The floating assistant is a viewport overlay. On small screens its bottom sheet can cover lesson navigation while open; minimize/close returns the learner to the controls. It is not a replacement for the full assistant page.
 - Learner assignment submission is not implemented. See section 8.1 for the reviewed instructor-side contract and the requirements that must be agreed before a learner flow is added.
 - The SQLite demo schema does not include the full assessment and lesson-progress columns; PostgreSQL is the supported verification path.
 - Timed assessments are server-enforced but are not proctored. The server rejects late answers and finalizes the attempt; browser-level restrictions, identity verification and exam lockdown are out of scope.
 - Notification email delivery is not implemented. Learner notification preferences are stored for future delivery, and the UI states that delivery is not configured.
 - The repository has no automated test framework or test script. Verification used syntax checks, a production build, live PostgreSQL API checks and browser checks; no unit or integration test suite was added.
+## 13. Learner Experience Phase 2 (additive)
+
+Phase 2 keeps the original 13 learner routes and adds 11 learner-owned pages plus enhancements inside existing surfaces. All styles are scoped to the learner shell and reuse the existing `--lr-*` palette; no global CSS reset or replacement theme was introduced. The implementation is additive at every layer: new tables, new services/models, new routes under `/api/v1/learner/experience`, and new frontend components imported only by learner pages.
+
+### 13.1 Feature map
+
+| # | Feature | Entry point | Behaviour |
+| --- | --- | --- | --- |
+| 01 | Personal study planner | `/learner/study-planner`, dashboard widget | Week view, create/edit/complete/delete sessions, weekly goal, conflict detection, overdue state, deep link to lesson/course |
+| 02 | My notes | `/learner/notes` | Create, edit, favourite, search and delete notes; optimistic-concurrency `updatedAt` check returns `409 NOTE_CONFLICT` with the server copy |
+| 03 | Bookmarks | `/learner/bookmarks`, star control on lessons/courses | Save `LESSON`, `COURSE` or `RESOURCE` items with an optional note; toggle from the owning page |
+| 04 | Learning calendar | `/learner/calendar` | Month grid plus day agenda combining study sessions, assessment due dates and assignment deadlines; overdue highlighting |
+| 05 | Flashcards | `/learner/flashcards` | Decks, cards, study queue and SM-2-style rating (`AGAIN`/`HARD`/`GOOD`/`EASY`); review history stored per learner |
+| 06 | Practice zone | `/learner/practice` | `QUICK`, `TOPIC`, `REVISION` and `AI` sessions; server-graded answers; practice never writes graded `assessment_attempts` |
+| 07 | Course discussion forum | `/learner/discussions` | Threads scoped to an enrolled course, replies, likes, reporting and author-only edit/delete; moderation reports stored for staff review |
+| 08 | Advanced video learning | Learning Space | Playback speed, ±10 s, PiP, fullscreen, keyboard shortcuts, timestamp bookmarks and clickable transcript |
+| 09 | AI tutor | Full assistant + floating assistant | Existing assistant upgraded with route-aware surfaces, quick prompts and course-material citations |
+| 10 | AI practice generator | Practice Zone → AI practice | Generates grounded MCQ sets from a course/lesson, previews them, starts a practice session and keeps the set in history |
+| 11 | AI summarizer | Learning Space → lesson AI panel | Summary, key points and glossary generated from the lesson content; cached and clearly labelled as AI-generated |
+| 12 | Personalised learning paths | Recommendations page | Deterministic, ordered next-step path with reasons and a coach note; cached server-side |
+| 13 | Achievement badges | `/learner/achievements` | Seeded badge definitions, earned state and progress computed from real activity |
+| 14 | Learning streaks | Achievements page, dashboard strip | Consecutive UTC activity days from `learner_activity_days`; current and longest streak |
+| 15 | Leaderboard | `/learner/leaderboard` | Opt-in, weekly/monthly/all-time, weighted score, anonymous/custom display name, self rank; default off |
+| 16 | Offline learning | Learning Space + settings | Saves lesson payload in IndexedDB, queues completion/position actions while offline, flushes them when back online |
+| 17 | Global learning search | Learner header | Searches courses, lessons, notes, bookmarks, flashcards, discussions and practice sets; recent searches stored per learner |
+| 18 | Personal document library | `/learner/documents` | Authenticated upload (base64, app limit 5 MB within the 8 MB JSON limit), metadata, authenticated download and delete; learner-owned only |
+| 19 | Accessibility preferences | `/learner/settings` | Font scale 90–150, text spacing 0–2, reduced motion, high contrast, captions and transcript defaults; persisted and applied live |
+| 20 | Course feedback | `/learner/feedback` | Per-course rating, comments and optional suggestions; one current feedback record per learner/course, list shows submitted feedback |
+
+### 13.2 Data model (migration 010)
+
+`database/schema/010_learner_experience.sql` (PostgreSQL) and `database/schema/sqlite/010_learner_experience.sql` (demo fallback) are additive and idempotent. No existing table is dropped, truncated or renamed. New tables:
+
+| Area | Tables |
+| --- | --- |
+| Planner | `learner_study_sessions`, `learner_study_goals` |
+| Notes and bookmarks | `learner_notes`, `learner_bookmarks` |
+| Flashcards | `learner_flashcard_decks`, `learner_flashcards`, `learner_flashcard_reviews` |
+| Practice and AI | `learner_practice_sessions`, `learner_practice_questions`, `learner_ai_practice_sets` |
+| Community | `learner_discussion_threads`, `learner_discussion_replies`, `learner_discussion_likes`, `learner_discussion_reports` |
+| Video | `learner_video_bookmarks` |
+| Personalisation | `learner_learning_paths`, `learner_achievement_definitions`, `learner_achievements`, `learner_activity_days`, `learner_leaderboard_settings` |
+| Convenience | `learner_search_history`, `learner_documents`, `learner_offline_downloads`, `learner_accessibility_preferences`, `learner_course_feedback` |
+
+Every table carries `organization_id` and `learner_id` (or a derived learner key through its parent), timestamps and the indexes required by the list queries. Achievement definitions are seeded in the same migration with `ON CONFLICT DO NOTHING` semantics; the SQLite script uses `INSERT OR IGNORE`. `dbBootstrap.js` registers both scripts and verifies checksums through `schema_migrations`.
+### 13.3 API reference
+
+All routes require `authenticate`, `requireTenant` and `authorizeRoles('LEARNER')`, and are mounted under `/api/v1/learner/experience`. The caller's user and organization ids always come from the JWT.
+
+| Method | Endpoint | Purpose |
+| --- | --- | --- |
+| GET | `/planner/overview` | Today, upcoming sessions, week summary, goal, streak hint |
+| GET | `/planner/sessions?from=&to=` | Sessions in a date range |
+| POST | `/planner/sessions` | Create a study session; conflict list returned |
+| PATCH | `/planner/sessions/:sessionId` | Update title, date, time, duration, course/lesson, objective |
+| POST | `/planner/sessions/:sessionId/complete` | Mark complete (idempotent) |
+| DELETE | `/planner/sessions/:sessionId` | Delete an owned session |
+| PUT | `/planner/goal` | Save weekly target sessions/minutes |
+| GET | `/notes?search=&courseId=&favourite=` | Filtered notes |
+| POST | `/notes` | Create note |
+| PATCH | `/notes/:noteId` | Update note with `updatedAt` concurrency check |
+| DELETE | `/notes/:noteId` | Delete note |
+| GET | `/bookmarks?type=` | Bookmarks with resolved titles and links |
+| POST | `/bookmarks` | Create or return existing bookmark |
+| DELETE | `/bookmarks/:bookmarkId` | Remove bookmark |
+| GET | `/calendar?from=&to=` | Events (sessions, assessment due, assignment due) plus sessions |
+| GET | `/flashcards` | Decks, due counts and weekly review totals |
+| POST | `/flashcards` | Create deck |
+| GET | `/flashcards/:deckId` | Deck and cards |
+| PATCH | `/flashcards/:deckId` | Update deck |
+| DELETE | `/flashcards/:deckId` | Delete deck and cards |
+| GET | `/flashcards/:deckId/queue?limit=` | Due study queue |
+| POST | `/flashcards/:deckId/cards` | Add card |
+| PATCH | `/flashcards/cards/:cardId` | Edit card |
+| DELETE | `/flashcards/cards/:cardId` | Delete card |
+| POST | `/flashcards/cards/:cardId/review` | Submit `AGAIN`/`HARD`/`GOOD`/`EASY`; updates scheduling |
+| GET | `/practice/overview` | Stats, topics, recent sessions |
+| POST | `/practice/sessions` | Start `QUICK`/`TOPIC`/`REVISION` session |
+| GET | `/practice/sessions/:sessionId` | Session and questions (answers hidden until answered) |
+| POST | `/practice/sessions/:sessionId/answer` | Grade one answer |
+| POST | `/practice/sessions/:sessionId/complete` | Finalise and score |
+| GET | `/discussions?courseId=&search=&sort=` | Enrolled-course threads |
+| POST | `/discussions` | Create thread |
+| GET | `/discussions/:threadId` | Thread and replies |
+| PATCH | `/discussions/:threadId` | Author edit |
+| DELETE | `/discussions/:threadId` | Author delete |
+| POST | `/discussions/:threadId/replies` | Add reply |
+| DELETE | `/discussions/replies/:replyId` | Author delete reply |
+| POST | `/discussions/likes` | Toggle like on a thread/reply |
+| POST | `/discussions/reports` | Report content for moderation |
+| GET | `/lessons/:lessonId/video-bookmarks` | Timestamp bookmarks for a lesson |
+| POST | `/lessons/:lessonId/video-bookmarks` | Save a timestamp bookmark |
+| DELETE | `/lessons/:lessonId/video-bookmarks/:bookmarkId` | Remove timestamp bookmark |
+| POST | `/ai/practice-sets` | Generate a grounded AI practice set |
+| GET | `/ai/practice-sets` | Previous AI sets |
+| GET | `/ai/practice-sets/:setId` | One set with questions |
+| DELETE | `/ai/practice-sets/:setId` | Delete set |
+| POST | `/ai/practice-sets/:setId/start` | Start practice from a generated set |
+| POST | `/ai/summarize` | Lesson summary, key points, glossary |
+| GET | `/learning-path` | Deterministic next-step path with reasons |
+| GET | `/achievements` | Earned and locked badges with progress |
+| GET | `/streak` | Current/longest streak and recent days |
+| GET | `/leaderboard?period=` | Opt-in entries, self rank, weights |
+| PUT | `/leaderboard/settings` | Enable/disable and choose display mode |
+| GET | `/search?q=&type=` | Cross-feature search with counts |
+| GET | `/search/recent` | Recent search terms |
+| DELETE | `/search/recent` | Clear recent searches |
+| GET | `/documents` | Learner's documents |
+| POST | `/documents` | Upload document (base64 payload) |
+| GET | `/documents/:documentId/download` | Authenticated file download |
+| DELETE | `/documents/:documentId` | Delete document |
+| GET | `/accessibility` | Persisted accessibility preferences |
+| PUT | `/accessibility` | Save preferences (clamped server-side) |
+| GET | `/feedback/courses` | Courses available for feedback |
+| GET | `/feedback` | Learner's submitted feedback |
+| POST | `/feedback` | Submit/update course feedback |
+| GET | `/offline` | Offline manifest (enrolled reading lessons) |
+| GET | `/offline/lessons/:lessonId` | Offline payload for one lesson |
+| POST | `/offline/downloads` | Record a download |
+| DELETE | `/offline/downloads` | Remove a download record |
+
+Existing endpoints were extended, not replaced: `GET /api/v1/learner/lessons/:lessonId` now includes `transcript`, and lesson completion/position endpoints record activity days used by streaks and badges.
+### 13.4 Behaviour and integration notes
+
+**Planner and calendar.** Sessions store a local study date plus `startTime`/`endTime`. The server rejects overlapping sessions with `409 SCHEDULE_CONFLICT` and returns the conflicting rows; the UI asks for confirmation before re-submitting with `allowConflict`. Calendar events combine owned sessions, published assessment due dates for enrolled courses and assignment deadlines where the instructor schema exposes them. Agenda links point at real lesson, course or assessment routes; nothing is duplicated into a second calendar table.
+
+**Notes.** Notes support an optional course link, tags and favourite state. Updates send the last known `updatedAt`; a concurrent edit returns `409 NOTE_CONFLICT` and the client offers to reload the server copy instead of overwriting it.
+
+**Bookmarks and search.** `BookmarkButton` posts a stable resource descriptor (`{ bookmarkType, courseId, lessonId, resourceId }`) and reuses an existing row for the same resource. Global search runs one tenant-scoped query per feature area, caps each group, records the term in `learner_search_history`, and links directly to the owning route. Notes, bookmarks and practice sets are learner-private and never appear in another learner's results.
+
+**Flashcards.** Scheduling follows a small SM-2 variant: `AGAIN` resets the interval, `HARD` grows it slowly, `GOOD` uses the normal interval and `EASY` adds an ease bonus. Reviews write `learner_flashcard_reviews` and update `due_at`; the study queue only returns cards due today. A deck can be scoped to one course, but no instructor content is modified.
+
+**Practice Zone.** `QUICK` samples published questions from the learner's courses, `TOPIC` filters by course or assessment, `REVISION` clones questions the learner previously answered incorrectly, and `AI` starts a session from a generated set. Answers are graded and stored only in `learner_practice_questions`/`learner_practice_sessions`; practice never creates or modifies `assessment_attempts`, so it cannot affect a graded score. Correct option indexes are omitted from the session payload until a question is answered.
+
+**Discussions.** Thread creation and reading require enrollment in the thread's course, checked server-side on every request. Authors can edit or delete their own thread/reply; learners can like and report content but cannot moderate. Reports are stored with a reason and status for staff review; no report auto-hides content.
+
+**Advanced video and AI lesson panel.** `AdvancedVideoPlayer` wraps the existing video element and adds playback rate, ±10 s, mute/volume, picture-in-picture, fullscreen and keyboard control. Transcript timestamps parse `[hh:]mm:ss` lines and seek the player; transcript visibility also honours the accessibility preference. Timestamp bookmarks are stored per learner/lesson. `LessonAiPanel` calls the summarizer on demand, renders summary/key points/glossary and labels the output as AI-generated; if AI is not configured it shows an explicit unavailable state rather than fake content.
+
+**AI tutor and AI practice.** The existing `aiService` is reused: the same provider configuration, timeout, grounding rules and `503 AI_NOT_CONFIGURED` behaviour apply. Phase 2 adds surfaces for practice generation and lesson summarisation, and the floating assistant resolves course/lesson/assessment context from the current route. Generated practice sets are persisted so a learner can reopen them; generation is never presented as an official assessment. The full assistant page keeps course-material citations as links.
+
+**Personalised learning path.** The path is deterministic and derived from progress, next incomplete lessons and failed assessments. Steps carry `reason` text and a `link`; the response includes a server-written `coachNote` and a `cached` flag. The UI never claims the path is AI-generated.
+
+**Achievements and streaks.** Badge definitions are seeded once. Earned rows are inserted when thresholds are met; progress toward locked badges is computed from the same real counts. Streaks use UTC activity days written by lesson completion, assessment submission and practice completion. A day is active only when recorded activity exists; the UI does not fill gaps.
+
+**Leaderboard privacy.** Participation is off by default. Only opted-in learners appear. `NAME` shows first name plus last initial, `ANONYMOUS` shows a neutral label, and `CUSTOM` uses a validated display name (40 characters). Email and surname are never returned. Scores use published weights over lessons, courses, assessments, study minutes, practice and badges; the UI exposes the explanation and weights. Disabling participation removes the learner immediately.
+
+**Offline learning.** `offlineStore.js` uses IndexedDB database `tetravate-learner-offline`. Reading lessons are cached by lesson id with course metadata, content and transcript. Completion and last-position actions attempted offline are queued as `COMPLETE_LESSON`/`SAVE_POSITION` and flushed on reconnect, window focus or from Settings. The server stores only a small download manifest so another device can see what was saved; the actual lesson content stays on the device. IndexedDB absence is detected and reported instead of silently failing.
+
+**Documents.** Uploads are base64-encoded in the JSON request; the server raises the JSON limit to 8 MB for the learner API. Files are stored as bytea with a MIME type, size and original name. Download requires the owning learner and tenant; there is no public URL. Deletion removes the stored row only for its owner.
+
+**Accessibility.** Preferences persist in `learner_accessibility_preferences` and are cached in `localStorage` (`tetravate_learner_a11y`) so the shell can apply them before the network responds. `AccessibilityProvider` listens for `learner:accessibility-updated`, applies font scale, letter/word spacing, high-contrast, reduced-motion and caption/transcript defaults through CSS variables and classes, and never edits the base palette. The settings panel writes through the API and applies immediately.
+
+**Course feedback.** One feedback record is kept per learner and course; resubmitting updates it. Ratings are 1–5 and comments are optional. The feedback page lists only the learner's own submissions and the courses they are enrolled in.
+
+### 13.5 Frontend integration
+
+- `LearnerRoutes.jsx` keeps the original 13 routes and adds the 11 pages; `learner-experience.css` is imported after `learner.css` so every rule is additive.
+- `Sidebar.jsx` adds a **Study tools** section for the new pages without touching Account navigation.
+- `Header.jsx` mounts `GlobalSearch` and maps the new paths to human page labels.
+- `DashboardPage.jsx` adds `EngagementStrip` (streak, achievements, leaderboard) and `StudyPlannerWidget` above the existing stat grid and continue-learning card.
+- `SettingsPage.jsx` adds Accessibility and Offline learning cards; `LearnerLayout.jsx` mounts `AccessibilityProvider` so preferences apply across the shell.
+- `LearningSpacePage.jsx` replaces the plain video element with `AdvancedVideoPlayer`, adds lesson bookmarks, offline saving and `LessonAiPanel`, and preserves the existing completion flow.
+- `RecommendationsPage.jsx` adds `LearningPathPanel`; `CourseDetailPage.jsx` adds a course bookmark and a feedback link.
+- Deep links are supported: `/learner/notes?note=`, `/learner/flashcards?deck=`, `/learner/discussions?thread=`, `/learner/practice?aiSet=` and the assistant's `?courseId=`.
+
+### 13.6 Verification performed
+
+- All 64 learner frontend JavaScript/JSX files parsed successfully with `@babel/parser` (JSX plugin), including the 11 new pages and 11 new components.
+- All 28 changed/new backend JavaScript files pass `node --check`.
+- Every `learnerApi.*` call used by the learner module resolves to a defined client method (83 used, 107 exported).
+- The new PostgreSQL and SQLite schemas were audited for the SQLite demo dialect (no `FILTER`, `DISTINCT ON`, `INTERVAL`, casts, `NOW()` or partial `ON CONFLICT` clauses in the SQLite script) and for the additive contract (no `DROP TABLE`, no data truncation).
+- `npm run build` could not be executed in this environment because the sandbox blocks esbuild's child process (`spawn EPERM`). This is an environment limitation, not a code error; run `npm run build` and a live PostgreSQL smoke test in CI or a normal workstation before release.

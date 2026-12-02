@@ -5,6 +5,7 @@ import { Header } from '../components/Header';
 import { FloatingAiAssistant } from '../components/FloatingAiAssistant';
 import { learnerApi } from '../services/learnerApi';
 import { useTheme } from '../hooks/useTheme';
+import { AccessibilityProvider } from '../utils/accessibility';
 
 const SIDEBAR_KEY = 'tetravate_learner_sidebar';
 
@@ -73,6 +74,7 @@ export function LearnerLayout() {
       data-theme={theme}
     >
       <a className="lr-skip-link" href="#learner-main">Skip to content</a>
+ <AccessibilityProvider />
       <Sidebar
         collapsed={rail}
         mobileOpen={mobileOpen}

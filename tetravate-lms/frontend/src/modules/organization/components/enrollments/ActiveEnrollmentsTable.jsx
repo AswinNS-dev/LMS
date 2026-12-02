@@ -57,7 +57,10 @@ export const ActiveEnrollmentsTable = ({
                 <td className="font-mono text-[12px] font-semibold">{ae.deadline}</td>
                 <td>
                   <div className="flex items-center gap-2">
-                    <div className="w-16 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--color-bg-subtle)' }}>
+                    <div
+                      className="w-16 h-1.5 rounded-full overflow-hidden"
+                      style={{ height: '6px', backgroundColor: 'var(--color-progress-track, var(--color-bg-subtle))' }}
+                    >
                       <div
                         className="h-full rounded-full"
                         style={{
@@ -78,8 +81,8 @@ export const ActiveEnrollmentsTable = ({
                   <button
                     type="button"
                     onClick={() => onCancelEnrollment(ae.id)}
-                    className="text-[12px] font-medium hover:underline cursor-pointer"
-                    style={{ color: 'var(--color-error)' }}
+                    className="btn-danger-outline"
+                    style={{ padding: '4px 10px', fontSize: '12px' }}
                   >
                     Cancel
                   </button>

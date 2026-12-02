@@ -12,6 +12,7 @@ export const OrganizationHeader = ({
   tenant,
   adminProfile,
   onQuickSearch,
+  onSignOut,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -230,8 +231,12 @@ export const OrganizationHeader = ({
                 type="button"
                 onClick={() => {
                   setIsProfileOpen(false);
-                  logout();
-                  navigate('/login', { replace: true });
+                  if (onSignOut) {
+                    onSignOut();
+                  } else {
+                    logout();
+                    navigate('/login', { replace: true });
+                  }
                 }}
                 className="org-dropdown-item danger"
               >

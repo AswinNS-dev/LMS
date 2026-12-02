@@ -1,6 +1,7 @@
 import { config } from '../config/env.js';
 import { learnerModel } from '../models/learnerModel.js';
 import { aiService } from './aiService.js';
+import { learnerEngagementService } from './learnerEngagementService.js';
 
 function httpError(statusCode, code, message) {
   const error = new Error(message);
@@ -301,6 +302,7 @@ function buildMonthlyLessonHistory(rows, months = 6) {
 
 export const learnerService = {
   async listCourses(userId, organizationId) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const [rows, continueRows, lastRows] = await Promise.all([
       learnerModel.listEnrolledCourses(userId, organizationId),
       learnerModel.listContinueLessons(userId, organizationId),
@@ -312,11 +314,29 @@ export const learnerService = {
     return rows.map((row) => mapCourse(row, continueMap, lastMap));
   },
 
+  async listCourseCatalog(userId, organizationId) {
+    const rows = await learnerModel.listAvailableCourses(userId, organizationId);
+    return rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      description: row.description || '',
+      category: row.category || 'General',
+      duration: row.duration || null,
+      level: row.level || null,
+      instructor: row.instructor || 'Instructor',
+      lessonCount: num(row.lessonCount),
+      assessmentCount: num(row.assessmentCount),
+      courseStatus: row.status,
+    }));
+  },
+
   async getCourse(userId, organizationId, courseId) {
     const enrollment = await learnerModel.findEnrollment(userId, courseId, organizationId);
     if (!enrollment) {
       throw httpError(403, 'COURSE_ACCESS_DENIED', 'You are not enrolled in this course.');
     }
+
+    await learnerModel.syncInstructorLessons(userId, organizationId);
 
     const [modules, lessons, assessmentCount, certificate, nextLesson, lastRows] = await Promise.all([
       learnerModel.getCourseModules(courseId, organizationId),
@@ -362,17 +382,23 @@ export const learnerService = {
   },
 
   async getLesson(userId, organizationId, lessonId) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
     if (!lesson) {
       throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');
     }
 
-    const [resources, sequence, modules, courseLessons] = await Promise.all([
+    const [resources, instructorResources, sequence, modules, courseLessons] = await Promise.all([
       learnerModel.listLessonResources(lessonId, organizationId),
+      learnerModel.listInstructorLessonResources(lessonId, lesson.courseId, organizationId),
       learnerModel.listLessonSequence(lesson.courseId, userId, organizationId),
       learnerModel.getCourseModules(lesson.courseId, organizationId),
       learnerModel.getCourseLessons(lesson.courseId, userId, organizationId),
     ]);
+    const resourceIds = new Set(resources.map((resource) => resource.id));
+    const allResources = resources.concat(
+      instructorResources.filter((resource) => !resourceIds.has(resource.id))
+    );
 
     await learnerModel.touchLessonProgress({
       userId,
@@ -396,6 +422,7 @@ export const learnerService = {
         contentType: lesson.contentType,
         contentUrl: lesson.contentUrl || null,
         contentText: lesson.contentText || null,
+ transcript: lesson.transcript || null,
         estimatedMinutes: lesson.estimatedMinutes,
         position: lesson.position,
         module: { id: lesson.moduleId, title: lesson.moduleTitle },
@@ -404,7 +431,7 @@ export const learnerService = {
           title: lesson.courseTitle,
           modules: shapeCurriculum(modules, courseLessons),
         },
-        resources,
+        resources: allResources,
         isCompleted: lesson.progressStatus === 'COMPLETED',
         lastPositionSeconds: num(lesson.lastPositionSeconds),
         completedAt: lesson.completedAt || null,
@@ -420,6 +447,7 @@ export const learnerService = {
   },
 
   async completeLesson(userId, organizationId, lessonId) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
     if (!lesson) {
       throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');
@@ -433,7 +461,15 @@ export const learnerService = {
     });
 
     const progress = await learnerModel.recalculateCourseProgress(userId, lesson.courseId, organizationId);
-    let certificate = null;
+    // Streak days and achievement badges come from real completion events. A
+ // bookkeeping failure is logged inside recordActivity and never blocks the
+ // completion the learner just earned.
+ await learnerEngagementService.recordActivity({
+ userId,
+ organizationId,
+ source: 'LESSON',
+ });
+ let certificate = null;
     if (progress && num(progress.lessonCount) > 0 && num(progress.progress) >= 100) {
       certificate = await learnerModel.issueCertificate({
         userId,
@@ -453,6 +489,7 @@ export const learnerService = {
   },
 
   async saveLessonPosition(userId, organizationId, lessonId, positionSeconds) {
+    await learnerModel.syncInstructorLessons(userId, organizationId);
     const lesson = await learnerModel.findLessonForLearner(lessonId, userId, organizationId);
     if (!lesson) {
       throw httpError(404, 'LESSON_NOT_FOUND', 'This lesson was not found or is not available to you.');
@@ -732,6 +769,13 @@ export const learnerService = {
 
     const submitted = await learnerModel.findAttempt(attemptId, userId, organizationId);
     const review = await this.buildAttemptReview(submitted);
+ if (!submission.expired) {
+ await learnerEngagementService.recordActivity({
+ userId,
+ organizationId,
+ source: 'ASSESSMENT',
+ });
+ }
     return {
       ...review,
       // True when the server deadline had already passed and late answers were

@@ -84,6 +84,26 @@ export const NAV_GROUPS = [
     ],
   },
   {
+    group: 'ACADEMIC OPERATIONS',
+    label: 'Academic Operations',
+    items: [
+      {
+        id: 'academic-calendar',
+        label: 'Academic Calendar',
+        icon: 'CalendarDays',
+        path: '/organization/academic-calendar',
+        badge: null,
+      },
+      {
+        id: 'certificates',
+        label: 'Certificate Management',
+        icon: 'Award',
+        path: '/organization/certificates',
+        badge: null,
+      },
+    ],
+  },
+  {
     group: 'SYSTEM',
     label: 'System',
     items: [
@@ -122,6 +142,8 @@ export const SCREEN_METADATA = {
   batches: { group: 'ORGANIZATION MANAGEMENT', label: 'Batches', title: 'Batch & Cohort Management', desc: 'Schedule training cohorts, allocate instructors, and monitor cohort timelines.' },
   enrollments: { group: 'ORGANIZATION MANAGEMENT', label: 'Enrollments', title: 'Enrollment Management', desc: 'Review enrollment requests, assign learners, and track completion status.' },
   reports: { group: 'INSIGHTS', label: 'Reports & Analytics', title: 'Reports & Learning Analytics', desc: 'Comprehensive analytics on completions, learner engagement, and faculty performance.' },
+  'academic-calendar': { group: 'ACADEMIC OPERATIONS', label: 'Academic Calendar', title: 'Academic Calendar', desc: 'Plan, organize and monitor academic activities and important schedules.' },
+  certificates: { group: 'ACADEMIC OPERATIONS', label: 'Certificate Management', title: 'Certificate Management', desc: 'Manage certificate templates, learner achievements and certificate records.' },
   announcements: { group: 'SYSTEM', label: 'Announcements', title: 'Announcements & Communication', desc: 'Broadcast targeted notifications and announcements across cohorts and faculty.' },
   settings: { group: 'SYSTEM', label: 'Organization Settings', title: 'Organization Settings & Branding', desc: 'Configure tenant profile, white-label branding, academic rules, and security policies.' },
   profile: { group: 'SYSTEM', label: 'Profile Settings', title: 'Admin Profile Settings', desc: 'Manage administrator account credentials, personal contact, and security preferences.' },

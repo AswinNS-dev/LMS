@@ -9,6 +9,8 @@ import {
   Layers,
   UserPlus,
   BarChart3,
+  CalendarDays,
+  Award,
   Bell,
   Settings,
   User,
@@ -27,6 +29,8 @@ const ICON_MAP = {
   Layers,
   UserPlus,
   BarChart3,
+  CalendarDays,
+  Award,
   Bell,
   Settings,
   User,
@@ -37,6 +41,7 @@ export const OrganizationSidebar = ({
   onMobileClose,
   badgeCounts = {},
   tenant,
+  onSignOut,
 }) => {
   const navigate = useNavigate();
   const { logout } = useAuth();
@@ -110,6 +115,7 @@ export const OrganizationSidebar = ({
                       <NavLink
                         to={item.path}
                         onClick={onMobileClose}
+                        title={item.label}
                         className={({ isActive }) =>
                           `org-nav-item ${isActive ? 'active' : ''}`
                         }
@@ -154,8 +160,13 @@ export const OrganizationSidebar = ({
             <button
               type="button"
               onClick={() => {
-                logout();
-                navigate('/login', { replace: true });
+                if (onMobileClose) onMobileClose();
+                if (onSignOut) {
+                  onSignOut();
+                } else {
+                  logout();
+                  navigate('/login', { replace: true });
+                }
               }}
               className="org-signout-btn"
             >

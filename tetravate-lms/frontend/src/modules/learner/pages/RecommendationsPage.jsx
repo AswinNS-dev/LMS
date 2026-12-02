@@ -12,6 +12,7 @@ import { useLearnerResource } from '../hooks/useLearnerResource';
 import { learnerApi } from '../services/learnerApi';
 import { PageHeader } from '../components/PageHeader';
 import { RecommendationCard } from '../components/RecommendationCard';
+import { LearningPathPanel } from '../components/LearningPathPanel';
 import { SectionCard } from '../components/SectionCard';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { timeAgo } from '../utils/format';
@@ -101,6 +102,7 @@ export function RecommendationsPage() {
 
       <div className="lr-recommendations-layout">
         <div className="lr-recommendations-main">
+ <LearningPathPanel />
           <div className="lr-filter-tabs lr-filter-tabs--plain" role="group" aria-label="Filter recommendations">
             {FILTERS.map((option) => (
               <button

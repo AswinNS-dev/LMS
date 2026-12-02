@@ -13,7 +13,24 @@ async function requestInstructor(endpoint, options = {}) {
       ...options,
     });
 
-    return await response.json();
+    let payload = null;
+    try {
+      payload = await response.json();
+    } catch {
+      payload = null;
+    }
+
+    if (!response.ok) {
+      return (
+        payload || {
+          success: false,
+          message: `Request failed with status ${response.status}`,
+          error: { code: `HTTP_${response.status}` },
+        }
+      );
+    }
+
+    return payload;
   } catch (error) {
     return {
       success: false,
@@ -29,16 +46,27 @@ export const instructorApi = {
   getContext: () => requestInstructor('/context'),
   getDashboard: () => requestInstructor('/dashboard'),
 
-  // Courses (Phase 3)
+  // Courses (Phase 3 + Step 3 enhancements)
   getCourses: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set('search', params.search);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params.category && params.category !== 'ALL') qs.set('category', params.category);
+    if (params.sort) qs.set('sort', params.sort);
     const query = qs.toString();
     return requestInstructor(`/courses${query ? `?${query}` : ''}`);
   },
   getCourseById: (courseId) => requestInstructor(`/courses/${courseId}`),
+  updateCourse: (courseId, payload) =>
+    requestInstructor(`/courses/${courseId}`, {
+      method: 'PUT',
+      body: JSON.stringify(payload),
+    }),
+  updateCourseStatus: (courseId, status) =>
+    requestInstructor(`/courses/${courseId}/status`, {
+      method: 'PATCH',
+      body: JSON.stringify({ status }),
+    }),
 
   // Modules (Phase 3)
   getCurriculum: (courseId) => requestInstructor(`/courses/${courseId}/modules`),
@@ -104,13 +132,22 @@ export const instructorApi = {
   deleteResource: (resourceId) =>
     requestInstructor(`/resources/${resourceId}`, { method: 'DELETE' }),
 
-  // Learners (Phase 4)
+  // Learners (Phase 4 + Step 4 enhancements)
   getLearnerSummary: () => requestInstructor('/learners/summary'),
   getLearners: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.search) qs.set('search', params.search);
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params.enrollmentStatus && params.enrollmentStatus !== 'ACTIVE') {
+      qs.set('enrollmentStatus', params.enrollmentStatus);
+    }
+    if (params.progressRange && params.progressRange !== 'ALL') {
+      qs.set('progressRange', params.progressRange);
+    }
+    if (params.riskFilter && params.riskFilter !== 'ALL') {
+      qs.set('riskFilter', params.riskFilter);
+    }
     if (params.sort) qs.set('sort', params.sort);
     const query = qs.toString();
     return requestInstructor(`/learners${query ? `?${query}` : ''}`);
@@ -118,6 +155,8 @@ export const instructorApi = {
   getLearnerProfile: (learnerId) => requestInstructor(`/learners/${learnerId}`),
   getLearnerProgress: (learnerId) => requestInstructor(`/learners/${learnerId}/progress`),
   getLearnerAssignments: (learnerId) => requestInstructor(`/learners/${learnerId}/assignments`),
+  getLearnerAssessments: (learnerId) => requestInstructor(`/learners/${learnerId}/assessments`),
+  getLearnerActivity: (learnerId) => requestInstructor(`/learners/${learnerId}/activity`),
 
   // Assignments, Submissions & Grading (Phase 5)
   getAssignmentSummary: () => requestInstructor('/assignments/summary'),
@@ -143,14 +182,30 @@ export const instructorApi = {
       method: 'PATCH',
       body: JSON.stringify({ isPublished }),
     }),
-  getAssignmentSubmissions: (assignmentId, status = 'ALL') => {
-    const qs = status && status !== 'ALL' ? `?status=${status}` : '';
-    return requestInstructor(`/assignments/${assignmentId}/submissions${qs}`);
+  getAssignmentSubmissions: (assignmentId, params = 'ALL') => {
+    const filterObj = typeof params === 'string' ? { status: params } : params || {};
+    const qs = new URLSearchParams();
+    if (filterObj.status && filterObj.status !== 'ALL') qs.set('status', filterObj.status);
+    if (filterObj.publishedFilter && filterObj.publishedFilter !== 'ALL') {
+      qs.set('publishedFilter', filterObj.publishedFilter);
+    }
+    if (filterObj.search && filterObj.search.trim()) qs.set('search', filterObj.search.trim());
+    if (filterObj.sort && filterObj.sort !== 'submitted_desc') qs.set('sort', filterObj.sort);
+    const query = qs.toString();
+    return requestInstructor(`/assignments/${assignmentId}/submissions${query ? `?${query}` : ''}`);
   },
   getGradingQueue: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.assignmentId && params.assignmentId !== 'ALL') {
+      qs.set('assignmentId', params.assignmentId);
+    }
+    if (params.publishedFilter && params.publishedFilter !== 'ALL') {
+      qs.set('publishedFilter', params.publishedFilter);
+    }
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+    if (params.sort && params.sort !== 'submitted_desc') qs.set('sort', params.sort);
     const query = qs.toString();
     return requestInstructor(`/grading${query ? `?${query}` : ''}`);
   },
@@ -160,8 +215,11 @@ export const instructorApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  publishSubmissionResult: (submissionId) =>
-    requestInstructor(`/submissions/${submissionId}/publish-result`, { method: 'PATCH' }),
+  publishSubmissionResult: (submissionId, payload) =>
+    requestInstructor(`/submissions/${submissionId}/publish-result`, {
+      method: 'PATCH',
+      ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
+    }),
   requestResubmission: (submissionId, feedback) =>
     requestInstructor(`/submissions/${submissionId}/request-resubmission`, {
       method: 'PATCH',
@@ -220,19 +278,44 @@ export const instructorApi = {
       method: 'POST',
       body: JSON.stringify({ bankQuestionIds }),
     }),
-  getQuizAttempts: (quizId, status = 'ALL') =>
-    requestInstructor(`/quizzes/${quizId}/attempts${status !== 'ALL' ? `?status=${status}` : ''}`),
+  getQuizAttempts: (quizId, params = 'ALL') => {
+    const filterObj = typeof params === 'string' ? { status: params } : params || {};
+    const qs = new URLSearchParams();
+    if (filterObj.status && filterObj.status !== 'ALL') qs.set('status', filterObj.status);
+    if (filterObj.publishedFilter && filterObj.publishedFilter !== 'ALL') {
+      qs.set('publishedFilter', filterObj.publishedFilter);
+    }
+    if (filterObj.search && filterObj.search.trim()) qs.set('search', filterObj.search.trim());
+    if (filterObj.sort && filterObj.sort !== 'started_desc') qs.set('sort', filterObj.sort);
+    const query = qs.toString();
+    return requestInstructor(`/quizzes/${quizId}/attempts${query ? `?${query}` : ''}`);
+  },
   getQuizResults: (quizId) => requestInstructor(`/quizzes/${quizId}/results`),
-  getAssessmentGradingQueue: (status = 'PENDING_EVALUATION') =>
-    requestInstructor(`/assessments/grading${status !== 'ALL' ? `?status=${status}` : ''}`),
+  getAssessmentGradingQueue: (params = 'PENDING_EVALUATION') => {
+    const filterObj = typeof params === 'string' ? { status: params } : params || {};
+    const qs = new URLSearchParams();
+    if (filterObj.status && filterObj.status !== 'ALL') qs.set('status', filterObj.status);
+    if (filterObj.courseId && filterObj.courseId !== 'ALL') qs.set('courseId', filterObj.courseId);
+    if (filterObj.quizId && filterObj.quizId !== 'ALL') qs.set('quizId', filterObj.quizId);
+    if (filterObj.publishedFilter && filterObj.publishedFilter !== 'ALL') {
+      qs.set('publishedFilter', filterObj.publishedFilter);
+    }
+    if (filterObj.search && filterObj.search.trim()) qs.set('search', filterObj.search.trim());
+    if (filterObj.sort && filterObj.sort !== 'started_desc') qs.set('sort', filterObj.sort);
+    const query = qs.toString();
+    return requestInstructor(`/assessments/grading${query ? `?${query}` : ''}`);
+  },
   getAttemptById: (attemptId) => requestInstructor(`/attempts/${attemptId}`),
   evaluateAttempt: (attemptId, payload) =>
     requestInstructor(`/attempts/${attemptId}/evaluations`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
-  publishAttemptResult: (attemptId) =>
-    requestInstructor(`/attempts/${attemptId}/publish-result`, { method: 'PATCH' }),
+  publishAttemptResult: (attemptId, payload) =>
+    requestInstructor(`/attempts/${attemptId}/publish-result`, {
+      method: 'PATCH',
+      ...(payload !== undefined ? { body: JSON.stringify(payload) } : {}),
+    }),
 
   // Teaching Operations: Schedule, Attendance & Announcements (Phase 7)
   getClassSummary: () => requestInstructor('/classes/summary'),
@@ -240,9 +323,10 @@ export const instructorApi = {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
-    if (params.search) qs.set('search', params.search);
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
     if (params.startDate) qs.set('startDate', params.startDate);
     if (params.endDate) qs.set('endDate', params.endDate);
+    if (params.sort && params.sort !== 'start_asc') qs.set('sort', params.sort);
     const q = qs.toString();
     return requestInstructor(`/classes${q ? `?${q}` : ''}`);
   },
@@ -253,10 +337,13 @@ export const instructorApi = {
     requestInstructor(`/classes/${classId}`, { method: 'PUT', body: JSON.stringify(payload) }),
   cancelClass: (classId) =>
     requestInstructor(`/classes/${classId}/cancel`, { method: 'PATCH' }),
+  completeClass: (classId) =>
+    requestInstructor(`/classes/${classId}/complete`, { method: 'PATCH' }),
 
   getAttendanceSummary: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
     if (params.startDate) qs.set('startDate', params.startDate);
     if (params.endDate) qs.set('endDate', params.endDate);
     const q = qs.toString();
@@ -265,12 +352,38 @@ export const instructorApi = {
   getAttendanceHistory: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.classId && params.classId !== 'ALL') qs.set('classId', params.classId);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
-    if (params.search) qs.set('search', params.search);
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
     if (params.startDate) qs.set('startDate', params.startDate);
     if (params.endDate) qs.set('endDate', params.endDate);
+    if (params.sort && params.sort !== 'date_desc') qs.set('sort', params.sort);
     const q = qs.toString();
     return requestInstructor(`/attendance${q ? `?${q}` : ''}`);
+  },
+  exportAttendanceCsv: async (params = {}) => {
+    const token = localStorage.getItem('tetravate_token');
+    const qs = new URLSearchParams();
+    if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.classId && params.classId !== 'ALL') qs.set('classId', params.classId);
+    if (params.status && params.status !== 'ALL') qs.set('status', params.status);
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+    if (params.sort && params.sort !== 'date_desc') qs.set('sort', params.sort);
+    const q = qs.toString();
+    try {
+      const response = await fetch(`${API_BASE_URL}/instructor/attendance/export${q ? `?${q}` : ''}`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      if (!response.ok) {
+        return { success: false, message: `Export failed with status ${response.status}` };
+      }
+      const csv = await response.text();
+      return { success: true, csv };
+    } catch {
+      return { success: false, message: 'Network error while exporting CSV' };
+    }
   },
   getClassAttendance: (classId) => requestInstructor(`/classes/${classId}/attendance`),
   saveClassAttendance: (classId, records) =>
@@ -284,7 +397,9 @@ export const instructorApi = {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
     if (params.status && params.status !== 'ALL') qs.set('status', params.status);
-    if (params.search) qs.set('search', params.search);
+    if (params.priority && params.priority !== 'ALL') qs.set('priority', params.priority);
+    if (params.search && params.search.trim()) qs.set('search', params.search.trim());
+    if (params.sort && params.sort !== 'created_desc') qs.set('sort', params.sort);
     const q = qs.toString();
     return requestInstructor(`/announcements${q ? `?${q}` : ''}`);
   },
@@ -298,10 +413,12 @@ export const instructorApi = {
     }),
   publishAnnouncement: (announcementId) =>
     requestInstructor(`/announcements/${announcementId}/publish`, { method: 'PATCH' }),
+  unpublishAnnouncement: (announcementId) =>
+    requestInstructor(`/announcements/${announcementId}/unpublish`, { method: 'PATCH' }),
   archiveAnnouncement: (announcementId) =>
     requestInstructor(`/announcements/${announcementId}/archive`, { method: 'PATCH' }),
 
-  // Analytics, Reports, Profile & Settings (Phase 8)
+  // Analytics, Reports, Profile & Settings (Phase 8 + Step 11)
   getAnalyticsOverview: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
@@ -313,6 +430,8 @@ export const instructorApi = {
   getCoursesAnalytics: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
     if (params.search) qs.set('search', params.search);
     const q = qs.toString();
     return requestInstructor(`/analytics/courses${q ? `?${q}` : ''}`);
@@ -320,7 +439,10 @@ export const instructorApi = {
   getLearnersAnalytics: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.learnerId && params.learnerId !== 'ALL') qs.set('learnerId', params.learnerId);
     if (params.category && params.category !== 'ALL') qs.set('category', params.category);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
     if (params.search) qs.set('search', params.search);
     const q = qs.toString();
     return requestInstructor(`/analytics/learners${q ? `?${q}` : ''}`);
@@ -328,12 +450,17 @@ export const instructorApi = {
   getAssessmentsAnalytics: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
+    if (params.search) qs.set('search', params.search);
     const q = qs.toString();
     return requestInstructor(`/analytics/assessments${q ? `?${q}` : ''}`);
   },
   getAttendanceAnalytics: (params = {}) => {
     const qs = new URLSearchParams();
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.startDate) qs.set('startDate', params.startDate);
+    if (params.endDate) qs.set('endDate', params.endDate);
     const q = qs.toString();
     return requestInstructor(`/analytics/attendance${q ? `?${q}` : ''}`);
   },
@@ -352,4 +479,55 @@ export const instructorApi = {
   getSettings: () => requestInstructor('/settings'),
   updateSettings: (payload) =>
     requestInstructor('/settings', { method: 'PUT', body: JSON.stringify(payload) }),
+
+  // Messaging & Communication (Step 10)
+  getMessageRecipients: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.search) qs.set('search', params.search);
+    const q = qs.toString();
+    return requestInstructor(`/messages/recipients${q ? `?${q}` : ''}`);
+  },
+  getMessageUnreadCount: () => requestInstructor('/messages/unread-count'),
+  getConversations: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status) qs.set('status', params.status);
+    if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
+    if (params.search) qs.set('search', params.search);
+    if (params.unreadOnly) qs.set('unreadOnly', 'true');
+    if (params.sort) qs.set('sort', params.sort);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return requestInstructor(`/messages/conversations${q ? `?${q}` : ''}`);
+  },
+  getConversationById: (conversationId, params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const q = qs.toString();
+    return requestInstructor(`/messages/conversations/${conversationId}${q ? `?${q}` : ''}`);
+  },
+  initiateConversation: (payload) =>
+    requestInstructor('/messages/conversations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  sendConversationMessage: (conversationId, content) =>
+    requestInstructor(`/messages/conversations/${conversationId}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ content }),
+    }),
+  markConversationRead: (conversationId) =>
+    requestInstructor(`/messages/conversations/${conversationId}/read`, {
+      method: 'PATCH',
+    }),
+  archiveConversation: (conversationId) =>
+    requestInstructor(`/messages/conversations/${conversationId}/archive`, {
+      method: 'PATCH',
+    }),
+  restoreConversation: (conversationId) =>
+    requestInstructor(`/messages/conversations/${conversationId}/restore`, {
+      method: 'PATCH',
+    }),
 };

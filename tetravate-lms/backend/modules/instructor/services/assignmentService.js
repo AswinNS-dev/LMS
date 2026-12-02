@@ -2,6 +2,9 @@ import { assignmentModel } from '../models/assignmentModel.js';
 import { instructorCourseModel } from '../models/instructorCourseModel.js';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const MAX_TITLE_LENGTH = 255;
+const MAX_DESCRIPTION_LENGTH = 5000;
+const MAX_INSTRUCTIONS_LENGTH = 10000;
 const MAX_FEEDBACK_LENGTH = 5000;
 
 function createError(statusCode, code, message) {
@@ -78,12 +81,26 @@ export const assignmentService = {
     if (!courseId || !UUID_REGEX.test(courseId)) {
       throw createError(400, 'VALIDATION_ERROR', 'A valid courseId is required');
     }
-    if (!title || !title.trim()) {
+    const trimmedTitle = title ? String(title).trim() : '';
+    if (!trimmedTitle) {
       throw createError(400, 'VALIDATION_ERROR', 'Assignment title is required');
+    }
+    if (trimmedTitle.length > MAX_TITLE_LENGTH) {
+      throw createError(400, 'VALIDATION_ERROR', `Title must be ${MAX_TITLE_LENGTH} characters or fewer`);
+    }
+
+    const trimmedDescription = description ? String(description).trim() : '';
+    if (trimmedDescription.length > MAX_DESCRIPTION_LENGTH) {
+      throw createError(400, 'VALIDATION_ERROR', `Description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer`);
+    }
+
+    const trimmedInstructions = instructions ? String(instructions).trim() : '';
+    if (trimmedInstructions.length > MAX_INSTRUCTIONS_LENGTH) {
+      throw createError(400, 'VALIDATION_ERROR', `Instructions must be ${MAX_INSTRUCTIONS_LENGTH} characters or fewer`);
     }
 
     const numericMarks = Number(maxMarks);
-    if (!Number.isFinite(numericMarks) || numericMarks <= 0) {
+    if (maxMarks === '' || maxMarks === null || maxMarks === undefined || !Number.isFinite(numericMarks) || numericMarks <= 0) {
       throw createError(400, 'VALIDATION_ERROR', 'Maximum marks must be a positive number');
     }
 
@@ -92,7 +109,8 @@ export const assignmentService = {
       throw createError(400, 'VALIDATION_ERROR', 'A valid due date is required');
     }
 
-    if (attachmentUrl && !validateHttpUrl(attachmentUrl.trim())) {
+    const trimmedAttachmentUrl = attachmentUrl ? String(attachmentUrl).trim() : '';
+    if (trimmedAttachmentUrl && !validateHttpUrl(trimmedAttachmentUrl)) {
       throw createError(400, 'VALIDATION_ERROR', 'Attachment URL must be a valid http:// or https:// URL');
     }
 
@@ -105,13 +123,13 @@ export const assignmentService = {
       courseId,
       organizationId,
       createdBy: instructorId,
-      title: title.trim(),
-      description: description ? description.trim() : '',
-      instructions: instructions ? instructions.trim() : '',
+      title: trimmedTitle,
+      description: trimmedDescription,
+      instructions: trimmedInstructions,
       maxMarks: numericMarks,
       dueDate: parsedDate.toISOString(),
-      attachmentUrl: attachmentUrl ? attachmentUrl.trim() : null,
-      attachmentName: attachmentName ? attachmentName.trim() : null,
+      attachmentUrl: trimmedAttachmentUrl || null,
+      attachmentName: attachmentName ? String(attachmentName).trim() || null : null,
     });
   },
 
@@ -126,13 +144,29 @@ export const assignmentService = {
       throw createError(404, 'ASSIGNMENT_NOT_FOUND', 'Assignment not found or access denied');
     }
 
-    const title = payload.title !== undefined ? payload.title.trim() : existing.title;
+    const title = payload.title !== undefined ? String(payload.title || '').trim() : existing.title;
     if (!title) {
       throw createError(400, 'VALIDATION_ERROR', 'Assignment title is required');
     }
+    if (title.length > MAX_TITLE_LENGTH) {
+      throw createError(400, 'VALIDATION_ERROR', `Title must be ${MAX_TITLE_LENGTH} characters or fewer`);
+    }
 
-    const numericMarks = payload.maxMarks !== undefined ? Number(payload.maxMarks) : existing.maxMarks;
-    if (!Number.isFinite(numericMarks) || numericMarks <= 0) {
+    const description =
+      payload.description !== undefined ? String(payload.description || '').trim() : existing.description;
+    if (description.length > MAX_DESCRIPTION_LENGTH) {
+      throw createError(400, 'VALIDATION_ERROR', `Description must be ${MAX_DESCRIPTION_LENGTH} characters or fewer`);
+    }
+
+    const instructions =
+      payload.instructions !== undefined ? String(payload.instructions || '').trim() : existing.instructions;
+    if (instructions.length > MAX_INSTRUCTIONS_LENGTH) {
+      throw createError(400, 'VALIDATION_ERROR', `Instructions must be ${MAX_INSTRUCTIONS_LENGTH} characters or fewer`);
+    }
+
+    const rawMarks = payload.maxMarks !== undefined ? payload.maxMarks : existing.maxMarks;
+    const numericMarks = Number(rawMarks);
+    if (rawMarks === '' || rawMarks === null || !Number.isFinite(numericMarks) || numericMarks <= 0) {
       throw createError(400, 'VALIDATION_ERROR', 'Maximum marks must be a positive number');
     }
 
@@ -142,20 +176,26 @@ export const assignmentService = {
     }
 
     const attachmentUrl =
-      payload.attachmentUrl !== undefined ? payload.attachmentUrl : existing.attachmentUrl;
-    if (attachmentUrl && !validateHttpUrl(attachmentUrl.trim())) {
+      payload.attachmentUrl !== undefined
+        ? String(payload.attachmentUrl || '').trim()
+        : existing.attachmentUrl || '';
+    if (attachmentUrl && !validateHttpUrl(attachmentUrl)) {
       throw createError(400, 'VALIDATION_ERROR', 'Attachment URL must be a valid http:// or https:// URL');
     }
 
+    const attachmentName =
+      payload.attachmentName !== undefined
+        ? String(payload.attachmentName || '').trim() || null
+        : existing.attachmentName;
+
     return assignmentModel.updateAssignment(assignmentId, organizationId, {
       title,
-      description: payload.description !== undefined ? payload.description.trim() : existing.description,
-      instructions: payload.instructions !== undefined ? payload.instructions.trim() : existing.instructions,
+      description,
+      instructions,
       maxMarks: numericMarks,
       dueDate: dueDate.toISOString(),
-      attachmentUrl: attachmentUrl ? attachmentUrl.trim() : null,
-      attachmentName:
-        payload.attachmentName !== undefined ? payload.attachmentName : existing.attachmentName,
+      attachmentUrl: attachmentUrl || null,
+      attachmentName,
     });
   },
 
@@ -171,6 +211,14 @@ export const assignmentService = {
     }
 
     const nextPublish = typeof isPublished === 'boolean' ? isPublished : !existing.isPublished;
+    if (existing.status === 'ARCHIVED' && nextPublish) {
+      throw createError(
+        400,
+        'VALIDATION_ERROR',
+        'Archived assignments cannot be published directly. Restore to Draft first.'
+      );
+    }
+
     if (nextPublish) {
       if (!existing.title || !existing.instructions?.trim() || !(existing.maxMarks > 0) || !existing.dueDate) {
         throw createError(
@@ -206,7 +254,12 @@ export const assignmentService = {
   },
 
   // ─── Submissions & Grading ──────────────────────────────────────────────────
-  async listAssignmentSubmissions(assignmentId, instructorId, organizationId, { status } = {}) {
+  async listAssignmentSubmissions(
+    assignmentId,
+    instructorId,
+    organizationId,
+    { status, publishedFilter, search, sort } = {}
+  ) {
     assertUuid(assignmentId, 'assignment');
     const assignment = await assignmentModel.findAssignmentById(
       assignmentId,
@@ -222,20 +275,47 @@ export const assignmentService = {
       organizationId,
       assignmentId,
       status,
+      publishedFilter,
+      search,
+      sort,
     });
     return { assignment, submissions };
   },
 
-  async listGradingQueue(instructorId, organizationId, { status, courseId } = {}) {
+  async listGradingQueue(
+    instructorId,
+    organizationId,
+    { status, courseId, assignmentId, publishedFilter, search, sort } = {}
+  ) {
     if (courseId && courseId !== 'ALL') {
       assertUuid(courseId, 'course');
     }
+    if (assignmentId && assignmentId !== 'ALL') {
+      assertUuid(assignmentId, 'assignment');
+    }
 
-    const [submissions, summary] = await Promise.all([
-      assignmentModel.findSubmissions({ instructorId, organizationId, status, courseId }),
+    const [submissions, summary, courses, assignments] = await Promise.all([
+      assignmentModel.findSubmissions({
+        instructorId,
+        organizationId,
+        status,
+        courseId,
+        assignmentId,
+        publishedFilter,
+        search,
+        sort,
+      }),
       assignmentModel.getSummary(instructorId, organizationId),
+      instructorCourseModel.findAssignedCourses(instructorId, organizationId),
+      assignmentModel.findAssignments(instructorId, organizationId, { courseId }),
     ]);
-    return { submissions, summary };
+
+    return {
+      submissions,
+      summary,
+      courses: courses.map((c) => ({ id: c.id, title: c.title })),
+      assignments: assignments.map((a) => ({ id: a.id, title: a.title, courseId: a.courseId })),
+    };
   },
 
   async getSubmissionDetails(submissionId, instructorId, organizationId) {
@@ -284,6 +364,9 @@ export const assignmentService = {
       throw createError(404, 'SUBMISSION_NOT_FOUND', 'Submission not found or access denied');
     }
 
+    if (marksAwarded === '' || marksAwarded === null || marksAwarded === undefined) {
+      throw createError(400, 'VALIDATION_ERROR', 'Awarded marks are required');
+    }
     const numericMarks = Number(marksAwarded);
     if (!Number.isFinite(numericMarks) || numericMarks < 0) {
       throw createError(400, 'VALIDATION_ERROR', 'Awarded marks cannot be negative');
@@ -305,6 +388,14 @@ export const assignmentService = {
       );
     }
 
+    // Preserve existing result_published state when re-evaluating an already published submission
+    let effectiveResultPublished = null;
+    if (publishResult === true) {
+      effectiveResultPublished = true;
+    } else if (!submission.resultPublished && publishResult === false) {
+      effectiveResultPublished = false;
+    }
+
     const evaluation = await assignmentModel.saveEvaluation({
       submissionId: submission.id,
       assignmentId: submission.assignmentId,
@@ -315,13 +406,13 @@ export const assignmentService = {
       feedback: trimmedFeedback,
       action: 'GRADED',
       submissionStatus: 'GRADED',
-      resultPublished: typeof publishResult === 'boolean' ? publishResult : null,
+      resultPublished: effectiveResultPublished,
     });
 
     return evaluation;
   },
 
-  async publishSubmissionResult(submissionId, instructorId, organizationId) {
+  async publishSubmissionResult(submissionId, instructorId, organizationId, { resultPublished = true } = {}) {
     assertUuid(submissionId, 'submission');
     const submission = await assignmentModel.findSubmissionById(
       submissionId,
@@ -331,11 +422,15 @@ export const assignmentService = {
     if (!submission) {
       throw createError(404, 'SUBMISSION_NOT_FOUND', 'Submission not found or access denied');
     }
-    if (submission.status !== 'GRADED') {
+    const nextPublished = typeof resultPublished === 'boolean' ? resultPublished : true;
+    if (nextPublished && submission.status !== 'GRADED') {
       throw createError(400, 'VALIDATION_ERROR', 'Submission must be graded before publishing results');
     }
 
-    return assignmentModel.publishResult(submissionId, organizationId);
+    return assignmentModel.publishResult(submissionId, organizationId, {
+      evaluatorId: instructorId,
+      resultPublished: nextPublished,
+    });
   },
 
   async requestResubmission(submissionId, instructorId, organizationId, { feedback }) {

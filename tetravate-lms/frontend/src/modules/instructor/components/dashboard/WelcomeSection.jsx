@@ -1,5 +1,6 @@
 import React from 'react';
 import { useAuth } from '../../../../hooks/useAuth';
+import { Card, Badge } from '../shared/ui';
 
 function getGreeting() {
   const h = new Date().getHours();
@@ -9,7 +10,7 @@ function getGreeting() {
 }
 
 function formatDate() {
-  return new Date().toLocaleDateString('en-US', {
+  return new Date().toLocaleDateString(undefined, {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
@@ -25,59 +26,18 @@ export function WelcomeSection() {
     (user?.email ? user.email.split('@')[0] : 'Instructor');
 
   return (
-    <div
-      style={{
-        background: 'var(--color-bg-surface)',
-        border: '1px solid var(--color-border)',
-        borderRadius: '12px',
-        padding: '1.25rem 1.5rem',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        flexWrap: 'wrap',
-        gap: '0.75rem',
-      }}
-    >
-      <div>
-        <h2
-          style={{
-            fontFamily: 'var(--font-heading)',
-            fontSize: '22px',
-            fontWeight: 700,
-            color: 'var(--color-text-primary)',
-            marginBottom: '0.25rem',
-          }}
-        >
-          {getGreeting()}, {firstName} 👋
+    <Card className="inst-dash-welcome">
+      <div style={{ minWidth: 0 }}>
+        <h2 className="inst-dash-welcome-title">
+          {getGreeting()}, {firstName}
         </h2>
-        <p style={{ fontSize: '14px', color: 'var(--color-text-muted)' }}>
-          {organization?.name && (
-            <span
-              style={{
-                color: 'var(--color-primary)',
-                fontWeight: 600,
-                marginRight: '0.5rem',
-              }}
-            >
-              {organization.name}
-            </span>
-          )}
-          Here's an overview of your teaching workspace.
-        </p>
+        <div className="inst-dash-welcome-sub">
+          {organization?.name && <Badge variant="primary">{organization.name}</Badge>}
+          <span>Overview of your courses, pending grading, and scheduled classes.</span>
+        </div>
       </div>
-      <div
-        style={{
-          fontSize: '13px',
-          color: 'var(--color-text-muted)',
-          background: 'var(--color-bg-subtle)',
-          border: '1px solid var(--color-border)',
-          borderRadius: '8px',
-          padding: '0.4rem 0.85rem',
-          whiteSpace: 'nowrap',
-        }}
-      >
-        {formatDate()}
-      </div>
-    </div>
+
+      <div className="inst-dash-date-pill">{formatDate()}</div>
+    </Card>
   );
 }

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { NavLink, Link } from 'react-router-dom';
 import {
   LayoutDashboard,
@@ -19,7 +19,9 @@ import {
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
+  X,
 } from 'lucide-react';
+import { Tooltip } from './ui';
 
 export const INSTRUCTOR_NAV_SECTIONS = [
   {
@@ -76,6 +78,17 @@ export function InstructorSidebar({
   onCloseMobile,
   onLogout,
 }) {
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const handleEscape = (e) => {
+      if (e.key === 'Escape') onCloseMobile?.();
+    };
+    document.addEventListener('keydown', handleEscape);
+    return () => document.removeEventListener('keydown', handleEscape);
+  }, [mobileOpen, onCloseMobile]);
+
+  const tooltipsEnabled = collapsed && !mobileOpen;
+
   return (
     <>
       <div
@@ -86,50 +99,74 @@ export function InstructorSidebar({
       <aside
         className={`inst-sidebar ${collapsed ? 'collapsed' : ''} ${
           mobileOpen ? 'mobile-open' : ''
-        }`}
+        }`.trim()}
+        aria-label="Instructor sidebar"
       >
         <div className="inst-sidebar-brand">
           <Link to="/instructor" className="inst-brand-link" onClick={onCloseMobile}>
-            <div className="inst-brand-mark">T</div>
-            {!collapsed && (
-              <div className="inst-brand-meta">
-                <span className="inst-brand-name">TETRAVATE</span>
-                <span className="inst-brand-sub">Instructor</span>
-              </div>
-            )}
+            <div className="inst-brand-mark" aria-hidden="true">T</div>
+            <div className="inst-brand-meta">
+              <span className="inst-brand-name">TETRAVATE</span>
+              <span className="inst-brand-sub">Instructor</span>
+            </div>
           </Link>
+
           <button
             type="button"
             className="inst-collapse-btn"
             onClick={onToggleCollapse}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            title="Collapse sidebar"
+            aria-label="Collapse sidebar"
           >
-            {collapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
+            <PanelLeftClose size={17} />
+          </button>
+
+          <button
+            type="button"
+            className="inst-drawer-close-btn"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+          >
+            <X size={17} />
           </button>
         </div>
 
+        <div className="inst-sidebar-expand-row">
+          <Tooltip content="Expand sidebar" disabled={!tooltipsEnabled}>
+            <button
+              type="button"
+              className="inst-collapse-btn"
+              onClick={onToggleCollapse}
+              aria-label="Expand sidebar"
+            >
+              <PanelLeftOpen size={17} />
+            </button>
+          </Tooltip>
+        </div>
+
         <nav className="inst-nav-scroll" aria-label="Instructor navigation">
-          {INSTRUCTOR_NAV_SECTIONS.map((section) => (
+          {INSTRUCTOR_NAV_SECTIONS.map((section, sectionIdx) => (
             <div key={section.label}>
-              {!collapsed && <div className="inst-nav-group-label">{section.label}</div>}
+              {sectionIdx > 0 && <div className="inst-nav-divider" aria-hidden="true" />}
+              <div className="inst-nav-group-label">{section.label}</div>
               <div className="inst-nav-list">
                 {section.items.map((item) => {
                   const Icon = item.icon;
                   return (
-                    <NavLink
-                      key={item.to}
-                      to={item.to}
-                      end={item.end}
-                      onClick={onCloseMobile}
-                      title={collapsed ? item.label : undefined}
-                      className={({ isActive }) =>
-                        `inst-nav-item ${isActive ? 'active' : ''}`
-                      }
-                    >
-                      <Icon size={18} style={{ flexShrink: 0 }} />
-                      {!collapsed && <span>{item.label}</span>}
-                    </NavLink>
+                    <Tooltip key={item.to} content={item.label} disabled={!tooltipsEnabled}>
+                      <NavLink
+                        to={item.to}
+                        end={item.end}
+                        onClick={onCloseMobile}
+                        aria-label={tooltipsEnabled ? item.label : undefined}
+                        className={({ isActive }) =>
+                          `inst-nav-item ${isActive ? 'active' : ''}`.trim()
+                        }
+                      >
+                        <Icon size={17} className="inst-nav-item-icon" aria-hidden="true" />
+                        <span className="inst-nav-item-label">{item.label}</span>
+                      </NavLink>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -138,15 +175,17 @@ export function InstructorSidebar({
         </nav>
 
         <div className="inst-sidebar-footer">
-          <button
-            type="button"
-            className="inst-logout-btn"
-            onClick={onLogout}
-            title={collapsed ? 'Logout' : undefined}
-          >
-            <LogOut size={18} style={{ flexShrink: 0 }} />
-            {!collapsed && <span>Logout</span>}
-          </button>
+          <Tooltip content="Logout" disabled={!tooltipsEnabled}>
+            <button
+              type="button"
+              className="inst-logout-btn"
+              onClick={onLogout}
+              aria-label="Logout"
+            >
+              <LogOut size={17} style={{ flexShrink: 0 }} aria-hidden="true" />
+              <span className="inst-logout-label">Logout</span>
+            </button>
+          </Tooltip>
         </div>
       </aside>
     </>

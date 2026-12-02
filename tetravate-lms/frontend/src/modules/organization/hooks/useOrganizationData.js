@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useAuth } from '../../../hooks/useAuth';
 import {
   INITIAL_ORG_SETTINGS,
   INITIAL_ADMIN_PROFILE,
@@ -15,6 +16,12 @@ import {
 import { organizationApi } from '../services/organizationApi';
 
 export function useOrganizationData() {
+  const auth = useAuth();
+  const activeOrganizationId = auth?.organization?.id || auth?.user?.organizationId || '11111111-1111-1111-1111-111111111111';
+  const activeAuthorName = auth?.user
+    ? `${auth.user.firstName || ''} ${auth.user.lastName || ''}`.trim() || auth.user.email
+    : null;
+
   const [users, setUsers] = useState(INITIAL_USERS);
   const [instructors, setInstructors] = useState(INITIAL_INSTRUCTORS);
   const [learners, setLearners] = useState(INITIAL_LEARNERS);
@@ -723,25 +730,195 @@ export function useOrganizationData() {
   }, [showToast]);
 
   // --- ANNOUNCEMENT MUTATIONS ---
+  const formatScheduleLabel = (scheduledDate, scheduledTime) => {
+    if (!scheduledDate) return 'Scheduled';
+    try {
+      const dt = new Date(`${scheduledDate}T${scheduledTime || '09:00'}`);
+      const dateStr = dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+      const timeStr = scheduledTime || '09:00';
+      return `Scheduled: ${dateStr} • ${timeStr}`;
+    } catch {
+      return `Scheduled: ${scheduledDate}${scheduledTime ? ` • ${scheduledTime}` : ''}`;
+    }
+  };
+
+  const scopedAnnouncements = useMemo(() => {
+    return announcements.filter(
+      (a) => !a.organizationId || a.organizationId === activeOrganizationId
+    );
+  }, [announcements, activeOrganizationId]);
+
   const broadcastAnnouncement = useCallback((announcementData) => {
+    const status =
+      announcementData.status ||
+      (announcementData.publishOption === 'draft'
+        ? 'Draft'
+        : announcementData.publishOption === 'scheduled'
+          ? 'Scheduled'
+          : 'Published');
+
+    const nowIso = new Date().toISOString();
+    const authorLabel = activeAuthorName
+      ? `${activeAuthorName} (Org Admin)`
+      : `${adminProfile.name} (Org Admin)`;
+
+    let sentAt = 'Just now';
+    let publishedAt = null;
+    if (status === 'Published') {
+      sentAt = 'Just now';
+      publishedAt = new Date().toLocaleString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } else if (status === 'Scheduled') {
+      sentAt = formatScheduleLabel(announcementData.scheduledDate, announcementData.scheduledTime);
+    } else if (status === 'Draft') {
+      sentAt = 'Draft (Just saved)';
+    }
+
     const newAnn = {
       id: `ann-${Date.now()}`,
-      subject: announcementData.subject,
-      message: announcementData.message,
+      organizationId: activeOrganizationId,
+      subject: announcementData.subject.trim(),
+      message: announcementData.message.trim(),
       audience: announcementData.audience || 'All Organization Users',
       type: announcementData.type || 'System Notice',
-      sentAt: 'Just now',
-      author: `${adminProfile.name} (Org Admin)`,
+      priority: announcementData.priority || 'Normal',
+      status,
+      scheduledDate: status === 'Scheduled' ? announcementData.scheduledDate || '' : '',
+      scheduledTime: status === 'Scheduled' ? announcementData.scheduledTime || '' : '',
+      createdAt: nowIso,
+      publishedAt,
+      sentAt,
+      sortTimestamp: Date.now(),
+      author: authorLabel,
     };
+
+    organizationApi.sendAnnouncement(newAnn);
     setAnnouncements(prev => [newAnn, ...prev]);
-    showToast('Announcement broadcasted to audience');
+
+    if (status === 'Draft') {
+      showToast('Announcement saved as draft');
+    } else if (status === 'Scheduled') {
+      showToast(`Announcement scheduled (${formatScheduleLabel(newAnn.scheduledDate, newAnn.scheduledTime).replace('Scheduled: ', '')})`);
+    } else {
+      showToast('Announcement published to selected audience');
+    }
     return newAnn;
-  }, [adminProfile.name, showToast]);
+  }, [activeAuthorName, activeOrganizationId, adminProfile.name, showToast]);
+
+  const updateAnnouncement = useCallback((id, updates) => {
+    let updatedItem = null;
+    setAnnouncements(prev =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        if (item.organizationId && item.organizationId !== activeOrganizationId) return item;
+
+        const nextStatus =
+          updates.status ||
+          (updates.publishOption === 'draft'
+            ? 'Draft'
+            : updates.publishOption === 'scheduled'
+              ? 'Scheduled'
+              : updates.publishOption === 'immediately'
+                ? 'Published'
+                : item.status);
+
+        let sentAt = item.sentAt;
+        let publishedAt = item.publishedAt || null;
+        const scheduledDate = nextStatus === 'Scheduled' ? (updates.scheduledDate ?? item.scheduledDate ?? '') : '';
+        const scheduledTime = nextStatus === 'Scheduled' ? (updates.scheduledTime ?? item.scheduledTime ?? '') : '';
+
+        if (nextStatus === 'Published') {
+          sentAt = item.status === 'Published' ? item.sentAt : 'Just now';
+          publishedAt =
+            item.publishedAt ||
+            new Date().toLocaleString('en-US', {
+              month: 'short',
+              day: '2-digit',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            });
+        } else if (nextStatus === 'Scheduled') {
+          sentAt = formatScheduleLabel(scheduledDate, scheduledTime);
+          publishedAt = null;
+        } else if (nextStatus === 'Draft') {
+          sentAt = 'Draft (Just updated)';
+          publishedAt = null;
+        }
+
+        updatedItem = {
+          ...item,
+          ...updates,
+          subject: (updates.subject !== undefined ? updates.subject : item.subject).trim(),
+          message: (updates.message !== undefined ? updates.message : item.message).trim(),
+          status: nextStatus,
+          priority: updates.priority ?? item.priority ?? 'Normal',
+          scheduledDate,
+          scheduledTime,
+          publishedAt,
+          sentAt,
+          updatedAt: new Date().toISOString(),
+        };
+        return updatedItem;
+      })
+    );
+
+    if (updatedItem) {
+      organizationApi.updateAnnouncement(id, updatedItem);
+      const toastLabel =
+        updatedItem.status === 'Published'
+          ? 'Announcement published to selected audience'
+          : updatedItem.status === 'Scheduled'
+            ? 'Announcement schedule updated'
+            : 'Draft announcement updated';
+      showToast(toastLabel);
+    }
+    return updatedItem;
+  }, [activeOrganizationId, showToast]);
+
+  const publishAnnouncement = useCallback((id) => {
+    return updateAnnouncement(id, { status: 'Published', publishOption: 'immediately' });
+  }, [updateAnnouncement]);
+
+  const scheduleAnnouncement = useCallback((id, scheduledDate, scheduledTime) => {
+    return updateAnnouncement(id, {
+      status: 'Scheduled',
+      publishOption: 'scheduled',
+      scheduledDate,
+      scheduledTime,
+    });
+  }, [updateAnnouncement]);
+
+  const cancelScheduledAnnouncement = useCallback((id) => {
+    setAnnouncements(prev =>
+      prev.map((item) => {
+        if (item.id !== id) return item;
+        if (item.organizationId && item.organizationId !== activeOrganizationId) return item;
+        return {
+          ...item,
+          status: 'Draft',
+          scheduledDate: '',
+          scheduledTime: '',
+          publishedAt: null,
+          sentAt: 'Draft (Schedule cancelled)',
+          updatedAt: new Date().toISOString(),
+        };
+      })
+    );
+    showToast('Scheduled announcement moved back to drafts', 'info');
+  }, [activeOrganizationId, showToast]);
 
   const deleteAnnouncement = useCallback((id) => {
-    setAnnouncements(prev => prev.filter(a => a.id !== id));
-    showToast('Announcement removed from broadcast history');
-  }, [showToast]);
+    setAnnouncements(prev =>
+      prev.filter(a => !(a.id === id && (!a.organizationId || a.organizationId === activeOrganizationId)))
+    );
+    showToast('Announcement deleted from history');
+  }, [activeOrganizationId, showToast]);
 
   // --- SETTINGS MUTATIONS ---
   const updateOrgSettings = useCallback((newSettings) => {
@@ -763,7 +940,8 @@ export function useOrganizationData() {
     pendingApprovals,
     pendingEnrollments,
     activeEnrollments,
-    announcements,
+    announcements: scopedAnnouncements,
+    activeOrganizationId,
     orgSettings,
     adminProfile,
     toast,
@@ -809,6 +987,10 @@ export function useOrganizationData() {
     createEnrollment,
     cancelEnrollment,
     broadcastAnnouncement,
+    updateAnnouncement,
+    publishAnnouncement,
+    scheduleAnnouncement,
+    cancelScheduledAnnouncement,
     deleteAnnouncement,
     updateOrgSettings,
     updateAdminProfile,

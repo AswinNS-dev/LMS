@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import {
   Award,
   Bell,
@@ -11,6 +11,18 @@ import {
   Sparkles,
   TrendingUp,
   UserRound,
+} from 'lucide-react';
+import {
+ Bookmark,
+ CalendarDays,
+ CalendarRange,
+ FileText,
+ FolderOpen,
+ Layers,
+ Medal,
+ MessageSquare,
+ Target,
+ Trophy,
 } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 
@@ -24,6 +36,19 @@ const LEARNING_NAV = [
   { to: '/learner/certificates', label: 'Certificates', icon: Award },
 ];
 
+const STUDY_NAV = [
+ { to: '/learner/study-planner', label: 'Study Planner', icon: CalendarDays },
+ { to: '/learner/calendar', label: 'Calendar', icon: CalendarRange },
+ { to: '/learner/notes', label: 'My Notes', icon: FileText },
+ { to: '/learner/bookmarks', label: 'Bookmarks', icon: Bookmark },
+ { to: '/learner/flashcards', label: 'Flashcards', icon: Layers },
+ { to: '/learner/practice', label: 'Practice Zone', icon: Target },
+ { to: '/learner/discussions', label: 'Discussions', icon: MessageSquare },
+ { to: '/learner/achievements', label: 'Achievements', icon: Medal },
+ { to: '/learner/leaderboard', label: 'Leaderboard', icon: Trophy },
+ { to: '/learner/documents', label: 'Documents', icon: FolderOpen },
+];
+
 const ACCOUNT_NAV = [
   { to: '/learner/notifications', label: 'Notifications', icon: Bell, badge: true },
   { to: '/learner/profile', label: 'Profile', icon: UserRound },
@@ -32,7 +57,10 @@ const ACCOUNT_NAV = [
 
 function NavItem({ item, onNavigate, collapsed, unreadCount }) {
   const Icon = item.icon;
+  const location = useLocation();
   const showBadge = item.badge && unreadCount > 0;
+  const quizSectionActive =
+    item.to === '/learner/assessments' && location.pathname.startsWith('/learner/quizzes');
 
   return (
     <li>
@@ -40,7 +68,9 @@ function NavItem({ item, onNavigate, collapsed, unreadCount }) {
         to={item.to}
         end={item.end}
         onClick={onNavigate}
-        className={({ isActive }) => 'lr-nav__link' + (isActive ? ' is-active' : '')}
+        className={({ isActive }) =>
+          'lr-nav__link' + (isActive || quizSectionActive ? ' is-active' : '')
+        }
         title={collapsed ? item.label : undefined}
       >
         <span className="lr-nav__icon" aria-hidden="true">
@@ -93,7 +123,20 @@ export function Sidebar({ collapsed, mobileOpen, onNavigate, unreadCount }) {
             ))}
           </ul>
 
-          <p className="lr-nav__section">Account</p>
+          <p className="lr-nav__section">Study tools</p>
+ <ul className="lr-nav__list">
+ {STUDY_NAV.map((item) => (
+ <NavItem
+ key={item.to}
+ item={item}
+ onNavigate={onNavigate}
+ collapsed={collapsed}
+ unreadCount={unreadCount}
+ />
+ ))}
+ </ul>
+
+ <p className="lr-nav__section">Account</p>
           <ul className="lr-nav__list">
             {ACCOUNT_NAV.map((item) => (
               <NavItem

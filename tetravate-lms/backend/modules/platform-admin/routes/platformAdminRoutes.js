@@ -77,6 +77,8 @@ router.delete('/organizations/:id', platformAdminController.deleteOrganization);
 
 // Users
 router.get('/users', platformAdminController.listUsers);
+router.post('/users', platformAdminController.createUser);
+router.post('/users/bulk-status', platformAdminController.bulkUpdateUserStatus);
 router.get('/users/:id', platformAdminController.getUserDetail);
 router.patch('/users/:id', platformAdminController.updateUser);
 router.patch('/users/:id/status', platformAdminController.updateUserStatus);
@@ -111,5 +113,16 @@ router.delete('/notifications/:id', platformAdminController.archiveNotification)
 // Settings
 router.get('/settings', platformAdminController.getSettings);
 router.put('/settings/:category', platformAdminController.updateSettings);
+
+// Announcements
+router.get('/announcements', platformAdminController.listAnnouncements);
+router.post('/announcements', platformAdminController.createAnnouncement);
+router.patch('/announcements/:id', platformAdminController.updateAnnouncement);
+router.delete('/announcements/:id', platformAdminController.deleteAnnouncement);
+
+// Roles & Security
+router.get('/roles', platformAdminController.getRoles);
+router.put('/roles/:role/permissions', platformAdminController.updateRolePermissions);
+router.get('/security', platformAdminController.getSecurityOverview);
 
 export default router;

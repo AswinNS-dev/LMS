@@ -10,6 +10,7 @@ import {
   Ban,
   KeyRound,
   ArrowUpDown,
+  Plus,
 } from 'lucide-react';
 import { platformAdminApi, exportToCsv } from '../services/platformAdminApi';
 import { StatusBadge } from '../components/common/StatusBadge';
@@ -32,8 +33,10 @@ export function UserManagement({ showToast }) {
   const [page, setPage] = useState(1);
   const pageSize = 8;
 
+  const [createOpen, setCreateOpen] = useState(false);
   const [editUser, setEditUser] = useState(null);
   const [resetUser, setResetUser] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [confirmState, setConfirmState] = useState({ open: false, user: null, status: null });
   const [submitting, setSubmitting] = useState(false);
 
@@ -88,16 +91,46 @@ export function UserManagement({ showToast }) {
   };
 
   const handleEditSave = async (form) => {
-    if (!editUser) return;
     setSubmitting(true);
-    const res = await platformAdminApi.updateUser(editUser.id, form);
+    const res = createOpen
+      ? await platformAdminApi.createUser(form)
+      : await platformAdminApi.updateUser(editUser.id, form);
     setSubmitting(false);
     if (res.success) {
-      showToast('User updated successfully', 'success');
+      showToast(createOpen ? 'User created successfully' : 'User updated successfully', 'success');
+      setCreateOpen(false);
       setEditUser(null);
       loadData();
     } else {
-      showToast(res.message || 'Failed to update user', 'error');
+      showToast(res.message || 'Operation failed', 'error');
+    }
+  };
+
+  const handleBulkStatus = async (status) => {
+    if (!selectedIds.length) return;
+    setSubmitting(true);
+    const res = await platformAdminApi.bulkUpdateUserStatus(selectedIds, status);
+    setSubmitting(false);
+    if (res.success) {
+      showToast(res.message || `Updated ${selectedIds.length} user(s) to ${status}`, 'success');
+      setSelectedIds([]);
+      loadData();
+    } else {
+      showToast(res.message || 'Bulk action failed', 'error');
+    }
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAllPage = () => {
+    const pageIds = paginated.map((u) => u.id);
+    const allSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id));
+    if (allSelected) {
+      setSelectedIds((prev) => prev.filter((id) => !pageIds.includes(id)));
+    } else {
+      setSelectedIds((prev) => Array.from(new Set([...prev, ...pageIds])));
     }
   };
 
@@ -154,6 +187,34 @@ export function UserManagement({ showToast }) {
           <button type="button" className="pa-btn pa-btn-secondary" onClick={handleExport}>
             <Download size={15} /> Export Users
           </button>
+          <button type="button" className="pa-btn pa-btn-primary" onClick={() => setCreateOpen(true)}>
+            <Plus size={15} /> Add User
+          </button>
+        </div>
+      </div>
+
+      <div className="pa-kpi-grid-4">
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Total Users</span>
+          <div className="pa-kpi-value">{users.length}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Active Users</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-success)' }}>
+            {users.filter((u) => u.status === 'ACTIVE').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Inactive / Suspended</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-error)' }}>
+            {users.filter((u) => u.status !== 'ACTIVE').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Org Admins & Instructors</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-primary)' }}>
+            {users.filter((u) => u.role === 'ORG_ADMIN' || u.role === 'INSTRUCTOR').length}
+          </div>
         </div>
       </div>
 
@@ -193,10 +254,35 @@ export function UserManagement({ showToast }) {
           </select>
         </div>
 
+        {selectedIds.length > 0 && (
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderRadius: 10, background: 'var(--pa-primary-soft)', border: '1px solid var(--pa-primary)', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
+            <span style={{ fontWeight: 600, color: 'var(--pa-primary)' }}>{selectedIds.length} user(s) selected</span>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button type="button" className="pa-btn pa-btn-primary pa-btn-sm" disabled={submitting} onClick={() => handleBulkStatus('ACTIVE')}>
+                Bulk Activate
+              </button>
+              <button type="button" className="pa-btn pa-btn-danger pa-btn-sm" disabled={submitting} onClick={() => handleBulkStatus('INACTIVE')}>
+                Bulk Deactivate
+              </button>
+              <button type="button" className="pa-btn pa-btn-secondary pa-btn-sm" onClick={() => setSelectedIds([])}>
+                Clear
+              </button>
+            </div>
+          </div>
+        )}
+
         <div className="pa-table-wrap">
           <table className="pa-table">
             <thead>
               <tr>
+                <th style={{ width: 36 }}>
+                  <input
+                    type="checkbox"
+                    checked={paginated.length > 0 && paginated.every((u) => selectedIds.includes(u.id))}
+                    onChange={toggleSelectAllPage}
+                    aria-label="Select all users on page"
+                  />
+                </th>
                 <th onClick={() => toggleSort('name')} style={{ cursor: 'pointer' }}>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>User <ArrowUpDown size={12} /></span>
                 </th>
@@ -217,6 +303,14 @@ export function UserManagement({ showToast }) {
               ) : (
                 paginated.map((u) => (
                   <tr key={u.id}>
+                    <td>
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(u.id)}
+                        onChange={() => toggleSelect(u.id)}
+                        aria-label={`Select ${u.email}`}
+                      />
+                    </td>
                     <td>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                         <div
@@ -288,11 +382,15 @@ export function UserManagement({ showToast }) {
       </div>
 
       <UserFormModal
-        open={Boolean(editUser)}
+        open={createOpen || Boolean(editUser)}
+        mode={createOpen ? 'create' : 'edit'}
         user={editUser}
         organizations={organizations}
         submitting={submitting}
-        onClose={() => setEditUser(null)}
+        onClose={() => {
+          setCreateOpen(false);
+          setEditUser(null);
+        }}
         onSubmit={handleEditSave}
       />
 

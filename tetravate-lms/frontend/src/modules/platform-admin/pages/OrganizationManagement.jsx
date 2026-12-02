@@ -11,6 +11,8 @@ import {
   Ban,
   Trash2,
   ArrowUpDown,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import { platformAdminApi, exportToCsv } from '../services/platformAdminApi';
 import { StatusBadge } from '../components/common/StatusBadge';
@@ -31,6 +33,7 @@ export function OrganizationManagement({ showToast }) {
   const [sortBy, setSortBy] = useState('createdAt');
   const [sortDir, setSortDir] = useState('desc');
   const [page, setPage] = useState(1);
+  const [viewMode, setViewMode] = useState('table');
   const pageSize = 8;
 
   const [formOpen, setFormOpen] = useState(searchParams.get('create') === '1');
@@ -198,6 +201,31 @@ export function OrganizationManagement({ showToast }) {
         </div>
       </div>
 
+      <div className="pa-kpi-grid-4">
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Total Organizations</span>
+          <div className="pa-kpi-value">{organizations.length}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Active Tenants</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-success)' }}>
+            {organizations.filter((o) => o.status === 'ACTIVE').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Pending Approval</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-warning)' }}>
+            {organizations.filter((o) => o.status === 'PENDING').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Suspended / Inactive</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-error)' }}>
+            {organizations.filter((o) => o.status === 'SUSPENDED' || o.status === 'INACTIVE').length}
+          </div>
+        </div>
+      </div>
+
       <div className="pa-card">
         <div className="pa-filter-bar">
           <div style={{ position: 'relative', flex: '1 1 240px', minWidth: 200 }}>
@@ -244,8 +272,55 @@ export function OrganizationManagement({ showToast }) {
             title="Registered on or after"
             aria-label="Filter by registration date"
           />
+
+          <div className="pa-view-toggle" role="group" aria-label="View mode">
+            <button type="button" className={viewMode === 'table' ? 'active' : ''} onClick={() => setViewMode('table')}>
+              <List size={14} /> Table
+            </button>
+            <button type="button" className={viewMode === 'grid' ? 'active' : ''} onClick={() => setViewMode('grid')}>
+              <LayoutGrid size={14} /> Grid
+            </button>
+          </div>
         </div>
 
+        {viewMode === 'grid' ? (
+          <div className="pa-grid-3" style={{ marginBottom: 8 }}>
+            {loading ? (
+              <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 32, color: 'var(--pa-text-muted)' }}>Loading organizations...</div>
+            ) : paginated.length === 0 ? (
+              <div style={{ gridColumn: '1 / -1', textAlign: 'center', padding: 32, color: 'var(--pa-text-muted)' }}>No organizations match the selected filters.</div>
+            ) : (
+              paginated.map((org) => (
+                <div key={org.id} className="pa-entity-card">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 10 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'var(--pa-primary-soft)', color: 'var(--pa-primary)', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                        {org.name.slice(0, 2).toUpperCase()}
+                      </div>
+                      <div>
+                        <Link to={`/platform-admin/organizations/${org.id}`} style={{ fontWeight: 700, color: 'var(--pa-text-primary)', textDecoration: 'none' }}>
+                          {org.name}
+                        </Link>
+                        <div className="pa-mono" style={{ color: 'var(--pa-text-muted)' }}>{org.orgCode}</div>
+                      </div>
+                    </div>
+                    <StatusBadge value={org.status} />
+                  </div>
+                  <div style={{ fontSize: 12.5, color: 'var(--pa-text-muted)' }}>
+                    Admin: <strong style={{ color: 'var(--pa-text-body)' }}>{org.contactPerson || '—'}</strong> • {org.planName}
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12.5, paddingTop: 10, borderTop: '1px solid var(--pa-border)' }}>
+                    <span><strong>{org.totalUsers}</strong> Users</span>
+                    <span><strong>{org.totalCourses}</strong> Courses</span>
+                    <Link to={`/platform-admin/organizations/${org.id}`} className="pa-btn pa-btn-secondary pa-btn-sm">
+                      View Details
+                    </Link>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
         <div className="pa-table-wrap">
           <table className="pa-table">
             <thead>
@@ -383,6 +458,7 @@ export function OrganizationManagement({ showToast }) {
             </tbody>
           </table>
         </div>
+        )}
 
         <Pagination page={page} pageSize={pageSize} total={filtered.length} onPageChange={setPage} />
       </div>

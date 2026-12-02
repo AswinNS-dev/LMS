@@ -42,6 +42,16 @@ export const platformAdminApi = {
   // Users
   listUsers: (filters) =>
     fetchJson(`/platform-admin/users${buildQuery(filters)}`),
+  createUser: (payload) =>
+    fetchJson('/platform-admin/users', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  bulkUpdateUserStatus: (userIds, status) =>
+    fetchJson('/platform-admin/users/bulk-status', {
+      method: 'POST',
+      body: JSON.stringify({ userIds, status }),
+    }),
   getUserDetail: (id) =>
     fetchJson(`/platform-admin/users/${id}`),
   updateUser: (id, payload) =>
@@ -126,6 +136,30 @@ export const platformAdminApi = {
       method: 'PUT',
       body: JSON.stringify(value),
     }),
+
+  // Announcements
+  listAnnouncements: () => fetchJson('/platform-admin/announcements'),
+  createAnnouncement: (payload) =>
+    fetchJson('/platform-admin/announcements', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateAnnouncement: (id, payload) =>
+    fetchJson(`/platform-admin/announcements/${id}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteAnnouncement: (id) =>
+    fetchJson(`/platform-admin/announcements/${id}`, { method: 'DELETE' }),
+
+  // Roles & Security
+  getRoles: () => fetchJson('/platform-admin/roles'),
+  updateRolePermissions: (role, permissions) =>
+    fetchJson(`/platform-admin/roles/${role}/permissions`, {
+      method: 'PUT',
+      body: JSON.stringify({ permissions }),
+    }),
+  getSecurityOverview: () => fetchJson('/platform-admin/security'),
 };
 
 export function exportToCsv(filename, rows, columns) {

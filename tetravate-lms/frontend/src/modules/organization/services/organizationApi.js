@@ -7,13 +7,16 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
 
 async function request(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint}`;
+  const token =
+    typeof window !== 'undefined' ? localStorage.getItem('tetravate_token') : null;
   try {
     const res = await fetch(url, {
+      ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.headers || {}),
       },
-      ...options,
     });
     const data = await res.json();
     return data;
@@ -31,7 +34,18 @@ export const organizationApi = {
   // 1. Health status check
   getHealth: () => request('/health'),
 
-  // 2. Verified backend course list
+  // 2. Authenticated current organization & members (tenant-scoped)
+  getCurrentOrganization: async () => {
+    const res = await request('/organizations/current');
+    return res && res.success && res.data ? res : null;
+  },
+
+  getOrganizationMembers: async () => {
+    const res = await request('/organizations/members');
+    return res && res.success && res.data ? res : null;
+  },
+
+  // 3. Verified backend course list (tenant-scoped when authenticated)
   getCourses: async () => {
     const res = await request('/courses');
     if (res && res.success && res.data) {
@@ -82,15 +96,32 @@ export const organizationApi = {
     };
   },
 
-  // 6. Announcement broadcast
+  // 6. Announcement broadcast (client-side simulation; backend organization announcements API is not yet provisioned)
   sendAnnouncement: async (announcementData) => {
+    const status = announcementData.status || 'Published';
+    const messageMap = {
+      Published: 'Announcement published to selected audience',
+      Scheduled: 'Announcement scheduled for delivery',
+      Draft: 'Announcement saved as draft',
+    };
     return {
       success: true,
-      message: 'Announcement successfully broadcast to selected audience',
+      message: messageMap[status] || 'Announcement saved',
       data: {
-        id: `ann-${Date.now()}`,
+        id: announcementData.id || `ann-${Date.now()}`,
         ...announcementData,
-        sentAt: 'Just now',
+        status,
+      },
+    };
+  },
+
+  updateAnnouncement: async (id, announcementData) => {
+    return {
+      success: true,
+      message: 'Announcement updated successfully',
+      data: {
+        id,
+        ...announcementData,
       },
     };
   },

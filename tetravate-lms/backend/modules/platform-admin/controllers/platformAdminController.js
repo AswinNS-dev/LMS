@@ -400,4 +400,107 @@ export const platformAdminController = {
       return next(err);
     }
   },
+
+  // Users: Create & Bulk Status
+  createUser: async (req, res, next) => {
+    try {
+      const { firstName, lastName, email, password } = req.body;
+      if (!firstName?.trim() || !lastName?.trim() || !email?.trim()) {
+        return sendResponse({ res, statusCode: 400, message: 'First name, last name, and email are required', error: { code: 'VALIDATION_ERROR' } });
+      }
+      if (password && password.length < 8) {
+        return sendResponse({ res, statusCode: 400, message: 'Password must be at least 8 characters long', error: { code: 'VALIDATION_ERROR' } });
+      }
+      const user = await platformAdminService.createUser(req.body, getActor(req), getIp(req));
+      return sendResponse({ res, statusCode: 201, message: 'User created successfully', data: user });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  bulkUpdateUserStatus: async (req, res, next) => {
+    try {
+      const { userIds, status } = req.body;
+      if (!Array.isArray(userIds) || !userIds.length || !['ACTIVE', 'SUSPENDED', 'INACTIVE'].includes(status)) {
+        return sendResponse({ res, statusCode: 400, message: 'Valid userIds array and status are required', error: { code: 'VALIDATION_ERROR' } });
+      }
+      const result = await platformAdminService.bulkUpdateUserStatus(userIds, status, getActor(req), getIp(req));
+      return sendResponse({ res, statusCode: 200, message: `Updated ${result.updatedCount} user(s) to ${status}`, data: result });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  // Announcements
+  listAnnouncements: async (_req, res, next) => {
+    try {
+      const data = await platformAdminService.listAnnouncements();
+      return sendResponse({ res, statusCode: 200, message: 'Announcements retrieved', data });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  createAnnouncement: async (req, res, next) => {
+    try {
+      const { title, message } = req.body;
+      if (!title?.trim() || !message?.trim()) {
+        return sendResponse({ res, statusCode: 400, message: 'Title and message are required', error: { code: 'VALIDATION_ERROR' } });
+      }
+      const item = await platformAdminService.createAnnouncement(req.body, getActor(req), getIp(req));
+      return sendResponse({ res, statusCode: 201, message: 'Announcement saved', data: item });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  updateAnnouncement: async (req, res, next) => {
+    try {
+      const item = await platformAdminService.updateAnnouncement(req.params.id, req.body, getActor(req), getIp(req));
+      if (!item) return sendResponse({ res, statusCode: 404, message: 'Announcement not found', error: { code: 'NOT_FOUND' } });
+      return sendResponse({ res, statusCode: 200, message: 'Announcement updated', data: item });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  deleteAnnouncement: async (req, res, next) => {
+    try {
+      const removed = await platformAdminService.deleteAnnouncement(req.params.id, getActor(req), getIp(req));
+      if (!removed) return sendResponse({ res, statusCode: 404, message: 'Announcement not found', error: { code: 'NOT_FOUND' } });
+      return sendResponse({ res, statusCode: 200, message: 'Announcement deleted', data: { id: req.params.id } });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  // Roles & Permissions
+  getRoles: async (_req, res, next) => {
+    try {
+      const data = await platformAdminService.getRoles();
+      return sendResponse({ res, statusCode: 200, message: 'Roles retrieved', data });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  updateRolePermissions: async (req, res, next) => {
+    try {
+      const data = await platformAdminService.updateRolePermissions(req.params.role, req.body.permissions, getActor(req), getIp(req));
+      if (!data) return sendResponse({ res, statusCode: 404, message: 'Role not found', error: { code: 'NOT_FOUND' } });
+      return sendResponse({ res, statusCode: 200, message: 'Role permissions updated', data });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  // Security Monitoring
+  getSecurityOverview: async (_req, res, next) => {
+    try {
+      const data = await platformAdminService.getSecurityOverview();
+      return sendResponse({ res, statusCode: 200, message: 'Security overview retrieved', data });
+    } catch (err) {
+      return next(err);
+    }
+  },
 };

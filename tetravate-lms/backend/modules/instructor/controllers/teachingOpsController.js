@@ -14,13 +14,14 @@ export const teachingOpsController = {
 
   listClasses: async (req, res, next) => {
     try {
-      const { courseId, status, search, startDate, endDate } = req.query;
+      const { courseId, status, search, startDate, endDate, sort } = req.query;
       const data = await teachingOpsService.listClasses(req.user.id, req.user.organizationId, {
         courseId,
         status,
         search,
         startDate,
         endDate,
+        sort,
       });
       return sendResponse({ res, statusCode: 200, message: 'Classes retrieved', data });
     } catch (err) {
@@ -43,12 +44,19 @@ export const teachingOpsController = {
 
   createClass: async (req, res, next) => {
     try {
-      const classSession = await teachingOpsService.createClass(
+      const result = await teachingOpsService.createClass(
         req.user.id,
         req.user.organizationId,
         req.body || {}
       );
-      return sendResponse({ res, statusCode: 201, message: 'Class scheduled successfully', data: { classSession } });
+      return sendResponse({
+        res,
+        statusCode: 201,
+        message: result.conflicts?.length
+          ? 'Class scheduled (overlapping session detected)'
+          : 'Class scheduled successfully',
+        data: result,
+      });
     } catch (err) {
       return next(err);
     }
@@ -56,13 +64,20 @@ export const teachingOpsController = {
 
   updateClass: async (req, res, next) => {
     try {
-      const classSession = await teachingOpsService.updateClass(
+      const result = await teachingOpsService.updateClass(
         req.params.classId,
         req.user.id,
         req.user.organizationId,
         req.body || {}
       );
-      return sendResponse({ res, statusCode: 200, message: 'Class updated successfully', data: { classSession } });
+      return sendResponse({
+        res,
+        statusCode: 200,
+        message: result.conflicts?.length
+          ? 'Class updated (overlapping session detected)'
+          : 'Class updated successfully',
+        data: result,
+      });
     } catch (err) {
       return next(err);
     }
@@ -81,14 +96,28 @@ export const teachingOpsController = {
     }
   },
 
+  completeClass: async (req, res, next) => {
+    try {
+      const classSession = await teachingOpsService.completeClass(
+        req.params.classId,
+        req.user.id,
+        req.user.organizationId
+      );
+      return sendResponse({ res, statusCode: 200, message: 'Class marked as completed', data: { classSession } });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
   // ─── Attendance ─────────────────────────────────────────────────────────────
   getAttendanceSummary: async (req, res, next) => {
     try {
-      const { courseId, startDate, endDate } = req.query;
+      const { courseId, startDate, endDate, search } = req.query;
       const data = await teachingOpsService.getAttendanceOverview(req.user.id, req.user.organizationId, {
         courseId,
         startDate,
         endDate,
+        search,
       });
       return sendResponse({ res, statusCode: 200, message: 'Attendance overview retrieved', data });
     } catch (err) {
@@ -98,15 +127,37 @@ export const teachingOpsController = {
 
   getAttendanceHistory: async (req, res, next) => {
     try {
-      const { courseId, status, search, startDate, endDate } = req.query;
+      const { courseId, classId, status, search, startDate, endDate, sort } = req.query;
       const data = await teachingOpsService.getAttendanceHistory(req.user.id, req.user.organizationId, {
         courseId,
+        classId,
         status,
         search,
         startDate,
         endDate,
+        sort,
       });
       return sendResponse({ res, statusCode: 200, message: 'Attendance history retrieved', data });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  exportAttendanceCsv: async (req, res, next) => {
+    try {
+      const { courseId, classId, status, search, startDate, endDate, sort } = req.query;
+      const csv = await teachingOpsService.exportAttendanceCsv(req.user.id, req.user.organizationId, {
+        courseId,
+        classId,
+        status,
+        search,
+        startDate,
+        endDate,
+        sort,
+      });
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="attendance-report.csv"');
+      return res.status(200).send(csv);
     } catch (err) {
       return next(err);
     }
@@ -155,11 +206,13 @@ export const teachingOpsController = {
   // ─── Announcements ──────────────────────────────────────────────────────────
   listAnnouncements: async (req, res, next) => {
     try {
-      const { courseId, status, search } = req.query;
+      const { courseId, status, priority, search, sort } = req.query;
       const data = await teachingOpsService.listAnnouncements(req.user.id, req.user.organizationId, {
         courseId,
         status,
+        priority,
         search,
+        sort,
       });
       return sendResponse({ res, statusCode: 200, message: 'Announcements retrieved', data });
     } catch (err) {
@@ -215,6 +268,19 @@ export const teachingOpsController = {
         req.user.organizationId
       );
       return sendResponse({ res, statusCode: 200, message: 'Announcement published', data: { announcement } });
+    } catch (err) {
+      return next(err);
+    }
+  },
+
+  unpublishAnnouncement: async (req, res, next) => {
+    try {
+      const announcement = await teachingOpsService.unpublishAnnouncement(
+        req.params.announcementId,
+        req.user.id,
+        req.user.organizationId
+      );
+      return sendResponse({ res, statusCode: 200, message: 'Announcement moved to draft', data: { announcement } });
     } catch (err) {
       return next(err);
     }

@@ -13,27 +13,44 @@ function createError(statusCode, code, message) {
   return err;
 }
 
-function assertOptionalCourseUuid(courseId) {
-  if (courseId && courseId !== 'ALL' && !UUID_REGEX.test(courseId)) {
-    throw createError(400, 'INVALID_ID', 'Invalid course identifier format');
+function assertOptionalUuid(id, label) {
+  if (id && id !== 'ALL' && !UUID_REGEX.test(id)) {
+    throw createError(400, 'INVALID_ID', `Invalid ${label} identifier format`);
+  }
+}
+
+function validateDateRange(startDate, endDate) {
+  const isoDate = /^\d{4}-\d{2}-\d{2}$/;
+  if (startDate && !isoDate.test(startDate)) {
+    throw createError(400, 'VALIDATION_ERROR', 'startDate must be YYYY-MM-DD');
+  }
+  if (endDate && !isoDate.test(endDate)) {
+    throw createError(400, 'VALIDATION_ERROR', 'endDate must be YYYY-MM-DD');
+  }
+  if (startDate && endDate && startDate > endDate) {
+    throw createError(400, 'VALIDATION_ERROR', 'startDate cannot be after endDate');
   }
 }
 
 export const analyticsService = {
   async getOverview(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
-    const [overview, courses] = await Promise.all([
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
+    const [overview, trends, courses] = await Promise.all([
       analyticsModel.getOverview(instructorId, organizationId, filters),
+      analyticsModel.getActivityTrends(instructorId, organizationId, filters),
       instructorCourseModel.findAssignedCourses(instructorId, organizationId),
     ]);
     return {
       overview,
+      trends,
       courses: courses.map((c) => ({ id: c.id, title: c.title })),
     };
   },
 
   async getCoursesAnalytics(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
     return analyticsModel.getCoursePerformance(instructorId, organizationId, filters);
   },
 
@@ -45,7 +62,9 @@ export const analyticsService = {
   },
 
   async getLearnersAnalytics(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
+    assertOptionalUuid(filters.courseId, 'course');
+    assertOptionalUuid(filters.learnerId, 'learner');
+    validateDateRange(filters.startDate, filters.endDate);
     const rows = await analyticsModel.getLearnerPerformance(instructorId, organizationId, filters);
     if (filters.category && filters.category !== 'ALL') {
       return rows.filter((r) => r.performanceCategory === filters.category);
@@ -54,42 +73,62 @@ export const analyticsService = {
   },
 
   async getAssessmentsAnalytics(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
-    return analyticsModel.getAssessmentAnalytics(instructorId, organizationId, filters);
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
+    const [assessments, assignmentRows, quizRows] = await Promise.all([
+      analyticsModel.getAssessmentAnalytics(instructorId, organizationId, filters),
+      analyticsModel.getAssignmentBreakdown(instructorId, organizationId, filters),
+      analyticsModel.getQuizBreakdown(instructorId, organizationId, filters),
+    ]);
+    return {
+      ...assessments,
+      assignmentRows,
+      quizRows,
+    };
   },
 
   async getAttendanceAnalytics(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
-    return analyticsModel.getAttendanceAnalytics(instructorId, organizationId, filters);
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
+    const [attendance, byCourse] = await Promise.all([
+      analyticsModel.getAttendanceAnalytics(instructorId, organizationId, filters),
+      analyticsModel.getAttendanceByCourse(instructorId, organizationId, filters),
+    ]);
+    return {
+      ...attendance,
+      byCourse,
+    };
   },
 
   // ─── Reports ────────────────────────────────────────────────────────────────
   async getCoursePerformanceReport(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
     return analyticsModel.getCoursePerformance(instructorId, organizationId, filters);
   },
 
   async getLearnerProgressReport(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
+    assertOptionalUuid(filters.courseId, 'course');
+    assertOptionalUuid(filters.learnerId, 'learner');
+    validateDateRange(filters.startDate, filters.endDate);
     return analyticsModel.getLearnerPerformance(instructorId, organizationId, filters);
   },
 
   async getAssignmentPerformanceReport(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
-    return assignmentModel.findAssignments(instructorId, organizationId, {
-      courseId: filters.courseId,
-    });
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
+    return analyticsModel.getAssignmentBreakdown(instructorId, organizationId, filters);
   },
 
   async getQuizPerformanceReport(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
-    return assessmentModel.findQuizzes(instructorId, organizationId, {
-      courseId: filters.courseId,
-    });
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
+    return analyticsModel.getQuizBreakdown(instructorId, organizationId, filters);
   },
 
   async getAttendanceReport(instructorId, organizationId, filters = {}) {
-    assertOptionalCourseUuid(filters.courseId);
+    assertOptionalUuid(filters.courseId, 'course');
+    validateDateRange(filters.startDate, filters.endDate);
     return teachingOpsModel.findAttendanceHistory(instructorId, organizationId, {
       courseId: filters.courseId,
       startDate: filters.startDate,
@@ -128,19 +167,26 @@ export const analyticsService = {
   },
 
   async updateSettings(instructorId, organizationId, payload) {
-    const { currentPassword, newPassword } = payload;
+    const { currentPassword, newPassword, confirmPassword } = payload || {};
     if (!currentPassword || !newPassword) {
       throw createError(400, 'VALIDATION_ERROR', 'Current password and new password are required');
     }
-    if (String(newPassword).length < 8) {
-      throw createError(400, 'VALIDATION_ERROR', 'New password must be at least 8 characters');
+    const nextPassword = String(newPassword);
+    if (nextPassword.length < 8 || nextPassword.length > 128) {
+      throw createError(400, 'VALIDATION_ERROR', 'New password must be between 8 and 128 characters');
+    }
+    if (confirmPassword !== undefined && nextPassword !== String(confirmPassword)) {
+      throw createError(400, 'VALIDATION_ERROR', 'New password and confirmation do not match');
+    }
+    if (String(currentPassword) === nextPassword) {
+      throw createError(400, 'VALIDATION_ERROR', 'New password must be different from your current password');
     }
 
     const result = await analyticsModel.changePassword(
       instructorId,
       organizationId,
       String(currentPassword),
-      String(newPassword)
+      nextPassword
     );
 
     if (!result.ok) {
