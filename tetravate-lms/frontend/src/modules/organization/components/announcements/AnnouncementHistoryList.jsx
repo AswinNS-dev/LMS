@@ -1,22 +1,102 @@
-import React from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  Bell,
+  Clock,
+  Users,
+  User,
+  Trash2,
+  Eye,
+  AlertCircle,
+  Wrench,
+  BookOpen,
+  Megaphone,
+  MoreVertical,
+  Edit3,
+  Send,
+  CalendarClock,
+  XCircle,
+  RotateCcw,
+} from 'lucide-react';
 import { StatusBadge } from '../common/StatusBadge';
 import { SearchBar } from '../common/SearchBar';
-import { FilterDropdown } from '../common/FilterDropdown';
-import { Bell, Clock, Users, User, Trash2, Eye, AlertCircle, Wrench, Calendar, BookOpen, Megaphone } from 'lucide-react';
+import { Pagination } from '../common/Pagination';
+import {
+  ANNOUNCEMENT_TYPES,
+  ANNOUNCEMENT_PRIORITIES,
+} from '../../constants/organizationConstants';
+
+const PAGE_SIZE = 3;
 
 export const AnnouncementHistoryList = ({
   announcements = [],
-  onDeleteAnnouncement,
-  onViewAnnouncement,
+  totalCount = 0,
   search = '',
   onSearchChange,
   statusFilter = 'ALL',
   onStatusFilterChange,
   typeFilter = 'ALL',
   onTypeFilterChange,
-  activeTab = 'ALL',
-  onTabChange,
+  priorityFilter = 'ALL',
+  onPriorityFilterChange,
+  sortBy = 'newest',
+  onSortByChange,
+  hasActiveFilters = false,
+  onClearFilters,
+  editingId = null,
+  onViewAnnouncement,
+  onEditAnnouncement,
+  onPublishAnnouncement,
+  onScheduleAnnouncement,
+  onCancelScheduled,
+  onDeleteAnnouncement,
+  onCreateNew,
 }) => {
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [currentPage, setCurrentPage] = useState(1);
+  const menuContainerRef = useRef(null);
+
+  // Reset to page 1 when filters or sorting change
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, statusFilter, typeFilter, priorityFilter, sortBy]);
+
+  // Keep page within bounds if items are deleted
+  const totalPages = Math.max(1, Math.ceil(announcements.length / PAGE_SIZE));
+  useEffect(() => {
+    if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // Close action menu on outside click or Escape key
+  useEffect(() => {
+    if (!openMenuId) return undefined;
+
+    const handlePointerDown = (e) => {
+      if (menuContainerRef.current && !menuContainerRef.current.contains(e.target)) {
+        setOpenMenuId(null);
+      }
+    };
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setOpenMenuId(null);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [openMenuId]);
+
+  const paginatedItems = announcements.slice(
+    (currentPage - 1) * PAGE_SIZE,
+    currentPage * PAGE_SIZE
+  );
+
   const getTypeIcon = (type) => {
     switch (type) {
       case 'Maintenance Window':
@@ -32,42 +112,70 @@ export const AnnouncementHistoryList = ({
     }
   };
 
+  const getPriorityBadge = (priority) => {
+    if (!priority || priority === 'Normal' || priority === 'Low') return null;
+    const cls = priority.toLowerCase();
+    return (
+      <span className={`org-ann-priority-badge ${cls}`}>
+        {priority}
+      </span>
+    );
+  };
+
   return (
-    <div className="surface-card rounded-2xl p-5 space-y-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-3.5 border-b gap-3" style={{ borderColor: 'var(--color-border)' }}>
-        <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-xl flex items-center justify-center pill-primary shrink-0">
+    <section
+      id="org-ann-history-panel"
+      className="org-ann-panel"
+      aria-label="Announcement History"
+    >
+      {/* Panel Header */}
+      <div className="org-ann-panel-header">
+        <div className="org-ann-panel-title-wrap">
+          <div className="org-ann-panel-icon" aria-hidden="true">
             <Bell className="w-4 h-4" />
           </div>
           <div>
-            <h3 className="font-display font-bold text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
-              Broadcast Notice History
-            </h3>
-            <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
-              Audit trail of sent, scheduled, and draft organization broadcasts
+            <h2 className="org-ann-panel-heading">Announcement History</h2>
+            <p className="org-ann-panel-sub">
+              Manage published, scheduled and draft communications.
             </p>
           </div>
         </div>
-        <span className="font-mono text-[11px] px-2.5 py-0.5 rounded pill-primary font-semibold tabular-nums self-start sm:self-auto">
-          {announcements.length} {announcements.length === 1 ? 'Notice' : 'Notices'}
+
+        <span className="pill-primary font-mono text-[11px] font-semibold tabular-nums">
+          {announcements.length === totalCount
+            ? `${totalCount} ${totalCount === 1 ? 'Notice' : 'Notices'}`
+            : `${announcements.length} of ${totalCount}`}
         </span>
       </div>
 
-      {/* Integrated Search & Filters Toolbar */}
-      <div className="space-y-2.5">
-        <div className="w-full">
-          <SearchBar
-            value={search}
-            onChange={onSearchChange}
-            placeholder="Search by headline, message, target, or author..."
-          />
+      {/* Search & Multi-Filter Toolbar */}
+      <div className="org-ann-toolbar">
+        <div className="org-ann-search-row">
+          <div className="org-ann-search-wrap">
+            <SearchBar
+              value={search}
+              onChange={onSearchChange}
+              placeholder="Search headline, content, audience, or author..."
+            />
+          </div>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="btn-secondary org-ann-btn org-ann-btn-sm"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Clear Filters</span>
+            </button>
+          )}
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          {/* Status Quick Pills */}
-          <div className="flex items-center gap-1.5 flex-wrap">
+
+        <div className="org-ann-filters-row">
+          {/* Status Pills */}
+          <div className="org-ann-status-pills" role="tablist" aria-label="Filter by status">
             {[
-              { id: 'ALL', label: 'All Status' },
+              { id: 'ALL', label: 'All Statuses' },
               { id: 'Published', label: 'Published' },
               { id: 'Scheduled', label: 'Scheduled' },
               { id: 'Draft', label: 'Draft' },
@@ -75,149 +183,332 @@ export const AnnouncementHistoryList = ({
               <button
                 key={tab.id}
                 type="button"
+                role="tab"
+                aria-selected={statusFilter === tab.id}
                 onClick={() => onStatusFilterChange(tab.id)}
-                className="px-2.5 py-1 rounded-lg text-[11.5px] font-semibold transition-all cursor-pointer"
-                style={{
-                  backgroundColor: statusFilter === tab.id ? 'var(--color-primary)' : 'var(--color-bg-subtle)',
-                  color: statusFilter === tab.id ? '#FFFFFF' : 'var(--color-text-muted)',
-                  border: `1px solid ${statusFilter === tab.id ? 'var(--color-primary)' : 'var(--color-border)'}`,
-                }}
+                className={`org-ann-status-pill ${statusFilter === tab.id ? 'active' : ''}`}
               >
                 {tab.label}
               </button>
             ))}
           </div>
 
-          {/* Type Filter */}
-          <div className="shrink-0">
-            <FilterDropdown
-              label="Type"
+          {/* Notice Type, Priority & Sort Dropdowns */}
+          <div className="org-ann-selects-row">
+            <select
+              aria-label="Filter by notice type"
               value={typeFilter}
-              onChange={onTypeFilterChange}
-              options={[
-                { value: 'ALL', label: 'All Notice Types' },
-                { value: 'Maintenance Window', label: 'Maintenance Window' },
-                { value: 'Deadline Reminder', label: 'Deadline Reminder' },
-                { value: 'Curriculum Update', label: 'Curriculum Update' },
-                { value: 'System Notice', label: 'System Notice' },
-                { value: 'Urgent Alert', label: 'Urgent Alert' },
-              ]}
-            />
+              onChange={(e) => onTypeFilterChange(e.target.value)}
+              className="input-field org-ann-filter-select"
+            >
+              <option value="ALL">All Notice Types</option>
+              {ANNOUNCEMENT_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Filter by priority"
+              value={priorityFilter}
+              onChange={(e) => onPriorityFilterChange(e.target.value)}
+              className="input-field org-ann-filter-select"
+            >
+              <option value="ALL">All Priorities</option>
+              {ANNOUNCEMENT_PRIORITIES.map((p) => (
+                <option key={p} value={p}>
+                  {p} Priority
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort announcements"
+              value={sortBy}
+              onChange={(e) => onSortByChange(e.target.value)}
+              className="input-field org-ann-filter-select"
+            >
+              <option value="newest">Newest First</option>
+              <option value="oldest">Oldest First</option>
+              <option value="priority">Priority: High–Low</option>
+              <option value="title">Headline: A–Z</option>
+            </select>
           </div>
         </div>
       </div>
 
-      {/* Announcement Cards Feed */}
-      {announcements.length === 0 ? (
-        <div className="py-12 text-center space-y-2 border border-dashed rounded-xl" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-subtle)' }}>
-          <Bell className="w-8 h-8 mx-auto" style={{ color: 'var(--color-text-muted)' }} />
-          <p className="font-semibold text-[13.5px]" style={{ color: 'var(--color-text-primary)' }}>
-            No announcement notices found
-          </p>
-          <p className="text-[12px] max-w-xs mx-auto" style={{ color: 'var(--color-text-muted)' }}>
-            Try adjusting your search query, status filters, or compose a new organization broadcast on the left.
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-3">
-          {announcements.map((item) => (
-            <div
-              key={item.id}
-              className="p-4 rounded-xl border transition-all text-left space-y-2.5 group hover:shadow-xs"
+      {/* Equal-Height Announcement Cards Feed */}
+      {paginatedItems.length === 0 ? (
+        <div className="org-ann-empty">
+          <div className="org-ann-empty-icon">
+            <Bell className="w-5 h-5" />
+          </div>
+          <div>
+            <h3
+              className="font-display"
               style={{
-                backgroundColor: 'var(--color-bg-subtle)',
-                borderColor: 'var(--color-border)',
+                fontSize: '15px',
+                fontWeight: 700,
+                color: 'var(--color-text-primary)',
+                margin: 0,
               }}
             >
-              {/* Item Top Bar: Badges on Left, Actions on Right */}
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <div className="flex items-center gap-1 font-medium">
-                    {getTypeIcon(item.type)}
-                    <StatusBadge status={item.type} size="sm" />
-                  </div>
-                  {item.status && (
-                    <StatusBadge status={item.status} size="sm" />
-                  )}
-                  {item.priority === 'High' && (
-                    <span className="font-mono text-[10px] px-1.5 py-0.5 rounded pill-error font-bold">
-                      High Priority
-                    </span>
-                  )}
-                </div>
+              {hasActiveFilters
+                ? 'No matching announcements found'
+                : 'No announcements created yet'}
+            </h3>
+            <p
+              style={{
+                fontSize: '12.5px',
+                color: 'var(--color-text-muted)',
+                margin: '4px 0 0',
+                maxWidth: '340px',
+              }}
+            >
+              {hasActiveFilters
+                ? 'Adjust your search terms or clear active status, notice type, and priority filters.'
+                : 'Compose your first organization announcement using the Create Announcement panel.'}
+            </p>
+          </div>
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              onClick={onClearFilters}
+              className="btn-secondary org-ann-btn org-ann-btn-sm"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
+              <span>Clear Filters</span>
+            </button>
+          ) : (
+            onCreateNew && (
+              <button
+                type="button"
+                onClick={onCreateNew}
+                className="btn-primary org-ann-btn org-ann-btn-sm"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Create Announcement</span>
+              </button>
+            )
+          )}
+        </div>
+      ) : (
+        <div className="org-ann-list" ref={menuContainerRef}>
+          {paginatedItems.map((item, idx) => {
+            const status = item.status || 'Published';
+            const isMenuOpen = openMenuId === item.id;
+            const openUpwards = paginatedItems.length > 2 && idx >= paginatedItems.length - 2;
+            const canEdit = status === 'Draft' || status === 'Scheduled';
+            const canPublish = status === 'Draft' || status === 'Scheduled';
+            const isDraft = status === 'Draft';
+            const isScheduled = status === 'Scheduled';
 
-                {/* Actions: View & Delete */}
-                <div className="flex items-center gap-1 shrink-0">
-                  {onViewAnnouncement && (
+            return (
+              <article
+                key={item.id}
+                className={`org-ann-card ${editingId === item.id ? 'is-editing' : ''}`}
+              >
+                {/* TOP ROW: Category, Status, Priority & Actions */}
+                <div className="org-ann-card-top">
+                  <div className="org-ann-card-badges">
+                    <span className="org-ann-cat-badge">
+                      {getTypeIcon(item.type)}
+                      <span>{item.type}</span>
+                    </span>
+                    <StatusBadge status={status} size="sm" />
+                    {getPriorityBadge(item.priority)}
+                  </div>
+
+                  <div className="org-ann-card-actions">
                     <button
                       type="button"
                       onClick={() => onViewAnnouncement(item)}
-                      className="p-1 rounded-md hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer"
-                      title="View Full Notice Details"
-                      style={{ color: 'var(--color-primary)' }}
+                      className="org-ann-icon-action"
+                      title="View Announcement"
+                      aria-label={`View ${item.subject}`}
                     >
                       <Eye className="w-4 h-4" />
                     </button>
-                  )}
-                  {onDeleteAnnouncement && (
+
                     <button
                       type="button"
-                      onClick={() => onDeleteAnnouncement(item.id)}
-                      className="p-1 rounded-md hover:bg-rose-100 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                      title="Delete Announcement"
-                      style={{ color: 'var(--color-error)' }}
+                      onClick={() =>
+                        setOpenMenuId((prev) => (prev === item.id ? null : item.id))
+                      }
+                      className="org-ann-icon-action"
+                      title="More actions"
+                      aria-label={`Actions for ${item.subject}`}
+                      aria-haspopup="menu"
+                      aria-expanded={isMenuOpen}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <MoreVertical className="w-4 h-4" />
                     </button>
-                  )}
-                </div>
-              </div>
 
-              {/* Subject Headline */}
-              <h4
-                onClick={() => onViewAnnouncement && onViewAnnouncement(item)}
-                className="font-display font-bold text-[14.5px] leading-snug cursor-pointer hover:underline transition-colors"
-                style={{ color: 'var(--color-text-primary)' }}
-              >
-                {item.subject}
-              </h4>
+                    {isMenuOpen && (
+                      <div
+                        className={`org-ann-action-menu ${openUpwards ? 'open-up' : ''}`}
+                        role="menu"
+                        aria-label="Announcement actions"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onViewAnnouncement(item);
+                          }}
+                          className="org-ann-menu-item"
+                        >
+                          <Eye className="w-4 h-4" />
+                          <span>View Announcement</span>
+                        </button>
 
-              {/* Content Body */}
-              <p
-                className="text-[12.5px] leading-relaxed line-clamp-2"
-                style={{ color: 'var(--color-text-body)' }}
-              >
-                {item.message}
-              </p>
+                        {canEdit && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onEditAnnouncement(item);
+                            }}
+                            className="org-ann-menu-item"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                            <span>Edit Announcement</span>
+                          </button>
+                        )}
 
-              {/* Footer Meta */}
-              <div
-                className="pt-2.5 border-t flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11.5px]"
-                style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}
-              >
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Users className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-primary)' }} />
-                  <span className="truncate">
-                    Target: <strong style={{ color: 'var(--color-text-primary)' }}>{item.audience}</strong>
-                  </span>
-                </div>
+                        {canPublish && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onPublishAnnouncement(item);
+                            }}
+                            className="org-ann-menu-item primary"
+                          >
+                            <Send className="w-4 h-4" />
+                            <span>{isDraft ? 'Publish Draft' : 'Publish Now'}</span>
+                          </button>
+                        )}
 
-                <div className="flex items-center gap-3 shrink-0">
-                  <div className="flex items-center gap-1">
-                    <User className="w-3.5 h-3.5 shrink-0" />
-                    <span>{item.author || 'Org Administration'}</span>
+                        {isDraft && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            onClick={() => {
+                              setOpenMenuId(null);
+                              onScheduleAnnouncement(item);
+                            }}
+                            className="org-ann-menu-item"
+                          >
+                            <CalendarClock className="w-4 h-4" />
+                            <span>Schedule Announcement</span>
+                          </button>
+                        )}
+
+                        {isScheduled && (
+                          <>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onScheduleAnnouncement(item);
+                              }}
+                              className="org-ann-menu-item"
+                            >
+                              <CalendarClock className="w-4 h-4" />
+                              <span>Reschedule Announcement</span>
+                            </button>
+                            <button
+                              type="button"
+                              role="menuitem"
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                onCancelScheduled(item);
+                              }}
+                              className="org-ann-menu-item"
+                            >
+                              <XCircle className="w-4 h-4" />
+                              <span>Cancel Scheduled</span>
+                            </button>
+                          </>
+                        )}
+
+                        <div className="org-ann-menu-divider" />
+
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setOpenMenuId(null);
+                            onDeleteAnnouncement(item);
+                          }}
+                          className="org-ann-menu-item danger"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                          <span>Delete Announcement</span>
+                        </button>
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center gap-1 font-mono text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                    <Clock className="w-3 h-3 shrink-0" />
-                    <span>{item.sentAt}</span>
+                </div>
+
+                {/* TITLE: Single-line crisp truncation */}
+                <button
+                  type="button"
+                  onClick={() => onViewAnnouncement(item)}
+                  className="org-ann-card-title"
+                  title={item.subject}
+                >
+                  {item.subject}
+                </button>
+
+                {/* DESCRIPTION: Mandatory 2-line clamped preview */}
+                <p className="org-ann-card-desc" title={item.message}>
+                  {item.message}
+                </p>
+
+                {/* BOTTOM ROW: Target Audience, Author, Date */}
+                <div className="org-ann-card-meta">
+                  <div className="org-ann-meta-target" title={`Target: ${item.audience}`}>
+                    <Users className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-primary)' }} />
+                    <span>{item.audience}</span>
+                  </div>
+
+                  <div className="org-ann-meta-right">
+                    <span className="org-ann-meta-chip">
+                      <User className="w-3.5 h-3.5 shrink-0" />
+                      <span>{item.author || 'Org Administration'}</span>
+                    </span>
+                    <span className="org-ann-meta-chip font-mono">
+                      <Clock className="w-3 h-3 shrink-0" />
+                      <span>{item.sentAt}</span>
+                    </span>
                   </div>
                 </div>
-              </div>
-            </div>
-          ))}
+              </article>
+            );
+          })}
         </div>
       )}
-    </div>
+
+      {/* Pagination (preserves search & active filters) */}
+      <div className="org-ann-pagination-wrap">
+        <Pagination
+          currentPage={currentPage}
+          totalItems={announcements.length}
+          pageSize={PAGE_SIZE}
+          onPageChange={(page) => {
+            setOpenMenuId(null);
+            setCurrentPage(page);
+          }}
+        />
+      </div>
+    </section>
   );
 };
 

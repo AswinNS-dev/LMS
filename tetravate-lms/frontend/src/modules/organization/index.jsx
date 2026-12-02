@@ -3,6 +3,7 @@ import { Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 import './styles/organization.css';
 
 // Hooks
+import { useAuth } from '../../hooks/useAuth';
 import { useOrganizationData } from './hooks/useOrganizationData';
 import { useOrganizationTheme } from './hooks/useOrganizationTheme';
 import { useOrganizationTenant } from './hooks/useOrganizationTenant';
@@ -19,6 +20,8 @@ import { CourseManagement } from './pages/CourseManagement';
 import { BatchManagement } from './pages/BatchManagement';
 import { EnrollmentManagement } from './pages/EnrollmentManagement';
 import { ReportsAnalytics } from './pages/ReportsAnalytics';
+import { AcademicCalendar } from './pages/AcademicCalendar';
+import { CertificateManagement } from './pages/CertificateManagement';
 import { Announcements } from './pages/Announcements';
 import { OrganizationSettings } from './pages/OrganizationSettings';
 import { ProfileSettings } from './pages/ProfileSettings';
@@ -38,10 +41,16 @@ export * from './constants/navigationItems';
  * Full React Router DOM 6 Multi-Page Architecture.
  */
 export const OrganizationModule = () => {
+  const auth = useAuth();
   const data = useOrganizationData();
   const themeState = useOrganizationTheme();
   const tenantState = useOrganizationTenant(data.orgSettings);
   const navigate = useNavigate();
+
+  const handleSignOut = () => {
+    if (auth?.logout) auth.logout();
+    navigate('/login', { replace: true });
+  };
 
   const handleQuickSearch = (query) => {
     navigate('/organization/users');
@@ -87,6 +96,7 @@ export const OrganizationModule = () => {
             onHideToast={data.hideToast}
             onQuickSearch={handleQuickSearch}
             onCopyHex={handleCopyHex}
+            onSignOut={handleSignOut}
           />
         }
       >
@@ -143,6 +153,14 @@ export const OrganizationModule = () => {
         <Route
           path="reports"
           element={<ReportsAnalytics data={data} />}
+        />
+        <Route
+          path="academic-calendar"
+          element={<AcademicCalendar data={data} />}
+        />
+        <Route
+          path="certificates"
+          element={<CertificateManagement data={data} />}
         />
         <Route
           path="announcements"

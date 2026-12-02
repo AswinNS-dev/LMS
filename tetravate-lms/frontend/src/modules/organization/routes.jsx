@@ -7,6 +7,8 @@ import CourseManagement from './pages/CourseManagement';
 import BatchManagement from './pages/BatchManagement';
 import EnrollmentManagement from './pages/EnrollmentManagement';
 import ReportsAnalytics from './pages/ReportsAnalytics';
+import AcademicCalendar from './pages/AcademicCalendar';
+import CertificateManagement from './pages/CertificateManagement';
 import Announcements from './pages/Announcements';
 import OrganizationSettings from './pages/OrganizationSettings';
 import ProfileSettings from './pages/ProfileSettings';
@@ -29,6 +31,8 @@ export const ORGANIZATION_PATHS = {
   BATCH_DETAILS: '/organization/batches/:id',
   ENROLLMENTS: '/organization/enrollments',
   REPORTS: '/organization/reports',
+  ACADEMIC_CALENDAR: '/organization/academic-calendar',
+  CERTIFICATES: '/organization/certificates',
   ANNOUNCEMENTS: '/organization/announcements',
   SETTINGS: '/organization/settings',
   PROFILE: '/organization/profile',
@@ -98,6 +102,16 @@ export const organizationRoutes = [
     path: 'reports',
     element: <ReportsAnalytics />,
     title: 'Reports & Analytics',
+  },
+  {
+    path: 'academic-calendar',
+    element: <AcademicCalendar />,
+    title: 'Academic Calendar',
+  },
+  {
+    path: 'certificates',
+    element: <CertificateManagement />,
+    title: 'Certificate Management',
   },
   {
     path: 'announcements',

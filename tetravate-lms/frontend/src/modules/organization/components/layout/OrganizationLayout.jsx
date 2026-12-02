@@ -16,6 +16,7 @@ export const OrganizationLayout = ({
   onHideToast,
   onQuickSearch,
   onCopyHex,
+  onSignOut,
 }) => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
   const [isPaletteOpen, setIsPaletteOpen] = useState(false);
@@ -29,6 +30,7 @@ export const OrganizationLayout = ({
           onMobileClose={() => setIsMobileSidebarOpen(false)}
           badgeCounts={badgeCounts}
           tenant={tenant}
+          onSignOut={onSignOut}
         />
 
         {/* Main Content Area */}
@@ -42,6 +44,7 @@ export const OrganizationLayout = ({
             tenant={tenant}
             adminProfile={adminProfile}
             onQuickSearch={onQuickSearch}
+            onSignOut={onSignOut}
           />
 
           {/* Page Workspace Outlet */}

@@ -1,129 +1,244 @@
 import React from 'react';
 import { Modal } from '../common/Modal';
 import { StatusBadge } from '../common/StatusBadge';
-import { Bell, Clock, Users, User, Trash2 } from 'lucide-react';
+import {
+  Clock,
+  Users,
+  User,
+  Trash2,
+  Edit3,
+  Send,
+  CalendarClock,
+  XCircle,
+  Calendar,
+  ShieldCheck,
+} from 'lucide-react';
 
 export const AnnouncementDetailModal = ({
   isOpen,
   onClose,
   announcement,
+  onEdit,
+  onPublish,
+  onReschedule,
+  onCancelScheduled,
   onDelete,
 }) => {
   if (!announcement) return null;
+
+  const status = announcement.status || 'Published';
+  const priority = announcement.priority || 'Normal';
+  const priorityCls = priority.toLowerCase();
+  const canEdit = status === 'Draft' || status === 'Scheduled';
+  const canPublish = status === 'Draft' || status === 'Scheduled';
+  const isScheduled = status === 'Scheduled';
+
+  const formatCreatedDate = (iso) => {
+    if (!iso) return announcement.sentAt || 'Recorded in session';
+    try {
+      return new Date(iso).toLocaleString('en-US', {
+        month: 'short',
+        day: '2-digit',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+    } catch {
+      return iso;
+    }
+  };
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Broadcast Notice Details"
-      subtitle={`ID: ${announcement.id} • ${announcement.sentAt}`}
-      maxWidth="max-w-lg"
+      title="Announcement Details"
+      subtitle={`Notice ID: ${announcement.id}`}
+      maxWidth="max-w-2xl"
       footer={
-        <div className="flex items-center justify-between w-full">
-          {onDelete ? (
+        <div className="flex items-center justify-between gap-3 w-full flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            {onDelete && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onDelete(announcement);
+                }}
+                className="btn-danger-outline org-ann-btn org-ann-btn-sm"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Delete</span>
+              </button>
+            )}
+            {isScheduled && onCancelScheduled && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onCancelScheduled(announcement);
+                }}
+                className="btn-warning-outline org-ann-btn org-ann-btn-sm"
+              >
+                <XCircle className="w-3.5 h-3.5" />
+                <span>Cancel Schedule</span>
+              </button>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2 flex-wrap">
+            {canEdit && onEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(announcement);
+                }}
+                className="btn-secondary org-ann-btn org-ann-btn-sm"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                <span>Edit</span>
+              </button>
+            )}
+            {isScheduled && onReschedule && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onReschedule(announcement);
+                }}
+                className="btn-secondary org-ann-btn org-ann-btn-sm"
+              >
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>Reschedule</span>
+              </button>
+            )}
+            {canPublish && onPublish && (
+              <button
+                type="button"
+                onClick={() => {
+                  onPublish(announcement);
+                  onClose();
+                }}
+                className="btn-primary org-ann-btn org-ann-btn-sm"
+              >
+                <Send className="w-3.5 h-3.5" />
+                <span>Publish Now</span>
+              </button>
+            )}
             <button
               type="button"
-              onClick={() => {
-                onDelete(announcement.id);
-                onClose();
-              }}
-              className="text-[12px] font-medium hover:underline flex items-center gap-1 cursor-pointer"
-              style={{ color: 'var(--color-error)' }}
+              onClick={onClose}
+              className="btn-secondary org-ann-btn org-ann-btn-sm"
             >
-              <Trash2 className="w-3.5 h-3.5" />
-              <span>Delete Notice</span>
+              Back to History
             </button>
-          ) : <div />}
-          <button
-            type="button"
-            onClick={onClose}
-            className="btn-secondary h-9 px-4 rounded-xl text-[12.5px] cursor-pointer"
-          >
-            Close
-          </button>
+          </div>
         </div>
       }
     >
       <div className="space-y-4 text-left">
-        {/* Header Badges */}
+        {/* Badges */}
         <div className="flex items-center gap-2 flex-wrap">
-          <StatusBadge status={announcement.type} />
-          {announcement.status && <StatusBadge status={announcement.status} />}
-          {announcement.priority && (
-            <span className="font-mono text-[11px] px-2 py-0.5 rounded pill-navy font-semibold">
-              {announcement.priority} Priority
-            </span>
-          )}
+          <StatusBadge status={announcement.type || 'System Notice'} />
+          <StatusBadge status={status} />
+          <span className={`org-ann-priority-badge ${priorityCls}`}>
+            {priority} Priority
+          </span>
         </div>
 
-        {/* Subject */}
-        <div>
-          <h3 className="font-display font-bold text-[17px] leading-snug" style={{ color: 'var(--color-text-primary)' }}>
-            {announcement.subject}
-          </h3>
-        </div>
-
-        {/* Message Content */}
-        <div
-          className="p-4 rounded-xl text-[13.5px] leading-relaxed whitespace-pre-wrap border"
+        {/* Full Subject */}
+        <h3
+          className="font-display"
           style={{
-            backgroundColor: 'var(--color-bg-subtle)',
-            borderColor: 'var(--color-border)',
-            color: 'var(--color-text-body)',
+            fontSize: '19px',
+            fontWeight: 700,
+            lineHeight: 1.35,
+            color: 'var(--color-text-primary)',
+            margin: 0,
           }}
         >
-          {announcement.message}
-        </div>
+          {announcement.subject}
+        </h3>
 
-        {/* Target & Metadata Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
-          <div
-            className="p-3 rounded-xl border flex items-center gap-3"
-            style={{
-              backgroundColor: 'var(--color-bg-surface)',
-              borderColor: 'var(--color-border)',
-            }}
-          >
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center pill-primary shrink-0">
+        {/* Full Content */}
+        <div className="org-ann-detail-body">{announcement.message}</div>
+
+        {/* Metadata Grid */}
+        <div className="org-ann-detail-grid">
+          <div className="org-ann-detail-stat">
+            <div className="org-ann-panel-icon" style={{ width: '34px', height: '34px' }}>
               <Users className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] block font-medium" style={{ color: 'var(--color-text-muted)' }}>Target Audience</span>
-              <span className="text-[12.5px] font-semibold truncate block" style={{ color: 'var(--color-text-primary)' }}>
+              <span className="text-[11px] block" style={{ color: 'var(--color-text-muted)', fontWeight: 500 }}>
+                Target Audience
+              </span>
+              <span className="text-[13px] truncate block" style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>
                 {announcement.audience}
               </span>
             </div>
           </div>
 
-          <div
-            className="p-3 rounded-xl border flex items-center gap-3"
-            style={{
-              backgroundColor: 'var(--color-bg-surface)',
-              borderColor: 'var(--color-border)',
-            }}
-          >
-            <div className="w-8 h-8 rounded-lg flex items-center justify-center pill-navy shrink-0">
+          <div className="org-ann-detail-stat">
+            <div className="org-ann-panel-icon" style={{ width: '34px', height: '34px' }}>
               <User className="w-4 h-4" />
             </div>
             <div className="min-w-0">
-              <span className="text-[11px] block font-medium" style={{ color: 'var(--color-text-muted)' }}>Broadcast Author</span>
-              <span className="text-[12.5px] font-semibold truncate block" style={{ color: 'var(--color-text-primary)' }}>
+              <span className="text-[11px] block" style={{ color: 'var(--color-text-muted)', fontWeight: 500 }}>
+                Author
+              </span>
+              <span className="text-[13px] truncate block" style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>
                 {announcement.author || 'Organization Administration'}
+              </span>
+            </div>
+          </div>
+
+          <div className="org-ann-detail-stat">
+            <div className="org-ann-panel-icon" style={{ width: '34px', height: '34px' }}>
+              <Calendar className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[11px] block" style={{ color: 'var(--color-text-muted)', fontWeight: 500 }}>
+                Created Date
+              </span>
+              <span className="text-[12.5px] font-mono truncate block" style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>
+                {formatCreatedDate(announcement.createdAt)}
+              </span>
+            </div>
+          </div>
+
+          <div className="org-ann-detail-stat">
+            <div className="org-ann-panel-icon" style={{ width: '34px', height: '34px' }}>
+              <Clock className="w-4 h-4" />
+            </div>
+            <div className="min-w-0">
+              <span className="text-[11px] block" style={{ color: 'var(--color-text-muted)', fontWeight: 500 }}>
+                {status === 'Scheduled'
+                  ? 'Scheduled Delivery'
+                  : status === 'Draft'
+                    ? 'Draft Status'
+                    : 'Published Date'}
+              </span>
+              <span className="text-[12.5px] font-mono truncate block" style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>
+                {status === 'Published'
+                  ? announcement.publishedAt || announcement.sentAt
+                  : announcement.sentAt}
               </span>
             </div>
           </div>
         </div>
 
-        <div
-          className="p-3 rounded-xl border text-[12px] flex items-center gap-2"
-          style={{
-            backgroundColor: 'var(--color-primary-soft)',
-            borderColor: 'var(--color-primary-border)',
-            color: 'var(--color-primary)',
-          }}
-        >
-          <Clock className="w-4 h-4 shrink-0" />
-          <span>Notice broadcasted and synchronized with connected LMS portal notification bells.</span>
+        {/* Delivery & Organization Isolation Info */}
+        <div className="org-ann-detail-note">
+          <ShieldCheck className="w-4 h-4 shrink-0" />
+          <span>
+            {status === 'Published'
+              ? 'Scoped to the active organization workspace. Organization-wide backend delivery API sync is pending backend endpoint provisioning.'
+              : status === 'Scheduled'
+                ? 'Queued for scheduled delivery within the active organization workspace.'
+                : 'Saved as a private draft for Organization Administrators.'}
+          </span>
         </div>
       </div>
     </Modal>
