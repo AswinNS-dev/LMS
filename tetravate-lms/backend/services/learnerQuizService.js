@@ -1,4 +1,5 @@
 import { learnerQuizModel } from '../models/learnerQuizModel.js';
+import { learnerEngagementService } from './learnerEngagementService.js';
 
 function httpError(statusCode, code, message) {
   const error = new Error(message);
@@ -181,6 +182,14 @@ export const learnerQuizService = {
       organizationId,
       answers: normalized,
     });
+    if (!submitted.expired) {
+      await learnerEngagementService.recordActivity({
+        userId,
+        organizationId,
+        source: 'QUIZ',
+      });
+    }
+
     return {
       attemptId: submitted.id,
       status: submitted.status,

@@ -3,6 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, ChevronRight, LogOut, Menu, Settings, UserRound } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 import { Avatar } from './Avatar';
+import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from './ThemeToggle';
 
 function pageLabel(pathname) {
@@ -19,6 +20,17 @@ function pageLabel(pathname) {
   if (pathname.startsWith('/learner/profile')) return 'Profile';
   if (pathname.startsWith('/learner/settings')) return 'Settings';
   if (pathname.startsWith('/learner/progress')) return 'Progress';
+ if (pathname.startsWith('/learner/study-planner')) return 'Study Planner';
+ if (pathname.startsWith('/learner/calendar')) return 'Calendar';
+ if (pathname.startsWith('/learner/notes')) return 'Notes';
+ if (pathname.startsWith('/learner/bookmarks')) return 'Bookmarks';
+ if (pathname.startsWith('/learner/flashcards')) return 'Flashcards';
+ if (pathname.startsWith('/learner/practice')) return 'Practice';
+ if (pathname.startsWith('/learner/discussions')) return 'Discussions';
+ if (pathname.startsWith('/learner/achievements')) return 'Achievements';
+ if (pathname.startsWith('/learner/leaderboard')) return 'Leaderboard';
+ if (pathname.startsWith('/learner/documents')) return 'Documents';
+ if (pathname.startsWith('/learner/feedback')) return 'Feedback';
   return 'Dashboard';
 }
 
@@ -81,7 +93,11 @@ export function Header({ onMenuClick, unreadCount }) {
         </div>
       </div>
 
-      <div className="lr-header__right">
+      <div className="lr-header__search">
+ <GlobalSearch />
+ </div>
+
+ <div className="lr-header__right">
         <ThemeToggle />
         <Link
           to="/learner/notifications"

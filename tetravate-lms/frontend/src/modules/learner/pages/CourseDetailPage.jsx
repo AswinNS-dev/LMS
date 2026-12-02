@@ -21,6 +21,7 @@ import {
 import { useLearnerResource } from '../hooks/useLearnerResource';
 import { learnerApi } from '../services/learnerApi';
 import { PageHeader } from '../components/PageHeader';
+import { BookmarkButton } from '../components/BookmarkButton';
 import { ProgressBar } from '../components/ProgressBar';
 import { SectionCard } from '../components/SectionCard';
 import { StatusBadge } from '../components/StatusBadge';
@@ -132,7 +133,9 @@ export function CourseDetailPage() {
                 <BookOpen size={16} /> Lessons coming soon
               </button>
             )}
-            <Link className="lr-btn lr-btn--outline-light" to={'/learner/assessments?courseId=' + course.id}>
+            <BookmarkButton payload={{ bookmarkType: 'COURSE', courseId: course.id }} label="Save course" />
+ <Link className="lr-btn lr-btn--outline-light" to="/learner/feedback">Feedback</Link>
+ <Link className="lr-btn lr-btn--outline-light" to={'/learner/assessments?courseId=' + course.id}>
               <ClipboardList size={16} /> Assessments ({assessmentCount})
             </Link>
           </div>

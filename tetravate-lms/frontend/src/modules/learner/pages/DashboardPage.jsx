@@ -25,6 +25,8 @@ import { StatusBadge } from '../components/StatusBadge';
 import { EmptyState, ErrorState, LoadingState } from '../components/States';
 import { NotificationItem } from '../components/NotificationItem';
 import { RecommendationCard } from '../components/RecommendationCard';
+import { StudyPlannerWidget } from '../components/StudyPlannerWidget';
+import { EngagementStrip } from '../components/EngagementStrip';
 import { timeAgo, dueLabel } from '../utils/format';
 
 const ACTIVITY_ICONS = {
@@ -234,7 +236,9 @@ export function DashboardPage() {
         }
       />
 
-      <div className="lr-stat-grid">
+      <EngagementStrip />
+
+ <div className="lr-stat-grid">
         <StatCard
           icon={BookOpen}
           label="Enrolled courses"
@@ -268,6 +272,8 @@ export function DashboardPage() {
       <div className="lr-dashboard-grid">
         <div className="lr-dashboard-main">
           <ContinueCourse item={continueLearning} />
+
+ <StudyPlannerWidget />
 
           <SectionCard
             title="My learning"
