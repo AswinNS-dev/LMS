@@ -11,6 +11,7 @@ export const OrganizationHeader = ({
   tenant,
   adminProfile,
   onQuickSearch,
+  onSignOut,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
@@ -228,7 +229,7 @@ export const OrganizationHeader = ({
                 type="button"
                 onClick={() => {
                   setIsProfileOpen(false);
-                  alert('Signed out of Apex Tech Academy.');
+                  if (onSignOut) onSignOut();
                 }}
                 className="org-dropdown-item danger"
               >

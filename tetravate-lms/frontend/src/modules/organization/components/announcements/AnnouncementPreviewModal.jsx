@@ -1,67 +1,135 @@
 import React from 'react';
 import { Modal } from '../common/Modal';
-import { Bell, Send } from 'lucide-react';
+import { StatusBadge } from '../common/StatusBadge';
+import { Bell, CalendarClock, Edit3, Users, Send, Save } from 'lucide-react';
 
 export const AnnouncementPreviewModal = ({
   isOpen,
   onClose,
-  onConfirmSend,
   announcement,
+  organizationName = 'Tetravate Academy',
 }) => {
   if (!announcement) return null;
+
+  const priority = announcement.priority || 'Normal';
+  const priorityCls = priority.toLowerCase();
+
+  const getDeliverySummary = () => {
+    if (announcement.publishOption === 'draft') {
+      return 'Draft Mode — Saved privately and not yet delivered';
+    }
+    if (announcement.publishOption === 'scheduled') {
+      if (announcement.scheduledDate && announcement.scheduledTime) {
+        return `Scheduled Delivery — ${announcement.scheduledDate} at ${announcement.scheduledTime}`;
+      }
+      return 'Scheduled Delivery — Date and time pending selection';
+    }
+    return 'Immediate Delivery — Appears in recipient notification feeds upon publish';
+  };
+
+  const DeliveryIcon =
+    announcement.publishOption === 'scheduled'
+      ? CalendarClock
+      : announcement.publishOption === 'draft'
+        ? Save
+        : Send;
 
   return (
     <Modal
       isOpen={isOpen}
       onClose={onClose}
-      title="Preview Broadcast Notice"
-      subtitle={`Target Audience: ${announcement.audience} • Type: ${announcement.type}`}
-      maxWidth="max-w-md"
+      title="Announcement Preview"
+      subtitle="Live preview of unsaved composer content as recipients will see it"
+      maxWidth="max-w-xl"
       footer={
         <>
           <button
             type="button"
             onClick={onClose}
-            className="btn-secondary h-9 px-4 rounded-xl text-[12.5px] cursor-pointer"
+            className="btn-secondary org-ann-btn"
           >
-            Back to Edit
+            <Edit3 className="w-4 h-4" />
+            <span>Edit</span>
           </button>
           <button
             type="button"
-            onClick={() => {
-              onConfirmSend();
-              onClose();
-            }}
-            className="btn-primary h-9 px-4 rounded-xl text-[12.5px] cursor-pointer flex items-center gap-1.5"
+            onClick={onClose}
+            className="btn-primary org-ann-btn"
           >
-            <Send className="w-3.5 h-3.5" />
-            <span>Confirm & Broadcast</span>
+            <span>Close</span>
           </button>
         </>
       }
     >
-      <div className="surface-card p-4 rounded-2xl border space-y-3 text-left">
-        <div className="flex items-center gap-2">
-          <div className="w-7 h-7 rounded-lg flex items-center justify-center pill-primary">
-            <Bell className="w-3.5 h-3.5" />
-          </div>
-          <div>
-            <span className="font-mono text-[10.5px] font-bold uppercase tracking-wider block" style={{ color: 'var(--color-primary)' }}>
-              {announcement.type}
+      <div className="org-ann-modal-card">
+        {/* Preview Badges */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 flex-wrap">
+            <StatusBadge status={announcement.type || 'System Notice'} />
+            <span className={`org-ann-priority-badge ${priorityCls}`}>
+              {priority} Priority
             </span>
-            <h4 className="font-display font-bold text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
+          </div>
+          <StatusBadge
+            status={
+              announcement.publishOption === 'draft'
+                ? 'Draft'
+                : announcement.publishOption === 'scheduled'
+                  ? 'Scheduled'
+                  : 'Published'
+            }
+          />
+        </div>
+
+        {/* Audience Recipient Bar */}
+        <div
+          className="flex items-center gap-2 px-3 py-2 rounded-lg border text-[12px]"
+          style={{
+            backgroundColor: 'var(--color-bg-surface)',
+            borderColor: 'var(--color-border)',
+            color: 'var(--color-text-muted)',
+          }}
+        >
+          <Users className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-primary)' }} />
+          <span>
+            To: <strong style={{ color: 'var(--color-text-primary)' }}>{announcement.audience}</strong>
+          </span>
+        </div>
+
+        {/* Title & Body */}
+        <div className="space-y-2">
+          <div className="flex items-start gap-2.5">
+            <div className="org-ann-panel-icon" style={{ width: '32px', height: '32px' }}>
+              <Bell className="w-4 h-4" />
+            </div>
+            <h4
+              className="font-display"
+              style={{
+                fontSize: '16.5px',
+                fontWeight: 700,
+                color: 'var(--color-text-primary)',
+                margin: 0,
+                lineHeight: 1.35,
+              }}
+            >
               {announcement.subject}
             </h4>
           </div>
+
+          <div className="org-ann-detail-body">
+            {announcement.message || 'No announcement content entered yet.'}
+          </div>
         </div>
 
-        <p className="text-[13px] leading-relaxed" style={{ color: 'var(--color-text-body)' }}>
-          {announcement.message || 'No notification message body entered.'}
-        </p>
-
-        <div className="pt-2 border-t flex items-center justify-between text-[11px]" style={{ borderColor: 'var(--color-border)', color: 'var(--color-text-muted)' }}>
-          <span>Sender: Organization Administration</span>
-          <span className="font-mono">Delivered instantly</span>
+        {/* Delivery Info Footer */}
+        <div className="org-ann-preview-footer">
+          <div style={{ fontWeight: 500, color: 'var(--color-text-body)' }}>
+            From: {organizationName} Administration
+          </div>
+          <div className="inline-flex items-center gap-1.5 font-mono" style={{ fontSize: '11.5px' }}>
+            <DeliveryIcon className="w-3.5 h-3.5 shrink-0" style={{ color: 'var(--color-primary)' }} />
+            <span>{getDeliverySummary()}</span>
+          </div>
         </div>
       </div>
     </Modal>

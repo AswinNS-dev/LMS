@@ -9,6 +9,8 @@ import {
   Layers,
   UserPlus,
   BarChart3,
+  CalendarDays,
+  Award,
   Bell,
   Settings,
   User,
@@ -26,6 +28,8 @@ const ICON_MAP = {
   Layers,
   UserPlus,
   BarChart3,
+  CalendarDays,
+  Award,
   Bell,
   Settings,
   User,
@@ -36,6 +40,7 @@ export const OrganizationSidebar = ({
   onMobileClose,
   badgeCounts = {},
   tenant,
+  onSignOut,
 }) => {
   return (
     <>
@@ -106,6 +111,7 @@ export const OrganizationSidebar = ({
                       <NavLink
                         to={item.path}
                         onClick={onMobileClose}
+                        title={item.label}
                         className={({ isActive }) =>
                           `org-nav-item ${isActive ? 'active' : ''}`
                         }
@@ -149,7 +155,10 @@ export const OrganizationSidebar = ({
             <span>Tenant: {tenant?.shortCode || 'AT'}</span>
             <button
               type="button"
-              onClick={() => alert('Signed out of Apex Tech Academy.')}
+              onClick={() => {
+                if (onMobileClose) onMobileClose();
+                if (onSignOut) onSignOut();
+              }}
               className="org-signout-btn"
             >
               <LogOut className="w-4 h-4" />

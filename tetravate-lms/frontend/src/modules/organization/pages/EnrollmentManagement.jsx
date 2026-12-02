@@ -92,27 +92,23 @@ export const EnrollmentManagement = ({ data }) => {
       </div>
 
       {/* Tabs */}
-      <div className="flex items-center gap-2 border-b" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="org-tabs" role="tablist" aria-label="Enrollment views">
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'active'}
           onClick={() => setActiveTab('active')}
-          className="pb-2.5 px-3 font-semibold text-[13px] border-b-2 transition-colors cursor-pointer"
-          style={{
-            borderColor: activeTab === 'active' ? 'var(--color-primary)' : 'transparent',
-            color: activeTab === 'active' ? 'var(--color-primary)' : 'var(--color-text-muted)',
-          }}
+          className={`org-tab ${activeTab === 'active' ? 'active' : ''}`}
         >
-          Active Enrollments ({data.activeEnrollments.length})
+          <span>Active Enrollments ({data.activeEnrollments.length})</span>
         </button>
 
         <button
           type="button"
+          role="tab"
+          aria-selected={activeTab === 'pending'}
           onClick={() => setActiveTab('pending')}
-          className="pb-2.5 px-3 font-semibold text-[13px] border-b-2 transition-colors cursor-pointer flex items-center gap-1.5"
-          style={{
-            borderColor: activeTab === 'pending' ? 'var(--color-primary)' : 'transparent',
-            color: activeTab === 'pending' ? 'var(--color-primary)' : 'var(--color-text-muted)',
-          }}
+          className={`org-tab flex items-center gap-1.5 ${activeTab === 'pending' ? 'active' : ''}`}
         >
           <span>Pending Authorizations</span>
           {data.pendingEnrollments.length > 0 && (
