@@ -267,33 +267,49 @@ export const teachingOpsModel = {
 
   // ─── Attendance ─────────────────────────────────────────────────────────────
   async getAttendanceSummary(instructorId, organizationId, { courseId, startDate, endDate } = {}) {
-    const conditions = [
+    const sessionConditions = [
       'c.instructor_id = $1',
       'c.organization_id = $2',
-      'ar.organization_id = $2',
+      'cs.organization_id = $2',
       "cs.status <> 'CANCELLED'",
     ];
     const params = [instructorId, organizationId];
     let idx = 3;
     if (courseId && courseId !== 'ALL') {
-      conditions.push(`ar.course_id = $${idx}`);
+      sessionConditions.push(`cs.course_id = $${idx}`);
       params.push(courseId);
       idx += 1;
     }
-    idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate });
+    idx = appendSessionDateFilters(sessionConditions, params, idx, { startDate, endDate });
 
     const sql = `
+      WITH eligible_sessions AS (
+        SELECT cs.id
+        FROM class_sessions cs
+        INNER JOIN courses c ON cs.course_id = c.id
+        WHERE ${sessionConditions.join(' AND ')}
+      ),
+      session_counts AS (
+        SELECT
+          es.id,
+          COUNT(ar.id) AS rec_count
+        FROM eligible_sessions es
+        LEFT JOIN attendance_records ar
+          ON ar.class_session_id = es.id AND ar.organization_id = $2
+        GROUP BY es.id
+      )
       SELECT
-        COUNT(DISTINCT ar.class_session_id) AS "totalSessions",
+        (SELECT COUNT(*) FROM eligible_sessions) AS "totalEligibleSessions",
+        (SELECT COUNT(*) FROM session_counts WHERE rec_count > 0) AS "totalSessions",
+        (SELECT COUNT(*) FROM session_counts WHERE rec_count = 0) AS "sessionsAwaitingAttendance",
         COUNT(ar.id) AS "totalRecords",
         COUNT(ar.id) FILTER (WHERE ar.status = 'PRESENT') AS "presentCount",
         COUNT(ar.id) FILTER (WHERE ar.status = 'ABSENT') AS "absentCount",
         COUNT(ar.id) FILTER (WHERE ar.status = 'LATE') AS "lateCount",
         COUNT(ar.id) FILTER (WHERE ar.status = 'EXCUSED') AS "excusedCount"
-      FROM attendance_records ar
-      INNER JOIN class_sessions cs ON ar.class_session_id = cs.id
-      INNER JOIN courses c ON ar.course_id = c.id
-      WHERE ${conditions.join(' AND ')}
+      FROM eligible_sessions es
+      LEFT JOIN attendance_records ar
+        ON ar.class_session_id = es.id AND ar.organization_id = $2
     `;
     const res = await query(sql, params);
     const r = res.rows[0] || {};
@@ -302,7 +318,9 @@ export const teachingOpsModel = {
     const late = parseInt(r.lateCount, 10) || 0;
     const attendancePercentage = total > 0 ? Math.round(((present + late) / total) * 10000) / 100 : null;
     return {
+      totalEligibleSessions: parseInt(r.totalEligibleSessions, 10) || 0,
       totalSessions: parseInt(r.totalSessions, 10) || 0,
+      sessionsAwaitingAttendance: parseInt(r.sessionsAwaitingAttendance, 10) || 0,
       totalRecords: total,
       presentCount: present,
       absentCount: parseInt(r.absentCount, 10) || 0,
@@ -312,13 +330,23 @@ export const teachingOpsModel = {
     };
   },
 
-  async findSessionAttendanceOverview(instructorId, organizationId, { courseId, startDate, endDate } = {}) {
-    const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 'cs.organization_id = $2'];
+  async findSessionAttendanceOverview(instructorId, organizationId, { courseId, startDate, endDate, search } = {}) {
+    const conditions = [
+      'c.instructor_id = $1',
+      'c.organization_id = $2',
+      'cs.organization_id = $2',
+      "cs.status <> 'CANCELLED'",
+    ];
     const params = [instructorId, organizationId];
     let idx = 3;
     if (courseId && courseId !== 'ALL') {
       conditions.push(`cs.course_id = $${idx}`);
       params.push(courseId);
+      idx += 1;
+    }
+    if (search && search.trim()) {
+      conditions.push(`(cs.title ILIKE $${idx} OR c.title ILIKE $${idx})`);
+      params.push(`%${search.trim()}%`);
       idx += 1;
     }
     idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate });
@@ -327,12 +355,13 @@ export const teachingOpsModel = {
       `SELECT
          cs.id AS "classSessionId", cs.title AS "classTitle",
          cs.course_id AS "courseId", c.title AS "courseTitle",
-         cs.start_time AS "startTime", cs.status AS "classStatus",
+         cs.start_time AS "startTime", cs.end_time AS "endTime", cs.status AS "classStatus",
          COUNT(ar.id) AS "totalMarked",
          COUNT(ar.id) FILTER (WHERE ar.status = 'PRESENT') AS "presentCount",
          COUNT(ar.id) FILTER (WHERE ar.status = 'ABSENT') AS "absentCount",
          COUNT(ar.id) FILTER (WHERE ar.status = 'LATE') AS "lateCount",
-         COUNT(ar.id) FILTER (WHERE ar.status = 'EXCUSED') AS "excusedCount"
+         COUNT(ar.id) FILTER (WHERE ar.status = 'EXCUSED') AS "excusedCount",
+         (SELECT COUNT(*) FROM enrollments e WHERE e.course_id = cs.course_id AND e.organization_id = $2 AND e.status = 'ACTIVE') AS "activeEnrolled"
        FROM class_sessions cs
        INNER JOIN courses c ON cs.course_id = c.id
        LEFT JOIN attendance_records ar ON ar.class_session_id = cs.id AND ar.organization_id = $2
@@ -348,6 +377,7 @@ export const teachingOpsModel = {
       absentCount: parseInt(r.absentCount, 10) || 0,
       lateCount: parseInt(r.lateCount, 10) || 0,
       excusedCount: parseInt(r.excusedCount, 10) || 0,
+      activeEnrolled: parseInt(r.activeEnrolled, 10) || 0,
     }));
   },
 
@@ -362,12 +392,19 @@ export const teachingOpsModel = {
          ar.id AS "attendanceId",
          ar.status,
          ar.remarks,
-         ar.marked_at AS "markedAt"
+         ar.marked_at AS "markedAt",
+         ar.updated_at AS "updatedAt",
+         ar.marked_by AS "markedBy",
+         CASE WHEN mb.id IS NOT NULL THEN CONCAT(mb.first_name, ' ', mb.last_name) ELSE NULL END AS "markedByName"
        FROM enrollments e
        INNER JOIN users u ON e.user_id = u.id
        LEFT JOIN attendance_records ar
          ON ar.class_session_id = $1 AND ar.learner_id = u.id AND ar.organization_id = $3
-       WHERE e.course_id = $2 AND e.organization_id = $3 AND u.organization_id = $3
+       LEFT JOIN users mb ON ar.marked_by = mb.id
+       WHERE e.course_id = $2
+         AND e.organization_id = $3
+         AND e.status = 'ACTIVE'
+         AND u.organization_id = $3
        ORDER BY u.first_name ASC, u.last_name ASC`,
       [classId, courseId, organizationId]
     );
@@ -382,7 +419,7 @@ export const teachingOpsModel = {
       const enrRes = await client.query(
         `SELECT id AS "enrollmentId", user_id AS "learnerId"
          FROM enrollments
-         WHERE course_id = $1 AND organization_id = $2`,
+         WHERE course_id = $1 AND organization_id = $2 AND status = 'ACTIVE'`,
         [classSession.courseId, organizationId]
       );
       const enrMap = new Map(enrRes.rows.map((r) => [r.learnerId, r.enrollmentId]));
@@ -430,8 +467,17 @@ export const teachingOpsModel = {
     }
   },
 
-  async findAttendanceHistory(instructorId, organizationId, { courseId, status, search, startDate, endDate } = {}) {
-    const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 'ar.organization_id = $2'];
+  async findAttendanceHistory(
+    instructorId,
+    organizationId,
+    { courseId, classId, status, search, startDate, endDate, sort } = {}
+  ) {
+    const conditions = [
+      'c.instructor_id = $1',
+      'c.organization_id = $2',
+      'ar.organization_id = $2',
+      "cs.status <> 'CANCELLED'",
+    ];
     const params = [instructorId, organizationId];
     let idx = 3;
 
@@ -440,17 +486,32 @@ export const teachingOpsModel = {
       params.push(courseId);
       idx += 1;
     }
+    if (classId && classId !== 'ALL') {
+      conditions.push(`ar.class_session_id = $${idx}`);
+      params.push(classId);
+      idx += 1;
+    }
     if (status && status !== 'ALL') {
       conditions.push(`ar.status = $${idx}`);
       params.push(status);
       idx += 1;
     }
     if (search && search.trim()) {
-      conditions.push(`(u.first_name ILIKE $${idx} OR u.last_name ILIKE $${idx} OR u.email ILIKE $${idx})`);
+      conditions.push(
+        `(CONCAT(u.first_name, ' ', u.last_name) ILIKE $${idx} OR u.email ILIKE $${idx} OR cs.title ILIKE $${idx} OR c.title ILIKE $${idx})`
+      );
       params.push(`%${search.trim()}%`);
       idx += 1;
     }
     idx = appendSessionDateFilters(conditions, params, idx, { startDate, endDate });
+
+    const sortMap = {
+      date_desc: 'cs.start_time DESC, u.first_name ASC',
+      date_asc: 'cs.start_time ASC, u.first_name ASC',
+      learner_asc: 'LOWER(u.first_name) ASC, LOWER(u.last_name) ASC, cs.start_time DESC',
+      status_asc: 'ar.status ASC, cs.start_time DESC',
+    };
+    const orderBy = sortMap[sort] || sortMap.date_desc;
 
     const res = await query(
       `SELECT
@@ -458,13 +519,15 @@ export const teachingOpsModel = {
          cs.start_time AS "startTime", ar.course_id AS "courseId", c.title AS "courseTitle",
          ar.learner_id AS "learnerId", u.first_name AS "firstName",
          u.last_name AS "lastName", u.email,
-         ar.status, ar.remarks, ar.marked_at AS "markedAt"
+         ar.status, ar.remarks, ar.marked_at AS "markedAt", ar.updated_at AS "updatedAt",
+         CONCAT(mb.first_name, ' ', mb.last_name) AS "markedByName"
        FROM attendance_records ar
        INNER JOIN class_sessions cs ON ar.class_session_id = cs.id
        INNER JOIN courses c ON ar.course_id = c.id
        INNER JOIN users u ON ar.learner_id = u.id
+       LEFT JOIN users mb ON ar.marked_by = mb.id
        WHERE ${conditions.join(' AND ')}
-       ORDER BY cs.start_time DESC, u.first_name ASC`,
+       ORDER BY ${orderBy}`,
       params
     );
     return res.rows;
@@ -483,20 +546,34 @@ export const teachingOpsModel = {
     );
     if (!learnerRes.rows[0]) return null;
 
-    const recordsRes = await query(
-      `SELECT
-         ar.id, ar.class_session_id AS "classSessionId", cs.title AS "classTitle",
-         cs.start_time AS "startTime", ar.course_id AS "courseId", c.title AS "courseTitle",
-         ar.status, ar.remarks, ar.marked_at AS "markedAt"
-       FROM attendance_records ar
-       INNER JOIN class_sessions cs ON ar.class_session_id = cs.id
-       INNER JOIN courses c ON ar.course_id = c.id
-       WHERE ar.learner_id = $1 AND c.instructor_id = $2
-         AND c.organization_id = $3 AND ar.organization_id = $3
-         AND cs.status <> 'CANCELLED'
-       ORDER BY cs.start_time DESC`,
-      [learnerId, instructorId, organizationId]
-    );
+    const [recordsRes, eligibleRes] = await Promise.all([
+      query(
+        `SELECT
+           ar.id, ar.class_session_id AS "classSessionId", cs.title AS "classTitle",
+           cs.start_time AS "startTime", ar.course_id AS "courseId", c.title AS "courseTitle",
+           ar.status, ar.remarks, ar.marked_at AS "markedAt", ar.updated_at AS "updatedAt",
+           CONCAT(mb.first_name, ' ', mb.last_name) AS "markedByName"
+         FROM attendance_records ar
+         INNER JOIN class_sessions cs ON ar.class_session_id = cs.id
+         INNER JOIN courses c ON ar.course_id = c.id
+         LEFT JOIN users mb ON ar.marked_by = mb.id
+         WHERE ar.learner_id = $1 AND c.instructor_id = $2
+           AND c.organization_id = $3 AND ar.organization_id = $3
+           AND cs.status <> 'CANCELLED'
+         ORDER BY cs.start_time DESC`,
+        [learnerId, instructorId, organizationId]
+      ),
+      query(
+        `SELECT COUNT(DISTINCT cs.id) AS "eligibleSessions"
+         FROM class_sessions cs
+         INNER JOIN courses c ON cs.course_id = c.id
+         INNER JOIN enrollments e ON e.course_id = c.id
+         WHERE e.user_id = $1 AND e.organization_id = $3 AND e.status = 'ACTIVE'
+           AND c.instructor_id = $2 AND c.organization_id = $3
+           AND cs.organization_id = $3 AND cs.status <> 'CANCELLED'`,
+        [learnerId, instructorId, organizationId]
+      ),
+    ]);
 
     const records = recordsRes.rows;
     const total = records.length;
@@ -508,6 +585,7 @@ export const teachingOpsModel = {
     return {
       learner: learnerRes.rows[0],
       summary: {
+        eligibleSessions: parseInt(eligibleRes.rows[0]?.eligibleSessions, 10) || 0,
         totalSessions: total,
         presentCount: present,
         absentCount: absent,
@@ -520,7 +598,30 @@ export const teachingOpsModel = {
   },
 
   // ─── Announcements ──────────────────────────────────────────────────────────
-  async findAnnouncements(instructorId, organizationId, { courseId, status, search } = {}) {
+  async getAnnouncementSummary(instructorId, organizationId) {
+    const res = await query(
+      `SELECT
+         COUNT(*) AS "totalAnnouncements",
+         COUNT(*) FILTER (WHERE a.status = 'PUBLISHED') AS "publishedCount",
+         COUNT(*) FILTER (WHERE a.status = 'DRAFT') AS "draftCount",
+         COUNT(*) FILTER (WHERE a.status = 'ARCHIVED') AS "archivedCount",
+         COUNT(*) FILTER (WHERE a.priority = 'URGENT' AND a.status <> 'ARCHIVED') AS "urgentCount"
+       FROM announcements a
+       INNER JOIN courses c ON a.course_id = c.id
+       WHERE c.instructor_id = $1 AND c.organization_id = $2 AND a.organization_id = $2`,
+      [instructorId, organizationId]
+    );
+    const r = res.rows[0] || {};
+    return {
+      totalAnnouncements: parseInt(r.totalAnnouncements, 10) || 0,
+      publishedCount: parseInt(r.publishedCount, 10) || 0,
+      draftCount: parseInt(r.draftCount, 10) || 0,
+      archivedCount: parseInt(r.archivedCount, 10) || 0,
+      urgentCount: parseInt(r.urgentCount, 10) || 0,
+    };
+  },
+
+  async findAnnouncements(instructorId, organizationId, { courseId, status, priority, search, sort } = {}) {
     const conditions = ['c.instructor_id = $1', 'c.organization_id = $2', 'a.organization_id = $2'];
     const params = [instructorId, organizationId];
     let idx = 3;
@@ -535,21 +636,38 @@ export const teachingOpsModel = {
       params.push(status);
       idx += 1;
     }
+    if (priority && priority !== 'ALL') {
+      conditions.push(`a.priority = $${idx}`);
+      params.push(priority);
+      idx += 1;
+    }
     if (search && search.trim()) {
-      conditions.push(`(a.title ILIKE $${idx} OR a.content ILIKE $${idx})`);
+      conditions.push(`(a.title ILIKE $${idx} OR a.content ILIKE $${idx} OR c.title ILIKE $${idx})`);
       params.push(`%${search.trim()}%`);
       idx += 1;
     }
 
+    const sortMap = {
+      created_desc: 'a.created_at DESC',
+      created_asc: 'a.created_at ASC',
+      published_desc: 'a.published_at DESC NULLS LAST, a.created_at DESC',
+      title_asc: 'LOWER(a.title) ASC, a.created_at DESC',
+      priority_desc:
+        "CASE a.priority WHEN 'URGENT' THEN 1 WHEN 'IMPORTANT' THEN 2 ELSE 3 END ASC, a.created_at DESC",
+    };
+    const orderBy = sortMap[sort] || sortMap.created_desc;
+
     const res = await query(
       `SELECT
          a.id, a.course_id AS "courseId", c.title AS "courseTitle",
+         CONCAT(u.first_name, ' ', u.last_name) AS "instructorName",
          a.title, a.content, a.priority, a.status,
          a.published_at AS "publishedAt", a.created_at AS "createdAt", a.updated_at AS "updatedAt"
        FROM announcements a
        INNER JOIN courses c ON a.course_id = c.id
+       INNER JOIN users u ON a.instructor_id = u.id
        WHERE ${conditions.join(' AND ')}
-       ORDER BY a.created_at DESC`,
+       ORDER BY ${orderBy}`,
       params
     );
     return res.rows;
@@ -606,15 +724,29 @@ export const teachingOpsModel = {
   },
 
   async setAnnouncementStatus(announcementId, organizationId, status) {
-    const res = await query(
-      `UPDATE announcements
-       SET status = $1,
-           published_at = CASE WHEN $1 = 'PUBLISHED' AND published_at IS NULL THEN NOW() ELSE published_at END,
-           updated_at = NOW()
-       WHERE id = $2 AND organization_id = $3
-       RETURNING id, status, published_at AS "publishedAt", updated_at AS "updatedAt"`,
-      [status, announcementId, organizationId]
-    );
+    let sql;
+    if (status === 'PUBLISHED') {
+      sql = `UPDATE announcements
+             SET status = $1,
+                 published_at = COALESCE(published_at, NOW()),
+                 updated_at = NOW()
+             WHERE id = $2 AND organization_id = $3
+             RETURNING id, status, published_at AS "publishedAt", updated_at AS "updatedAt"`;
+    } else if (status === 'DRAFT') {
+      sql = `UPDATE announcements
+             SET status = $1,
+                 published_at = NULL,
+                 updated_at = NOW()
+             WHERE id = $2 AND organization_id = $3
+             RETURNING id, status, published_at AS "publishedAt", updated_at AS "updatedAt"`;
+    } else {
+      sql = `UPDATE announcements
+             SET status = $1,
+                 updated_at = NOW()
+             WHERE id = $2 AND organization_id = $3
+             RETURNING id, status, published_at AS "publishedAt", updated_at AS "updatedAt"`;
+    }
+    const res = await query(sql, [status, announcementId, organizationId]);
     return res.rows[0] || null;
   },
 };

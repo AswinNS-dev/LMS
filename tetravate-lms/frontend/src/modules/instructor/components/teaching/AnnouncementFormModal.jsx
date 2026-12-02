@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Modal, FormField, Input, Select, Textarea, FormAlert, Button } from '../shared/ui';
+import { Button, FormAlert, FormField, Input, Modal, Select, Textarea } from '../shared/ui';
+import { AnnouncementStatusBadge } from './AnnouncementBadges';
 
 export function AnnouncementFormModal({ courses = [], initialData = null, onClose, onSave }) {
   const isEdit = Boolean(initialData?.id);
@@ -15,29 +16,64 @@ export function AnnouncementFormModal({ courses = [], initialData = null, onClos
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
-    setSubmitting(true);
-    const res = await onSave({
-      ...(isEdit ? {} : { courseId, status, publishedAt: publishedAt || undefined }),
-      title,
-      content,
-      priority,
-    });
-    setSubmitting(false);
-    if (!res.success) {
-      setError(res.message || 'Failed to save announcement');
+
+    if (!isEdit && !courseId) {
+      setError('Please select a target course.');
       return;
     }
-    onClose();
+
+    const trimmedTitle = title.trim();
+    if (!trimmedTitle) {
+      setError('Announcement title cannot be blank.');
+      return;
+    }
+
+    const trimmedContent = content.trim();
+    if (!trimmedContent) {
+      setError('Announcement content cannot be blank.');
+      return;
+    }
+
+    let publishedIso;
+    if (!isEdit && status === 'PUBLISHED' && publishedAt) {
+      const parsed = new Date(publishedAt);
+      if (Number.isNaN(parsed.getTime())) {
+        setError('Invalid publish date/time.');
+        return;
+      }
+      publishedIso = parsed.toISOString();
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await onSave({
+        ...(isEdit ? {} : { courseId, status, publishedAt: publishedIso }),
+        title: trimmedTitle,
+        content: trimmedContent,
+        priority,
+      });
+
+      if (!res?.success) {
+        setError(res?.message || 'Failed to save announcement.');
+        return;
+      }
+      onClose();
+    } catch {
+      setError('Unexpected error while saving announcement.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <Modal
       title={isEdit ? 'Edit Announcement' : 'Create Course Announcement'}
-      onClose={onClose}
+      onClose={submitting ? undefined : onClose}
+      closeOnBackdrop={!submitting}
       size="md"
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
           <Button type="submit" form="inst-announcement-form" variant="primary" loading={submitting}>
@@ -52,64 +88,97 @@ export function AnnouncementFormModal({ courses = [], initialData = null, onClos
         </div>
       )}
 
-      <form
-        id="inst-announcement-form"
-        onSubmit={handleSubmit}
-        style={{ display: 'flex', flexDirection: 'column', gap: '0.9rem' }}
-      >
-        {!isEdit && (
-          <FormField label="Course" required>
-            <Select value={courseId} onChange={(e) => setCourseId(e.target.value)} required>
+      <form id="inst-announcement-form" onSubmit={handleSubmit} className="inst-asg-form">
+        {!isEdit ? (
+          <FormField
+            label="Target Course (Enrolled Learners)"
+            required
+            hint="Announcements are scoped to active learners in the selected course"
+          >
+            <Select
+              value={courseId}
+              onChange={(e) => setCourseId(e.target.value)}
+              disabled={submitting}
+              required
+            >
               <option value="">-- Select course --</option>
-              {courses.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+              {courses.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
             </Select>
           </FormField>
+        ) : (
+          <div className="inst-asg-course-readonly">
+            <div>
+              <span className="inst-asg-readonly-label">Course: </span>
+              <span className="inst-asg-readonly-value">{initialData.courseTitle}</span>
+            </div>
+            <AnnouncementStatusBadge status={initialData.status} />
+          </div>
         )}
 
         <FormField label="Title" required>
           <Input
             type="text"
             maxLength={255}
+            placeholder="e.g. Week 5 Project Submission Reminder"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
+            disabled={submitting}
             required
           />
         </FormField>
 
         <div className="inst-modal-grid-2">
           <FormField label="Priority">
-            <Select value={priority} onChange={(e) => setPriority(e.target.value)}>
+            <Select
+              value={priority}
+              onChange={(e) => setPriority(e.target.value)}
+              disabled={submitting}
+            >
               <option value="NORMAL">Normal</option>
               <option value="IMPORTANT">Important</option>
               <option value="URGENT">Urgent</option>
             </Select>
           </FormField>
           {!isEdit && (
-            <FormField label="Initial Status">
-              <Select value={status} onChange={(e) => setStatus(e.target.value)}>
+            <FormField label="Publication State">
+              <Select
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                disabled={submitting}
+              >
                 <option value="DRAFT">Save as Draft</option>
-                <option value="PUBLISHED">Publish Now</option>
+                <option value="PUBLISHED">Publish Immediately</option>
               </Select>
             </FormField>
           )}
         </div>
 
         {!isEdit && status === 'PUBLISHED' && (
-          <FormField label="Publish Date/Time" hint="Optional">
+          <FormField
+            label="Publish Timestamp Override"
+            hint="Optional; defaults to current time. Note: published announcements become visible immediately."
+          >
             <Input
               type="datetime-local"
               value={publishedAt}
               onChange={(e) => setPublishedAt(e.target.value)}
+              disabled={submitting}
             />
           </FormField>
         )}
 
-        <FormField label="Content" required>
+        <FormField label="Announcement Content" required>
           <Textarea
             rows={5}
             maxLength={10000}
+            placeholder="Write clear details for your enrolled learners..."
             value={content}
             onChange={(e) => setContent(e.target.value)}
+            disabled={submitting}
             required
           />
         </FormField>

@@ -2854,3 +2854,350 @@
     grid-template-columns: 1fr;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   20. Step 8: Attendance Management & Reporting
+   -------------------------------------------------------------------------- */
+.inst-att-breakdown {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.inst-att-breakdown .att-p {
+  color: var(--color-success);
+}
+.inst-att-breakdown .att-a {
+  color: var(--color-error);
+}
+.inst-att-breakdown .att-l {
+  color: var(--color-warning);
+}
+.inst-att-breakdown .att-e {
+  color: var(--color-info);
+}
+
+.inst-att-session-banner {
+  margin-top: 0.9rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 8px;
+  background-color: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  font-size: 13.5px;
+  color: var(--color-text-primary);
+}
+
+.inst-att-bulk-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.inst-att-row-dirty {
+  background-color: var(--color-warning-soft);
+}
+
+/* ─── Step 10: Messaging Workspace ─────────────────────────────────────────── */
+.inst-msg-workspace {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  overflow: hidden;
+  min-height: 580px;
+  max-height: calc(100vh - 220px);
+}
+
+.inst-msg-sidebar {
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid var(--color-border);
+  background-color: var(--color-surface);
+  min-width: 0;
+  min-height: 0;
+}
+
+.inst-msg-sidebar-controls {
+  padding: 0.9rem;
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.inst-msg-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.5rem;
+}
+
+.inst-msg-thread-list {
+  flex: 1;
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.inst-msg-thread-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0.85rem 0.95rem;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  transition: background-color 0.15s ease;
+  color: inherit;
+}
+
+.inst-msg-thread-item:hover {
+  background-color: var(--color-bg-subtle);
+}
+
+.inst-msg-thread-item.active {
+  background-color: var(--color-primary-soft);
+  border-left: 3px solid var(--color-primary);
+}
+
+.inst-msg-thread-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.inst-msg-thread-name {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inst-msg-thread-time {
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+  flex-shrink: 0;
+}
+
+.inst-msg-thread-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.inst-msg-thread-preview {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.inst-msg-unread-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background-color: var(--color-primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.inst-msg-sidebar-footer {
+  padding: 0.6rem 0.9rem;
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+
+.inst-msg-main {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background-color: var(--color-bg-subtle);
+}
+
+.inst-msg-header {
+  padding: 0.9rem 1.15rem;
+  background-color: var(--color-surface);
+  border-bottom: 1px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.inst-msg-header-info {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.inst-msg-mobile-back {
+  display: none;
+}
+
+.inst-msg-header-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--color-text-primary);
+}
+
+.inst-msg-header-sub {
+  font-size: 12.5px;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.inst-msg-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.inst-msg-history {
+  flex: 1;
+  overflow-y: auto;
+  padding: 1.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  min-height: 0;
+}
+
+.inst-msg-bubble-row {
+  display: flex;
+  flex-direction: column;
+  max-width: min(76%, 620px);
+}
+
+.inst-msg-bubble-row.mine {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+
+.inst-msg-bubble-row.theirs {
+  align-self: flex-start;
+  align-items: flex-start;
+}
+
+.inst-msg-bubble {
+  padding: 0.7rem 0.95rem;
+  border-radius: 12px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.inst-msg-bubble-row.mine .inst-msg-bubble {
+  background-color: var(--color-primary);
+  color: #ffffff;
+  border-bottom-right-radius: 4px;
+}
+
+.inst-msg-bubble-row.theirs .inst-msg-bubble {
+  background-color: var(--color-surface);
+  color: var(--color-text-primary);
+  border: 1px solid var(--color-border);
+  border-bottom-left-radius: 4px;
+}
+
+.inst-msg-bubble-meta {
+  margin-top: 0.25rem;
+  font-size: 11px;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.inst-msg-composer {
+  padding: 0.85rem 1.15rem;
+  background-color: var(--color-surface);
+  border-top: 1px solid var(--color-border);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.inst-msg-composer-row {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.65rem;
+}
+
+.inst-msg-composer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 11.5px;
+  color: var(--color-text-muted);
+}
+
+.inst-msg-empty-pane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 2rem;
+  color: var(--color-text-muted);
+  gap: 0.5rem;
+}
+
+@media (max-width: 900px) {
+  .inst-msg-workspace {
+    grid-template-columns: 1fr;
+    max-height: none;
+    min-height: 520px;
+  }
+
+  .inst-msg-workspace.has-selection .inst-msg-sidebar {
+    display: none;
+  }
+
+  .inst-msg-workspace:not(.has-selection) .inst-msg-main {
+    display: none;
+  }
+
+  .inst-msg-mobile-back {
+    display: inline-flex;
+  }
+
+  .inst-msg-bubble-row {
+    max-width: 90%;
+  }
+}

@@ -5,6 +5,13 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 const VALID_CLASS_TYPES = ['ONLINE', 'OFFLINE'];
 const VALID_ATTENDANCE_STATUSES = ['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'];
 const VALID_PRIORITIES = ['NORMAL', 'IMPORTANT', 'URGENT'];
+const MAX_REMARKS_LENGTH = 1000;
+
+function csvSafeCell(value) {
+  const str = value === null || value === undefined ? '' : String(value);
+  const neutralized = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${neutralized.replace(/"/g, '""')}"`;
+}
 
 function createError(statusCode, code, message) {
   const err = new Error(message);
@@ -222,19 +229,65 @@ export const teachingOpsService = {
 
   async getAttendanceHistory(instructorId, organizationId, filters = {}) {
     if (filters.courseId && filters.courseId !== 'ALL') assertUuid(filters.courseId, 'course');
+    if (filters.classId && filters.classId !== 'ALL') assertUuid(filters.classId, 'class');
     if (filters.status && filters.status !== 'ALL' && !VALID_ATTENDANCE_STATUSES.includes(filters.status)) {
       throw createError(400, 'VALIDATION_ERROR', 'Invalid attendance status filter');
     }
-    const [records, summary, courses] = await Promise.all([
+    const [records, summary, courses, sessions] = await Promise.all([
       teachingOpsModel.findAttendanceHistory(instructorId, organizationId, filters),
       teachingOpsModel.getAttendanceSummary(instructorId, organizationId, filters),
       instructorCourseModel.findAssignedCourses(instructorId, organizationId),
+      teachingOpsModel.findClasses(instructorId, organizationId, { courseId: filters.courseId }),
     ]);
     return {
       records,
       summary,
       courses: courses.map((c) => ({ id: c.id, title: c.title })),
+      sessions: sessions
+        .filter((s) => s.status !== 'CANCELLED')
+        .map((s) => ({ id: s.id, title: s.title, courseId: s.courseId, startTime: s.startTime })),
     };
+  },
+
+  async exportAttendanceCsv(instructorId, organizationId, filters = {}) {
+    if (filters.courseId && filters.courseId !== 'ALL') assertUuid(filters.courseId, 'course');
+    if (filters.classId && filters.classId !== 'ALL') assertUuid(filters.classId, 'class');
+    if (filters.status && filters.status !== 'ALL' && !VALID_ATTENDANCE_STATUSES.includes(filters.status)) {
+      throw createError(400, 'VALIDATION_ERROR', 'Invalid attendance status filter');
+    }
+    const records = await teachingOpsModel.findAttendanceHistory(instructorId, organizationId, filters);
+    const headers = [
+      'Learner Name',
+      'Learner Email',
+      'Course',
+      'Class Session',
+      'Session Date',
+      'Status',
+      'Remarks',
+      'Marked By',
+      'Marked At',
+      'Updated At',
+    ];
+    const lines = [headers.map(csvSafeCell).join(',')];
+    for (const r of records) {
+      lines.push(
+        [
+          `${r.firstName} ${r.lastName}`.trim(),
+          r.email,
+          r.courseTitle,
+          r.classTitle,
+          r.startTime ? new Date(r.startTime).toISOString() : '',
+          r.status,
+          r.remarks || '',
+          r.markedByName || '',
+          r.markedAt ? new Date(r.markedAt).toISOString() : '',
+          r.updatedAt ? new Date(r.updatedAt).toISOString() : '',
+        ]
+          .map(csvSafeCell)
+          .join(',')
+      );
+    }
+    return lines.join('\n');
   },
 
   async getClassAttendance(classId, instructorId, organizationId) {
@@ -273,6 +326,13 @@ export const teachingOpsService = {
           `Invalid attendance status. Allowed: ${VALID_ATTENDANCE_STATUSES.join(', ')}`
         );
       }
+      if (rec.remarks && String(rec.remarks).length > MAX_REMARKS_LENGTH) {
+        throw createError(
+          400,
+          'VALIDATION_ERROR',
+          `Remarks must be ${MAX_REMARKS_LENGTH} characters or fewer`
+        );
+      }
     }
 
     const classSession = await teachingOpsModel.findClassById(classId, instructorId, organizationId);
@@ -305,12 +365,17 @@ export const teachingOpsService = {
   // ─── Announcements ──────────────────────────────────────────────────────────
   async listAnnouncements(instructorId, organizationId, filters = {}) {
     if (filters.courseId && filters.courseId !== 'ALL') assertUuid(filters.courseId, 'course');
-    const [announcements, courses] = await Promise.all([
+    if (filters.priority && filters.priority !== 'ALL' && !VALID_PRIORITIES.includes(filters.priority)) {
+      throw createError(400, 'VALIDATION_ERROR', 'Invalid priority filter');
+    }
+    const [announcements, summary, courses] = await Promise.all([
       teachingOpsModel.findAnnouncements(instructorId, organizationId, filters),
+      teachingOpsModel.getAnnouncementSummary(instructorId, organizationId),
       instructorCourseModel.findAssignedCourses(instructorId, organizationId),
     ]);
     return {
       announcements,
+      summary,
       courses: courses.map((c) => ({ id: c.id, title: c.title })),
     };
   },
@@ -331,10 +396,12 @@ export const teachingOpsService = {
   async createAnnouncement(instructorId, organizationId, payload) {
     const { courseId, title, content, priority = 'NORMAL', status = 'DRAFT', publishedAt } = payload;
     if (!courseId || !UUID_REGEX.test(courseId)) throw createError(400, 'VALIDATION_ERROR', 'Valid courseId is required');
-    if (!title || !title.trim() || title.trim().length > 255) {
+    const trimmedTitle = title ? String(title).trim() : '';
+    const trimmedContent = content ? String(content).trim() : '';
+    if (!trimmedTitle || trimmedTitle.length > 255) {
       throw createError(400, 'VALIDATION_ERROR', 'Title is required and must be 255 characters or fewer');
     }
-    if (!content || !content.trim() || content.trim().length > 10000) {
+    if (!trimmedContent || trimmedContent.length > 10000) {
       throw createError(400, 'VALIDATION_ERROR', 'Content is required and must be 10000 characters or fewer');
     }
     if (!VALID_PRIORITIES.includes(priority)) {
@@ -344,6 +411,15 @@ export const teachingOpsService = {
       throw createError(400, 'VALIDATION_ERROR', 'Initial status must be DRAFT or PUBLISHED');
     }
 
+    let normalizedPublishedAt = null;
+    if (status === 'PUBLISHED' && publishedAt) {
+      const parsed = new Date(publishedAt);
+      if (Number.isNaN(parsed.getTime())) {
+        throw createError(400, 'VALIDATION_ERROR', 'Invalid publishedAt timestamp');
+      }
+      normalizedPublishedAt = parsed.toISOString();
+    }
+
     const course = await teachingOpsModel.verifyCourseOwnership(courseId, instructorId, organizationId);
     if (!course) throw createError(404, 'COURSE_NOT_FOUND', 'Course not found or not assigned to your account');
 
@@ -351,11 +427,11 @@ export const teachingOpsService = {
       organizationId,
       courseId,
       instructorId,
-      title: title.trim(),
-      content: content.trim(),
+      title: trimmedTitle,
+      content: trimmedContent,
       priority,
       status,
-      publishedAt,
+      publishedAt: normalizedPublishedAt,
     });
   },
 
@@ -371,8 +447,8 @@ export const teachingOpsService = {
       throw createError(409, 'ANNOUNCEMENT_ARCHIVED', 'Archived announcements cannot be edited');
     }
 
-    const title = payload.title !== undefined ? payload.title.trim() : existing.title;
-    const content = payload.content !== undefined ? payload.content.trim() : existing.content;
+    const title = payload.title !== undefined ? String(payload.title || '').trim() : existing.title;
+    const content = payload.content !== undefined ? String(payload.content || '').trim() : existing.content;
     const priority = payload.priority || existing.priority;
 
     if (!title || title.length > 255) throw createError(400, 'VALIDATION_ERROR', 'Valid title is required');
@@ -391,9 +467,26 @@ export const teachingOpsService = {
     );
     if (!existing) throw createError(404, 'ANNOUNCEMENT_NOT_FOUND', 'Announcement not found or access denied');
     if (existing.status === 'ARCHIVED') {
-      throw createError(409, 'CANNOT_PUBLISH_ARCHIVED', 'Archived announcements cannot be published');
+      throw createError(409, 'CANNOT_PUBLISH_ARCHIVED', 'Archived announcements cannot be published directly. Restore to Draft first.');
+    }
+    if (existing.status === 'PUBLISHED') {
+      return existing; // Idempotent: preserve original publishedAt without duplicating
     }
     return teachingOpsModel.setAnnouncementStatus(announcementId, organizationId, 'PUBLISHED');
+  },
+
+  async unpublishAnnouncement(announcementId, instructorId, organizationId) {
+    assertUuid(announcementId, 'announcement');
+    const existing = await teachingOpsModel.findAnnouncementById(
+      announcementId,
+      instructorId,
+      organizationId
+    );
+    if (!existing) throw createError(404, 'ANNOUNCEMENT_NOT_FOUND', 'Announcement not found or access denied');
+    if (existing.status === 'DRAFT') {
+      throw createError(409, 'ALREADY_DRAFT', 'Announcement is already a draft');
+    }
+    return teachingOpsModel.setAnnouncementStatus(announcementId, organizationId, 'DRAFT');
   },
 
   async archiveAnnouncement(announcementId, instructorId, organizationId) {
@@ -404,6 +497,9 @@ export const teachingOpsService = {
       organizationId
     );
     if (!existing) throw createError(404, 'ANNOUNCEMENT_NOT_FOUND', 'Announcement not found or access denied');
+    if (existing.status === 'ARCHIVED') {
+      throw createError(409, 'ALREADY_ARCHIVED', 'Announcement is already archived');
+    }
     return teachingOpsModel.setAnnouncementStatus(announcementId, organizationId, 'ARCHIVED');
   },
 };

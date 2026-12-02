@@ -29,6 +29,7 @@ import { AttendanceHistory } from '../pages/AttendanceHistory';
 import { LearnerAttendanceDetails } from '../pages/LearnerAttendanceDetails';
 import { Announcements } from '../pages/Announcements';
 import { AnnouncementDetails } from '../pages/AnnouncementDetails';
+import { Messages } from '../pages/Messages';
 import { Analytics } from '../pages/Analytics';
 import { Reports } from '../pages/Reports';
 import { MyProfile } from '../pages/MyProfile';
@@ -73,16 +74,7 @@ export function InstructorRoutes() {
         <Route path="attendance/learners/:learnerId" element={<LearnerAttendanceDetails />} />
         <Route path="announcements" element={<Announcements />} />
         <Route path="announcements/:announcementId" element={<AnnouncementDetails />} />
-        <Route
-          path="messages"
-          element={
-            <Phase1PlaceholderPage
-              title="Messages"
-              phase="Scheduled: Phase 9"
-              description="Instructor-to-learner messaging will be implemented in Phase 9."
-            />
-          }
-        />
+        <Route path="messages" element={<Messages />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="reports" element={<Reports />} />
         <Route path="profile" element={<MyProfile />} />
