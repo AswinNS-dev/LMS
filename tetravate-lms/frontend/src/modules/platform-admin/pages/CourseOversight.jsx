@@ -114,6 +114,31 @@ export function CourseOversight({ showToast }) {
         </div>
       </div>
 
+      <div className="pa-kpi-grid-4">
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Total Courses</span>
+          <div className="pa-kpi-value">{courses.length}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Published Courses</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-success)' }}>
+            {courses.filter((c) => c.status === 'PUBLISHED').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Draft Courses</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-warning)' }}>
+            {courses.filter((c) => c.status === 'DRAFT').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Archived Courses</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-text-muted)' }}>
+            {courses.filter((c) => c.status === 'ARCHIVED').length}
+          </div>
+        </div>
+      </div>
+
       <div className="pa-card">
         <div className="pa-filter-bar">
           <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 200 }}>

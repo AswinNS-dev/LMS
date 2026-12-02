@@ -1119,4 +1119,246 @@ export const platformAdminService = {
     });
     return updated.value;
   },
+
+  // ---------------- CREATE USER & BULK USER ACTIONS ----------------
+  async createUser(payload, actor, ip) {
+    const { firstName, lastName, email, password, role = 'LEARNER', organizationId, phone = '' } = payload;
+    if (actor && actor.role !== 'PLATFORM_ADMIN' && role === 'PLATFORM_ADMIN') {
+      const err = new Error('Unauthorized to create PLATFORM_ADMIN accounts');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const passwordHash = hashPassword(password || 'Tetravate@123');
+    if (!(await isDbReady())) {
+      const exists = devFallbackStore.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      if (exists) {
+        const err = new Error('An account with this email already exists');
+        err.statusCode = 409;
+        throw err;
+      }
+      const user = {
+        id: `usr-${crypto.randomBytes(3).toString('hex')}`,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim().toLowerCase(),
+        role,
+        organizationId: organizationId || devFallbackStore.organizations[0]?.id,
+        status: 'ACTIVE',
+        isActive: true,
+        phone,
+        lastActiveAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      devFallbackStore.users.unshift(user);
+      devFallbackStore.recordAudit({
+        actor,
+        organizationId: user.organizationId,
+        action: 'USER_CREATED',
+        entityType: 'USER',
+        entityId: user.id,
+        description: `Created ${role} account for ${user.email}.`,
+        ipAddress: ip,
+      });
+      return enrichDevUser(user);
+    }
+
+    const existing = await query(`SELECT id FROM users WHERE LOWER(email) = LOWER($1)`, [email.trim()]);
+    if (existing.rows.length) {
+      const err = new Error('An account with this email already exists');
+      err.statusCode = 409;
+      throw err;
+    }
+    const res = await query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role, organization_id, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+       RETURNING id`,
+      [email.trim().toLowerCase(), passwordHash, firstName.trim(), lastName.trim(), role, organizationId]
+    );
+    const created = await platformAdminModel.getUserById(res.rows[0].id);
+    await platformAdminModel.createAuditLog({
+      actorId: actor?.id,
+      actorName: actor ? `${actor.firstName || ''} ${actor.lastName || ''}`.trim() : 'Platform Admin',
+      actorRole: actor?.role || 'PLATFORM_ADMIN',
+      organizationId: created.organizationId,
+      organizationName: created.organizationName,
+      action: 'USER_CREATED',
+      entityType: 'USER',
+      entityId: created.id,
+      description: `Created ${role} account for ${created.email}.`,
+      ipAddress: ip,
+    });
+    return created;
+  },
+
+  async bulkUpdateUserStatus(userIds = [], status, actor, ip) {
+    if (!Array.isArray(userIds) || !userIds.length) return { updatedCount: 0 };
+    if (!(await isDbReady())) {
+      const activeAdmins = devFallbackStore.users.filter((u) => u.role === 'PLATFORM_ADMIN' && u.status === 'ACTIVE');
+      let updatedCount = 0;
+      for (const id of userIds) {
+        const u = devFallbackStore.users.find((usr) => usr.id === id);
+        if (!u) continue;
+        if (u.role === 'PLATFORM_ADMIN' && status !== 'ACTIVE' && activeAdmins.length <= 1) {
+          continue; // Protect last active PLATFORM_ADMIN
+        }
+        u.status = status;
+        u.isActive = status === 'ACTIVE';
+        updatedCount += 1;
+      }
+      devFallbackStore.recordAudit({
+        actor,
+        action: `USERS_BULK_${status}`,
+        entityType: 'USER',
+        description: `Bulk updated ${updatedCount} user(s) to ${status}.`,
+        ipAddress: ip,
+      });
+      return { updatedCount };
+    }
+
+    let updatedCount = 0;
+    for (const id of userIds) {
+      const u = await platformAdminModel.getUserById(id);
+      if (!u) continue;
+      if (u.role === 'PLATFORM_ADMIN' && status !== 'ACTIVE') {
+        const res = await query(`SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'PLATFORM_ADMIN' AND is_active = TRUE`);
+        if ((res.rows[0]?.cnt || 0) <= 1) continue;
+      }
+      await platformAdminModel.updateUserStatus(id, status);
+      updatedCount += 1;
+    }
+    return { updatedCount };
+  },
+
+  // ---------------- ANNOUNCEMENTS ----------------
+  async listAnnouncements() {
+    return {
+      dataSource: (await isDbReady()) ? 'postgresql' : 'development-sample',
+      items: devFallbackStore.announcements,
+    };
+  },
+
+  async createAnnouncement(payload, actor, ip) {
+    const item = {
+      id: `ann-${crypto.randomBytes(3).toString('hex')}`,
+      title: payload.title,
+      message: payload.message,
+      targetAudience: payload.targetAudience || 'ALL_USERS',
+      targetOrganizationId: payload.targetOrganizationId || '',
+      priority: payload.priority || 'INFO',
+      status: payload.status || 'DRAFT',
+      createdBy: actor ? `${actor.firstName || 'Aarav'} ${actor.lastName || 'Mehta'}`.trim() : 'Aarav Mehta',
+      publishedAt: payload.status === 'PUBLISHED' ? new Date().toISOString() : null,
+      createdAt: new Date().toISOString(),
+    };
+    devFallbackStore.announcements.unshift(item);
+    devFallbackStore.recordAudit({
+      actor,
+      action: item.status === 'PUBLISHED' ? 'ANNOUNCEMENT_PUBLISHED' : 'ANNOUNCEMENT_CREATED',
+      entityType: 'ANNOUNCEMENT',
+      entityId: item.id,
+      description: `${item.status === 'PUBLISHED' ? 'Published' : 'Created draft'} announcement "${item.title}".`,
+      ipAddress: ip,
+    });
+    return item;
+  },
+
+  async updateAnnouncement(id, payload, actor, ip) {
+    const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
+    if (idx === -1) return null;
+    const prev = devFallbackStore.announcements[idx];
+    const nextStatus = payload.status || prev.status;
+    devFallbackStore.announcements[idx] = {
+      ...prev,
+      ...payload,
+      publishedAt: nextStatus === 'PUBLISHED' && !prev.publishedAt ? new Date().toISOString() : prev.publishedAt,
+    };
+    devFallbackStore.recordAudit({
+      actor,
+      action: 'ANNOUNCEMENT_UPDATED',
+      entityType: 'ANNOUNCEMENT',
+      entityId: id,
+      description: `Updated announcement "${devFallbackStore.announcements[idx].title}".`,
+      ipAddress: ip,
+    });
+    return devFallbackStore.announcements[idx];
+  },
+
+  async deleteAnnouncement(id, actor, ip) {
+    const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
+    if (idx === -1) return null;
+    const [removed] = devFallbackStore.announcements.splice(idx, 1);
+    devFallbackStore.recordAudit({
+      actor,
+      action: 'ANNOUNCEMENT_DELETED',
+      entityType: 'ANNOUNCEMENT',
+      entityId: id,
+      description: `Deleted announcement "${removed.title}".`,
+      ipAddress: ip,
+    });
+    return removed;
+  },
+
+  // ---------------- ROLES & PERMISSIONS ----------------
+  async getRoles() {
+    const dbReady = await isDbReady();
+    const users = dbReady ? await platformAdminModel.listUsers() : devFallbackStore.users;
+    const roles = Object.entries(devFallbackStore.rolePermissions).map(([key, val]) => ({
+      role: key,
+      name: val.name,
+      description: val.description,
+      permissions: val.permissions,
+      userCount: users.filter((u) => u.role === key).length,
+    }));
+    return { dataSource: dbReady ? 'postgresql' : 'development-sample', items: roles };
+  },
+
+  async updateRolePermissions(role, permissions, actor, ip) {
+    if (role === 'PLATFORM_ADMIN') {
+      const err = new Error('PLATFORM_ADMIN permissions cannot be restricted to prevent global lockout.');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (!devFallbackStore.rolePermissions[role]) return null;
+    devFallbackStore.rolePermissions[role].permissions = permissions;
+    devFallbackStore.recordAudit({
+      actor,
+      action: 'ROLE_PERMISSIONS_UPDATED',
+      entityType: 'ROLE',
+      entityId: role,
+      description: `Updated permission matrix for role ${role}.`,
+      ipAddress: ip,
+    });
+    return { role, ...devFallbackStore.rolePermissions[role] };
+  },
+
+  // ---------------- SECURITY MONITORING ----------------
+  async getSecurityOverview() {
+    const dbReady = await isDbReady();
+    const [logsRes, usersRes, settingsRes] = await Promise.all([
+      this.listAuditLogs(),
+      this.listUsers(),
+      this.getSettings(),
+    ]);
+    const logs = logsRes.items || [];
+    const users = usersRes.items || [];
+    const securityEvents = logs.filter(
+      (l) =>
+        l.result !== 'SUCCESS' ||
+        /PASSWORD|SUSPEND|SECURITY|SETTINGS|ROLE|LOGIN/i.test(l.action)
+    );
+    const suspendedUsers = users.filter((u) => u.status === 'SUSPENDED' || u.status === 'INACTIVE');
+    return {
+      dataSource: dbReady ? 'postgresql' : 'development-sample',
+      metrics: {
+        totalSecurityEvents: securityEvents.length,
+        warningOrFailureEvents: logs.filter((l) => l.result === 'WARNING' || l.result === 'FAILURE').length,
+        suspendedAccounts: suspendedUsers.length,
+        mfaEnforced: Boolean(settingsRes.settings?.security?.enforceMfaForAdmins),
+        sessionTimeoutMinutes: settingsRes.settings?.security?.sessionTimeoutMinutes || 60,
+      },
+      events: securityEvents.slice(0, 25),
+      suspendedUsers: suspendedUsers.slice(0, 10),
+    };
+  },
 };

@@ -156,7 +156,7 @@ export function SubscriptionManagement({ showToast }) {
       </div>
 
       {/* Overview KPIs */}
-      <div className="pa-kpi-grid" style={{ gridTemplateColumns: 'repeat(5, minmax(0, 1fr))' }}>
+      <div className="pa-kpi-grid">
         <div className="pa-kpi-card">
           <span className="pa-kpi-label">Total Subscriptions</span>
           <div className="pa-kpi-value">{metrics.total}</div>
@@ -176,6 +176,10 @@ export function SubscriptionManagement({ showToast }) {
         <div className="pa-kpi-card">
           <span className="pa-kpi-label">Monthly Recurring Revenue</span>
           <div className="pa-kpi-value" style={{ color: 'var(--pa-primary)' }}>${metrics.mrr.toLocaleString()}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Annual Recurring Revenue</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-success)' }}>${(metrics.mrr * 12).toLocaleString()}</div>
         </div>
       </div>
 
