@@ -4,6 +4,7 @@
   "private": true,
   "description": "TETRAVATE LMS V1.0 - Multi-Tenant Learning Management System",
   "scripts": {
+    "dev:all": "node scripts/dev-all.mjs",
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build:frontend": "npm --prefix frontend run build",

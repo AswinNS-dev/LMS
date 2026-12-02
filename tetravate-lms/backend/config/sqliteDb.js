@@ -142,8 +142,10 @@ export function getSqliteDb(mode = config.demoDbMode) {
       title TEXT NOT NULL,
       description TEXT,
       position INTEGER NOT NULL DEFAULT 1,
+      sort_order INTEGER NOT NULL DEFAULT 0,
       is_published INTEGER NOT NULL DEFAULT 1,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS lessons (
@@ -159,6 +161,18 @@ export function getSqliteDb(mode = config.demoDbMode) {
       estimated_minutes INTEGER DEFAULT 15,
       position INTEGER NOT NULL DEFAULT 1,
       is_published INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS lesson_resources (
+      id TEXT PRIMARY KEY,
+      lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      resource_type TEXT NOT NULL DEFAULT 'DOCUMENT',
+      url TEXT NOT NULL,
+      is_downloadable INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -166,9 +180,11 @@ export function getSqliteDb(mode = config.demoDbMode) {
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       lesson_id TEXT NOT NULL REFERENCES lessons(id) ON DELETE CASCADE,
+      course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
       organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
-      last_position_seconds INTEGER DEFAULT 0,
+      last_position_seconds INTEGER NOT NULL DEFAULT 0,
+      last_accessed_at TEXT NOT NULL DEFAULT (datetime('now')),
       completed_at TEXT,
       updated_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE (user_id, lesson_id)
@@ -193,11 +209,56 @@ export function getSqliteDb(mode = config.demoDbMode) {
       organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
       title TEXT NOT NULL,
       description TEXT,
-      duration_minutes INTEGER NOT NULL DEFAULT 30,
-      passing_score INTEGER NOT NULL DEFAULT 70,
-      max_attempts INTEGER NOT NULL DEFAULT 3,
+      instructions TEXT,
+      duration_minutes INTEGER DEFAULT 30,
+      passing_score REAL NOT NULL DEFAULT 60.0,
+      max_attempts INTEGER DEFAULT 3,
+      available_from TEXT,
+      due_at TEXT,
+      status TEXT NOT NULL DEFAULT 'PUBLISHED',
       is_published INTEGER NOT NULL DEFAULT 1,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS assessment_questions (
+      id TEXT PRIMARY KEY,
+      assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      question_text TEXT NOT NULL,
+      question_type TEXT NOT NULL DEFAULT 'MCQ',
+      options TEXT NOT NULL DEFAULT '[]',
+      correct_option_index INTEGER,
+      explanation TEXT,
+      points REAL NOT NULL DEFAULT 1.0,
+      position INTEGER NOT NULL DEFAULT 1,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS assessment_attempts (
+      id TEXT PRIMARY KEY,
+      assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'IN_PROGRESS',
+      started_at TEXT NOT NULL DEFAULT (datetime('now')),
+      expires_at TEXT,
+      submitted_at TEXT,
+      score REAL,
+      passed INTEGER,
+      earned_points REAL,
+      total_points REAL
+    );
+
+    CREATE TABLE IF NOT EXISTS assessment_answers (
+      id TEXT PRIMARY KEY,
+      attempt_id TEXT NOT NULL REFERENCES assessment_attempts(id) ON DELETE CASCADE,
+      question_id TEXT NOT NULL REFERENCES assessment_questions(id) ON DELETE CASCADE,
+      selected_option_index INTEGER,
+      is_correct INTEGER NOT NULL DEFAULT 0,
+      points_awarded REAL NOT NULL DEFAULT 0,
+      UNIQUE (attempt_id, question_id)
     );
 
     CREATE TABLE IF NOT EXISTS certificates (
@@ -207,17 +268,21 @@ export function getSqliteDb(mode = config.demoDbMode) {
       organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
       certificate_number TEXT NOT NULL UNIQUE,
       status TEXT NOT NULL DEFAULT 'ISSUED',
-      issued_at TEXT NOT NULL DEFAULT (datetime('now'))
+      issued_at TEXT NOT NULL DEFAULT (datetime('now')),
+      download_url TEXT,
+      UNIQUE (user_id, course_id)
     );
 
     CREATE TABLE IF NOT EXISTS notifications (
       id TEXT PRIMARY KEY,
       category TEXT NOT NULL DEFAULT 'PLATFORM_ALERTS',
+      type TEXT NOT NULL DEFAULT 'GENERAL',
       title TEXT NOT NULL,
       message TEXT NOT NULL,
       severity TEXT NOT NULL DEFAULT 'INFO',
       is_read INTEGER NOT NULL DEFAULT 0,
       is_archived INTEGER NOT NULL DEFAULT 0,
+      read_at TEXT,
       related_entity_type TEXT,
       related_entity_id TEXT,
       action_url TEXT,
@@ -225,6 +290,16 @@ export function getSqliteDb(mode = config.demoDbMode) {
       organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
       link TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS learner_preferences (
+      user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      email_notifications INTEGER NOT NULL DEFAULT 1,
+      deadline_reminders INTEGER NOT NULL DEFAULT 1,
+      course_updates INTEGER NOT NULL DEFAULT 1,
+      theme TEXT NOT NULL DEFAULT 'light',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
     CREATE TABLE IF NOT EXISTS audit_logs (
@@ -291,18 +366,20 @@ function seedDemoData(sqlite, mode) {
     )
     .run(org1Id, planId);
 
-  // 4 Role Accounts with Distinct Passwords
+  // 4 Role Accounts with Distinct Passwords (+ 004_learner_demo_seed aliases)
   const demoUsers = [
     ['10000000-0000-0000-0000-000000000000', 'platform@tetravate.local', hashPassword('Platform@2026'), 'Aarav', 'Mehta', 'PLATFORM_ADMIN', org1Id],
     ['10000000-0000-0000-0000-000000000001', 'admin1@tetravate.local', hashPassword('OrgAdmin@2026'), 'Alice', 'Admin', 'ORG_ADMIN', org1Id],
     ['10000000-0000-0000-0000-000000000002', 'instructor1a@tetravate.local', hashPassword('Instructor@2026'), 'Ada', 'Lovelace', 'INSTRUCTOR', org1Id],
     ['10000000-0000-0000-0000-000000000004', 'learner1a@tetravate.local', hashPassword('Learner@2026'), 'Grace', 'Hopper', 'LEARNER', org1Id],
+    ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'instructor@tetravate.local', hashPassword('Learner@12345'), 'Irene', 'Thornton', 'INSTRUCTOR', org1Id],
+    ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'learner@tetravate.local', hashPassword('Learner@12345'), 'Alex', 'Morgan', 'LEARNER', org1Id],
   ];
 
   const upsertUser = sqlite.prepare(
     `INSERT INTO users (id, email, password_hash, first_name, last_name, role, organization_id, status, is_active)
      VALUES (?, ?, ?, ?, ?, ?, ?, 'ACTIVE', 1)
-     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash`
+     ON CONFLICT(email) DO UPDATE SET password_hash = excluded.password_hash, status = 'ACTIVE', is_active = 1`
   );
   for (const u of demoUsers) {
     upsertUser.run(...u);
@@ -411,7 +488,12 @@ function translatePgToSqlite(text, params = []) {
   sql = sql
     // Strip PostgreSQL ::type casts (e.g., COUNT(*)::int, o.id::text, '{}'::jsonb)
     .replace(/::[a-zA-Z0-9_]+(\[\])?/g, '')
+    .replace(/SELECT\s+DISTINCT\s+ON\s*\([^)]+\)/gi, 'SELECT')
     .replace(/\bNOW\(\)/gi, "datetime('now')")
+    .replace(/\bGREATEST\(/gi, 'MAX(')
+    .replace(/\bLEAST\(/gi, 'MIN(')
+    .replace(/\bBOOL_OR\(/gi, 'MAX(')
+    .replace(/\bBOOL_AND\(/gi, 'MIN(')
     .replace(/\bILIKE\b/gi, 'LIKE')
     .replace(/\bTRUE\b/gi, '1')
     .replace(/\bFALSE\b/gi, '0')
