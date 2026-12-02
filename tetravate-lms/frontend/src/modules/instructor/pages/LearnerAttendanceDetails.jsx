@@ -1,62 +1,184 @@
-import React, { useEffect, useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
-import { ArrowLeft } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, Calendar, Info, RefreshCw, User } from 'lucide-react';
 import { instructorApi } from '../services/instructorApi';
+import { AttendanceStatusBadge } from '../components/teaching/AttendanceStatusBadge';
+import { ATTENDANCE_RULE_NOTE, formatDateTime } from '../components/teaching/attendanceUtils';
+import {
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  FormAlert,
+} from '../components/shared/ui';
 
 export function LearnerAttendanceDetails() {
   const { learnerId } = useParams();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  useEffect(() => {
-    instructorApi.getLearnerAttendance(learnerId).then((res) => {
-      if (res.success && res.data) setData(res.data);
+  const loadLearnerAttendance = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await instructorApi.getLearnerAttendance(learnerId);
+      if (!res.success || !res.data) {
+        setError(res.message || 'Learner attendance records not found or access denied.');
+        setLoading(false);
+        return;
+      }
+      setData(res.data);
+    } catch {
+      setError('Unable to load learner attendance details right now.');
+    } finally {
       setLoading(false);
-    });
+    }
   }, [learnerId]);
 
-  if (loading) return <div className="inst-card" style={{ height: '180px', opacity: 0.65 }} />;
-  if (!data) return <div className="inst-card">Learner attendance records not found.</div>;
+  useEffect(() => {
+    loadLearnerAttendance();
+  }, [loadLearnerAttendance]);
 
-  const { learner, summary, records } = data;
+  if (loading) {
+    return (
+      <div className="inst-page">
+        <Card className="inst-skeleton" style={{ height: '260px' }} />
+      </div>
+    );
+  }
+
+  if (error || !data) {
+    return (
+      <div className="inst-page">
+        <Link to="/instructor/attendance/history" className="inst-back-link">
+          <ArrowLeft size={16} /> Back to Attendance History
+        </Link>
+        <Card className="inst-empty-state" style={{ marginTop: '1rem' }}>
+          <FormAlert variant="error">{error || 'Learner attendance records not found.'}</FormAlert>
+          <div style={{ marginTop: '1rem' }}>
+            <Button variant="secondary" onClick={loadLearnerAttendance}>
+              <RefreshCw size={14} /> Retry
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  const { learner, summary, records = [] } = data;
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-      <div>
-        <Link to="/instructor/attendance/history" className="inst-btn-secondary"><ArrowLeft size={14} /> Back to History</Link>
+    <div className="inst-page">
+      <div className="inst-asg-sub-nav">
+        <Link to="/instructor/attendance/history" className="inst-back-link">
+          <ArrowLeft size={16} /> Back to Attendance History
+        </Link>
+        <Link to={`/instructor/learners/${learner.id}`} className="inst-back-link">
+          Learner Profile
+        </Link>
       </div>
 
-      <div className="inst-card">
-        <h2 style={{ fontFamily: 'var(--font-heading)', fontSize: '20px', fontWeight: 700 }}>
-          {learner.firstName} {learner.lastName} — Attendance Summary
-        </h2>
-        <div style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>{learner.email}</div>
+      <div className="inst-asg-page-header">
+        <div>
+          <h1 className="inst-asg-heading">
+            {learner.firstName} {learner.lastName} — Attendance
+          </h1>
+          <p className="inst-asg-subheading">
+            <span className="inst-asg-inline-date">
+              <User size={14} />
+              {learner.email}
+            </span>
+          </p>
+        </div>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: '1rem' }}>
-        <div className="inst-card"><div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Sessions</div><div style={{ fontSize: '22px', fontWeight: 700 }}>{summary.totalSessions}</div></div>
-        <div className="inst-card"><div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Present</div><div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-success)' }}>{summary.presentCount}</div></div>
-        <div className="inst-card"><div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Absent</div><div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-error)' }}>{summary.absentCount}</div></div>
-        <div className="inst-card"><div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Late / Excused</div><div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-warning)' }}>{summary.lateCount + summary.excusedCount}</div></div>
-        <div className="inst-card"><div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>Attendance %</div><div style={{ fontSize: '22px', fontWeight: 700, color: 'var(--color-primary)' }}>{summary.attendancePercentage !== null ? `${summary.attendancePercentage}%` : '—'}</div></div>
+      <div className="inst-quiz-kpi-grid">
+        <Card compact>
+          <span className="inst-asg-kpi-label">Eligible Sessions</span>
+          <div className="inst-asg-kpi-value">{summary.eligibleSessions ?? summary.totalSessions}</div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Marked Sessions</span>
+          <div className="inst-asg-kpi-value">{summary.totalSessions}</div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Present</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-success)' }}>
+            {summary.presentCount}
+          </div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Absent</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-error)' }}>
+            {summary.absentCount}
+          </div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Late</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-warning)' }}>
+            {summary.lateCount}
+          </div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Excused</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-info)' }}>
+            {summary.excusedCount}
+          </div>
+        </Card>
+        <Card compact>
+          <span className="inst-asg-kpi-label">Attendance %</span>
+          <div className="inst-asg-kpi-value" style={{ color: 'var(--color-primary)' }}>
+            {summary.attendancePercentage !== null && summary.attendancePercentage !== undefined
+              ? `${summary.attendancePercentage}%`
+              : '—'}
+          </div>
+        </Card>
       </div>
 
-      <div className="inst-card">
-        <h3 className="inst-card-title" style={{ marginBottom: '0.75rem' }}>Session History</h3>
+      <FormAlert variant="info">
+        <span className="inst-asg-inline-date">
+          <Info size={14} style={{ flexShrink: 0 }} />
+          <span>{ATTENDANCE_RULE_NOTE}</span>
+        </span>
+      </FormAlert>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Session Attendance History ({records.length})</CardTitle>
+          <CardDescription>
+            Non-cancelled sessions recorded for {learner.firstName} {learner.lastName}
+          </CardDescription>
+        </CardHeader>
+
         {records.length === 0 ? (
-          <p style={{ fontSize: '13px', color: 'var(--color-text-muted)' }}>No attendance records yet.</p>
+          <p className="inst-text-muted">No attendance records recorded yet.</p>
         ) : (
-          records.map((r) => (
-            <div key={r.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '0.6rem 0', borderBottom: '1px solid var(--color-border)', fontSize: '13.5px' }}>
-              <div>
-                <div style={{ fontWeight: 600 }}>{r.classTitle} ({r.courseTitle})</div>
-                <div style={{ fontSize: '12px', color: 'var(--color-text-muted)' }}>{new Date(r.startTime).toLocaleString()} {r.remarks ? `· ${r.remarks}` : ''}</div>
+          <div className="inst-cls-compact-list">
+            {records.map((r) => (
+              <div key={r.id} className="inst-cls-compact-item">
+                <div>
+                  <Link to={`/instructor/classes/${r.classSessionId}`} className="inst-asg-table-link">
+                    {r.classTitle}
+                  </Link>
+                  <div className="inst-asg-cell-sub">
+                    {r.courseTitle} ·{' '}
+                    <Calendar size={11} style={{ verticalAlign: 'middle', marginRight: '3px' }} />
+                    {formatDateTime(r.startTime)}
+                    {r.remarks ? ` · Note: ${r.remarks}` : ''}
+                  </div>
+                  <div className="inst-asg-cell-sub">
+                    Recorded {r.markedByName ? `by ${r.markedByName} ` : ''}on{' '}
+                    {formatDateTime(r.updatedAt || r.markedAt)}
+                  </div>
+                </div>
+                <AttendanceStatusBadge status={r.status} />
               </div>
-              <span className="inst-badge inst-badge-info">{r.status}</span>
-            </div>
-          ))
+            ))}
+          </div>
         )}
-      </div>
+      </Card>
     </div>
   );
 }
