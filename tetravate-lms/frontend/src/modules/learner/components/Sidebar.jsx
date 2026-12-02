@@ -12,6 +12,18 @@ import {
   TrendingUp,
   UserRound,
 } from 'lucide-react';
+import {
+ Bookmark,
+ CalendarDays,
+ CalendarRange,
+ FileText,
+ FolderOpen,
+ Layers,
+ Medal,
+ MessageSquare,
+ Target,
+ Trophy,
+} from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
 
 const LEARNING_NAV = [
@@ -22,6 +34,19 @@ const LEARNING_NAV = [
   { to: '/learner/recommendations', label: 'Recommendations', icon: Sparkles },
   { to: '/learner/ai-assistant', label: 'AI Assistant', icon: Bot },
   { to: '/learner/certificates', label: 'Certificates', icon: Award },
+];
+
+const STUDY_NAV = [
+ { to: '/learner/study-planner', label: 'Study Planner', icon: CalendarDays },
+ { to: '/learner/calendar', label: 'Calendar', icon: CalendarRange },
+ { to: '/learner/notes', label: 'My Notes', icon: FileText },
+ { to: '/learner/bookmarks', label: 'Bookmarks', icon: Bookmark },
+ { to: '/learner/flashcards', label: 'Flashcards', icon: Layers },
+ { to: '/learner/practice', label: 'Practice Zone', icon: Target },
+ { to: '/learner/discussions', label: 'Discussions', icon: MessageSquare },
+ { to: '/learner/achievements', label: 'Achievements', icon: Medal },
+ { to: '/learner/leaderboard', label: 'Leaderboard', icon: Trophy },
+ { to: '/learner/documents', label: 'Documents', icon: FolderOpen },
 ];
 
 const ACCOUNT_NAV = [
@@ -98,7 +123,20 @@ export function Sidebar({ collapsed, mobileOpen, onNavigate, unreadCount }) {
             ))}
           </ul>
 
-          <p className="lr-nav__section">Account</p>
+          <p className="lr-nav__section">Study tools</p>
+ <ul className="lr-nav__list">
+ {STUDY_NAV.map((item) => (
+ <NavItem
+ key={item.to}
+ item={item}
+ onNavigate={onNavigate}
+ collapsed={collapsed}
+ unreadCount={unreadCount}
+ />
+ ))}
+ </ul>
+
+ <p className="lr-nav__section">Account</p>
           <ul className="lr-nav__list">
             {ACCOUNT_NAV.map((item) => (
               <NavItem

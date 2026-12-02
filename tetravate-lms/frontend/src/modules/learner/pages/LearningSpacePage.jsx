@@ -6,7 +6,9 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Download,
+  CloudDownload,
+ CloudOff,
+ Download,
   ExternalLink,
   FileText,
   PlayCircle,
@@ -15,6 +17,15 @@ import {
 import { useLearnerResource } from '../hooks/useLearnerResource';
 import { learnerApi, unwrap } from '../services/learnerApi';
 import { ModuleAccordion } from '../components/ModuleAccordion';
+import { AdvancedVideoPlayer } from '../components/AdvancedVideoPlayer';
+import { BookmarkButton } from '../components/BookmarkButton';
+import { LessonAiPanel } from '../components/LessonAiPanel';
+import {
+ flushPendingActions,
+ getOfflineLesson,
+ queuePendingAction,
+ saveLessonOffline,
+} from '../services/offlineStore';
 import { ProgressBar } from '../components/ProgressBar';
 import { StatusBadge } from '../components/StatusBadge';
 import { ErrorState, LoadingState } from '../components/States';
@@ -119,7 +130,18 @@ function LessonContent({ lesson, lessonId, onSaved }) {
       );
     }
 
-    if (embedUrl) {
+    return (
+ <AdvancedVideoPlayer
+ lesson={{ ...lesson, contentUrl }}
+ positionSeconds={lesson.lastPositionSeconds}
+ onProgress={(seconds) => {
+ lastSavedRef.current = seconds;
+ savePosition(seconds);
+ }}
+ />
+ );
+
+ if (embedUrl) {
       return (
         <div className="lr-video-frame">
           <iframe
@@ -240,6 +262,10 @@ export function LearningSpacePage() {
   const [completeError, setCompleteError] = useState(null);
   const [certificateIssued, setCertificateIssued] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
+ const [offlineCopy, setOfflineCopy] = useState(null);
+ const [offlineSaved, setOfflineSaved] = useState(false);
+ const [offlineBusy, setOfflineBusy] = useState(false);
+ const [queuedOffline, setQueuedOffline] = useState(false);
 
   useEffect(() => {
     if (!savedAt) return undefined;
@@ -247,7 +273,62 @@ export function LearningSpacePage() {
     return () => clearTimeout(timer);
   }, [savedAt]);
 
-  const handleMarkComplete = async () => {
+  useEffect(() => {
+ let active = true;
+ flushPendingActions({
+ completeLesson: (id) => learnerApi.completeLesson(id),
+ saveLessonPosition: (id, seconds) => learnerApi.saveLessonPosition(id, seconds),
+ })
+ .then((result) => {
+ if (active && result.completed > 0) refetch();
+ })
+ .catch(() => {
+ // Queued work stays queued until the next successful connection.
+ });
+ return () => {
+ active = false;
+ };
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ }, [lessonId]);
+
+ useEffect(() => {
+ if (!error) return;
+ let active = true;
+ getOfflineLesson(lessonId)
+ .then((copy) => {
+ if (active) setOfflineCopy(copy);
+ })
+ .catch(() => {});
+ return () => {
+ active = false;
+ };
+ }, [error, lessonId]);
+
+ const handleSaveOffline = async () => {
+ if (!data?.lesson || offlineBusy) return;
+ setOfflineBusy(true);
+ setCompleteError(null);
+ try {
+ const lesson = data.lesson;
+ await saveLessonOffline({
+ ...lesson,
+ courseId: lesson.course.id,
+ courseTitle: lesson.course.title,
+ });
+ unwrap(await learnerApi.recordOfflineDownload({
+ resourceKey: 'LESSON:' + lesson.id,
+ resourceType: 'LESSON',
+ title: lesson.title,
+ }));
+ setOfflineSaved(true);
+ } catch (saveError) {
+ setCompleteError({ message: 'Could not save this lesson offline: ' + saveError.message });
+ } finally {
+ setOfflineBusy(false);
+ }
+ };
+
+ const handleMarkComplete = async () => {
     if (!data?.lesson || completing) return;
     setCompleting(true);
     setCompleteError(null);
@@ -267,7 +348,14 @@ export function LearningSpacePage() {
       setCertificateIssued(Boolean(result.certificateIssued));
       window.dispatchEvent(new Event('learner:progress-updated'));
     } catch (requestError) {
-      setCompleteError({ message: requestError.message, code: requestError.code });
+      if (typeof navigator !== 'undefined' && !navigator.onLine) {
+ await queuePendingAction({ type: 'COMPLETE_LESSON', lessonId: data.lesson.id }).then(() => {
+ setQueuedOffline(true);
+ setData((previous) => ({ ...previous, lesson: { ...previous.lesson, isCompleted: true } }));
+ }).catch((queueError) => setCompleteError({ message: queueError.message }));
+ } else {
+ setCompleteError({ message: requestError.message, code: requestError.code });
+ }
     } finally {
       setCompleting(false);
     }
@@ -281,7 +369,41 @@ export function LearningSpacePage() {
     );
   }
 
-  if (error) {
+  if (error && offlineCopy) {
+ return (
+ <div className="lr-page">
+ <Link className="lr-back-link" to={'/learner/courses/' + courseId}>
+ <ArrowLeft size={16} /> Back to course
+ </Link>
+ <div className="lr-alert lr-alert--neutral" role="status">
+ <CloudOff size={18} />
+ <div>
+ <strong>You are viewing the offline copy of this lesson.</strong>
+ <p>Saved {formatDate(offlineCopy.savedAt)}. Progress will sync when you reconnect.</p>
+ </div>
+ </div>
+ <article className="lr-lesson">
+ <header className="lr-lesson__header">
+ <p className="lr-eyebrow">{offlineCopy.courseTitle}</p>
+ <h1 className="lr-lesson__title">{offlineCopy.title}</h1>
+ {offlineCopy.description ? <p className="lr-lesson__description">{offlineCopy.description}</p> : null}
+ </header>
+ {offlineCopy.contentText ? <div className="lr-text-content">{renderTextBlocks(offlineCopy.contentText)}</div> : null}
+ {offlineCopy.transcript ? (
+ <details className="lr-offline-transcript">
+ <summary>Lesson transcript</summary>
+ <p>{offlineCopy.transcript}</p>
+ </details>
+ ) : null}
+ {!offlineCopy.contentText && !offlineCopy.transcript ? (
+ <p className="lr-muted">This lesson needs a connection to open its {offlineCopy.contentType === 'VIDEO' ? 'video' : 'file'}.</p>
+ ) : null}
+ </article>
+ </div>
+ );
+ }
+
+ if (error) {
     return (
       <div className="lr-page">
         <Link className="lr-back-link" to={'/learner/courses/' + courseId}>
@@ -341,6 +463,10 @@ export function LearningSpacePage() {
             <ArrowLeft size={15} /> Back to course
           </Link>
           <div className="lr-learn__toolbar-right">
+ <BookmarkButton payload={{ bookmarkType: 'LESSON', courseId, lessonId: lesson.id }} label="Bookmark lesson" />
+ <button type="button" className="lr-btn lr-btn--ghost lr-btn--sm" onClick={handleSaveOffline} disabled={offlineBusy || offlineSaved}>
+ <CloudDownload size={15} /> {offlineSaved ? 'Saved offline' : offlineBusy ? 'Saving…' : 'Save offline'}
+ </button>
             {savedAt ? <span className="lr-saved-note"><CheckCircle2 size={14} /> Progress saved</span> : null}
             {isCompleted ? (
               <StatusBadge variant="success" dot>Completed</StatusBadge>
@@ -367,6 +493,8 @@ export function LearningSpacePage() {
           </header>
 
           <LessonContent lesson={lesson} lessonId={lesson.id} onSaved={() => setSavedAt(new Date())} />
+
+ <LessonAiPanel lessonId={lesson.id} />
 
           {lesson.resources.length ? (
             <section className="lr-resources" aria-labelledby="lesson-resources-title">
@@ -408,7 +536,17 @@ export function LearningSpacePage() {
             </div>
           ) : null}
 
-          {completeError ? (
+          {queuedOffline ? (
+ <div className="lr-alert lr-alert--warning" role="status">
+ <CloudOff size={17} />
+ <div>
+ <strong>Completion saved on this device.</strong>
+ <p>It will sync automatically the next time you are online.</p>
+ </div>
+ </div>
+ ) : null}
+
+ {completeError ? (
             <div className="lr-alert lr-alert--error" role="alert">
               <span>{completeError.message}</span>
             </div>

@@ -20,6 +20,7 @@ const SCHEMA_FILES = [
   'schema/006_instructor_teaching_operations.sql',
   'schema/007_organization_module_extensions.sql',
   'schema/008_platform_admin_module.sql',
+  'schema/010_learner_experience.sql',
 ];
 
 // Demo seeds are development fixtures. They use fixed IDs and ON CONFLICT
