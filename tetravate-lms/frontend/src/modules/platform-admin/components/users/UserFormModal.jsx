@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 
-export function UserFormModal({ open, user, organizations = [], onClose, onSubmit, submitting }) {
+export function UserFormModal({ open, mode = 'edit', user, organizations = [], onClose, onSubmit, submitting }) {
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
     email: '',
+    password: '',
     phone: '',
     role: 'LEARNER',
     organizationId: '',
@@ -13,18 +14,31 @@ export function UserFormModal({ open, user, organizations = [], onClose, onSubmi
   const [errors, setErrors] = useState({});
 
   useEffect(() => {
-    if (open && user) {
-      setForm({
-        firstName: user.firstName || '',
-        lastName: user.lastName || '',
-        email: user.email || '',
-        phone: user.phone || '',
-        role: user.role || 'LEARNER',
-        organizationId: user.organizationId || '',
-      });
+    if (open) {
+      if (mode === 'edit' && user) {
+        setForm({
+          firstName: user.firstName || '',
+          lastName: user.lastName || '',
+          email: user.email || '',
+          password: '',
+          phone: user.phone || '',
+          role: user.role || 'LEARNER',
+          organizationId: user.organizationId || '',
+        });
+      } else {
+        setForm({
+          firstName: '',
+          lastName: '',
+          email: '',
+          password: '',
+          phone: '',
+          role: 'ORG_ADMIN',
+          organizationId: organizations[0]?.id || '',
+        });
+      }
       setErrors({});
     }
-  }, [open, user]);
+  }, [open, mode, user, organizations]);
 
   const handleSubmit = (e) => {
     e.preventDefault();
@@ -32,6 +46,9 @@ export function UserFormModal({ open, user, organizations = [], onClose, onSubmi
     if (!form.firstName.trim()) next.firstName = 'First name is required';
     if (!form.lastName.trim()) next.lastName = 'Last name is required';
     if (!form.email.trim()) next.email = 'Email is required';
+    if (mode === 'create' && (!form.password || form.password.length < 8)) {
+      next.password = 'Password must be at least 8 characters';
+    }
     setErrors(next);
     if (Object.keys(next).length) return;
     onSubmit(form);
@@ -41,7 +58,7 @@ export function UserFormModal({ open, user, organizations = [], onClose, onSubmi
     <Modal
       open={open}
       onClose={onClose}
-      title="Edit User Information"
+      title={mode === 'create' ? 'Add New User' : 'Edit User Information'}
       maxWidth={540}
       footer={
         <>
@@ -49,7 +66,7 @@ export function UserFormModal({ open, user, organizations = [], onClose, onSubmi
             Cancel
           </button>
           <button type="submit" form="pa-user-form" className="pa-btn pa-btn-primary" disabled={submitting}>
-            {submitting ? 'Saving...' : 'Save Changes'}
+            {submitting ? 'Saving...' : mode === 'create' ? 'Create User' : 'Save Changes'}
           </button>
         </>
       }
@@ -73,6 +90,14 @@ export function UserFormModal({ open, user, organizations = [], onClose, onSubmi
           <input className="pa-input" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
           {errors.email && <span className="pa-form-error">{errors.email}</span>}
         </div>
+
+        {mode === 'create' && (
+          <div className="pa-form-group">
+            <label className="pa-form-label">Initial Password *</label>
+            <input className="pa-input" type="password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} placeholder="Minimum 8 characters" />
+            {errors.password && <span className="pa-form-error">{errors.password}</span>}
+          </div>
+        )}
 
         <div className="pa-form-group">
           <label className="pa-form-label">Phone</label>
