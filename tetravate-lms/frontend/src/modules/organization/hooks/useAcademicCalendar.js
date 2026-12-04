@@ -1,28 +1,44 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import {
-  CALENDAR_STORAGE_KEY,
-  buildInitialCalendarEvents,
-  getEventStatus,
-  toIsoDate,
-} from '../data/academicCalendarMockData';
+import { organizationApi } from '../services/organizationApi';
 
-const loadSavedEvents = () => {
-  if (typeof window === 'undefined') return buildInitialCalendarEvents();
-  try {
-    const raw = window.localStorage.getItem(CALENDAR_STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-    }
-  } catch {
-    // fallback silently to default seed dataset
-  }
-  return buildInitialCalendarEvents();
-};
+function toIsoDate(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getEventStatus(ev, now = new Date()) {
+  const today = toIsoDate(now);
+  const start = String(ev.startDate || '').split('T')[0];
+  const end = String(ev.endDate || ev.startDate || '').split('T')[0];
+  if (end < today) return 'Completed';
+  if (start <= today && end >= today) return 'Ongoing';
+  return 'Upcoming';
+}
+
+function mapEvent(ev) {
+  return {
+    id: ev.id,
+    title: ev.title,
+    category: ev.eventType || 'ACADEMIC',
+    eventType: ev.eventType || 'ACADEMIC',
+    courseId: ev.courseId || '',
+    courseName: ev.courseTitle || '',
+    batchId: ev.batchId || '',
+    batchName: ev.batchName || '',
+    startDate: ev.startDate ? String(ev.startDate).split('T')[0] : toIsoDate(new Date()),
+    endDate: ev.endDate ? String(ev.endDate).split('T')[0] : '',
+    description: ev.description || '',
+    targetAudience: 'ALL',
+    allDay: true,
+    startTime: '',
+  };
+}
 
 export function useAcademicCalendar(showToast) {
-  const [events, setEvents] = useState(loadSavedEvents);
-  const [viewMode, setViewMode] = useState('month'); // 'month' | 'week' | 'day' | 'agenda'
+  const [events, setEvents] = useState([]);
+  const [viewMode, setViewMode] = useState('month');
   const [currentDate, setCurrentDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(() => toIsoDate(new Date()));
 
@@ -36,13 +52,16 @@ export function useAcademicCalendar(showToast) {
     dateTo: '',
   });
 
-  useEffect(() => {
-    try {
-      window.localStorage.setItem(CALENDAR_STORAGE_KEY, JSON.stringify(events));
-    } catch {
-      // ignore storage quota failures in private browsing
+  const loadEvents = useCallback(async () => {
+    const res = await organizationApi.getCalendarEvents();
+    if (res.success && res.data?.events) {
+      setEvents(res.data.events.map(mapEvent));
     }
-  }, [events]);
+  }, []);
+
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents]);
 
   const enrichedEvents = useMemo(() => {
     const now = new Date();
@@ -61,12 +80,7 @@ export function useAcademicCalendar(showToast) {
       else if (ev.status === 'Ongoing') ongoing += 1;
       else completed += 1;
     }
-    return {
-      total: enrichedEvents.length,
-      upcoming,
-      ongoing,
-      completed,
-    };
+    return { total: enrichedEvents.length, upcoming, ongoing, completed };
   }, [enrichedEvents]);
 
   const filteredEvents = useMemo(() => {
@@ -74,37 +88,31 @@ export function useAcademicCalendar(showToast) {
     return enrichedEvents
       .filter((ev) => {
         if (q) {
-          const haystack = `${ev.title} ${ev.description || ''} ${ev.category} ${ev.courseCode || ''} ${ev.courseName || ''} ${ev.batchName || ''} ${ev.location || ''}`.toLowerCase();
+          const haystack = `${ev.title} ${ev.description || ''} ${ev.category} ${ev.courseName || ''} ${ev.batchName || ''}`.toLowerCase();
           if (!haystack.includes(q)) return false;
         }
         if (filters.category !== 'ALL' && ev.category !== filters.category) return false;
-        if (filters.audience !== 'ALL' && ev.targetAudience !== filters.audience) return false;
-        if (filters.courseId !== 'ALL' && ev.courseId !== filters.courseId && ev.courseCode !== filters.courseId) return false;
-        if (filters.batchId !== 'ALL' && ev.batchId !== filters.batchId && ev.batchCode !== filters.batchId) return false;
-
+        if (filters.courseId !== 'ALL' && ev.courseId !== filters.courseId) return false;
+        if (filters.batchId !== 'ALL' && ev.batchId !== filters.batchId) return false;
         const evEnd = ev.endDate || ev.startDate;
         if (filters.dateFrom && evEnd < filters.dateFrom) return false;
         if (filters.dateTo && ev.startDate > filters.dateTo) return false;
         return true;
       })
-      .sort((a, b) => {
-        if (a.startDate !== b.startDate) return a.startDate.localeCompare(b.startDate);
-        if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
-        return (a.startTime || '').localeCompare(b.startTime || '');
-      });
+      .sort((a, b) => a.startDate.localeCompare(b.startDate));
   }, [enrichedEvents, filters]);
 
-  const hasActiveFilters = useMemo(() => {
-    return (
+  const hasActiveFilters = useMemo(
+    () =>
       filters.search.trim() !== '' ||
       filters.category !== 'ALL' ||
       filters.audience !== 'ALL' ||
       filters.courseId !== 'ALL' ||
       filters.batchId !== 'ALL' ||
       filters.dateFrom !== '' ||
-      filters.dateTo !== ''
-    );
-  }, [filters]);
+      filters.dateTo !== '',
+    [filters]
+  );
 
   const clearFilters = useCallback(() => {
     setFilters({
@@ -119,40 +127,46 @@ export function useAcademicCalendar(showToast) {
   }, []);
 
   const createEvent = useCallback(
-    (payload) => {
-      const next = {
-        ...payload,
-        id: `evt-${Date.now()}`,
-        isDemo: true,
-        createdAt: new Date().toISOString(),
-      };
-      setEvents((prev) => [next, ...prev]);
-      setSelectedDate(next.startDate);
-      if (showToast) showToast(`Event "${next.title}" added to Academic Calendar`);
-      return next;
+    async (payload) => {
+      const res = await organizationApi.createCalendarEvent({
+        title: payload.title,
+        eventType: (payload.category || payload.eventType || 'ACADEMIC').toUpperCase(),
+        courseId: payload.courseId || null,
+        batchId: payload.batchId || null,
+        startDate: payload.startDate,
+        endDate: payload.endDate || null,
+        description: payload.description || '',
+      });
+      if (!res.success) {
+        if (showToast) showToast(res.message || 'Failed to create event', 'error');
+        return null;
+      }
+      await loadEvents();
+      if (showToast) showToast(`Event "${payload.title}" created`);
+      return res.data;
     },
-    [showToast]
+    [loadEvents, showToast]
   );
 
   const updateEvent = useCallback(
-    (eventId, payload) => {
-      setEvents((prev) =>
-        prev.map((ev) => (ev.id === eventId ? { ...ev, ...payload, id: eventId } : ev))
-      );
+    async (eventId, payload) => {
+      setEvents((prev) => prev.map((ev) => (ev.id === eventId ? { ...ev, ...payload } : ev)));
       if (showToast) showToast(`Event "${payload.title}" updated`);
     },
     [showToast]
   );
 
   const deleteEvent = useCallback(
-    (eventId) => {
-      setEvents((prev) => {
-        const target = prev.find((e) => e.id === eventId);
-        if (showToast && target) showToast(`Removed event "${target.title}"`, 'info');
-        return prev.filter((e) => e.id !== eventId);
-      });
+    async (eventId) => {
+      const res = await organizationApi.deleteCalendarEvent(eventId);
+      if (!res.success) {
+        if (showToast) showToast(res.message || 'Failed to delete event', 'error');
+        return;
+      }
+      await loadEvents();
+      if (showToast) showToast('Event removed', 'info');
     },
-    [showToast]
+    [loadEvents, showToast]
   );
 
   const goToday = useCallback(() => {
@@ -170,10 +184,8 @@ export function useAcademicCalendar(showToast) {
           next.setMonth(next.getMonth() + direction);
         } else if (viewMode === 'week') {
           next.setDate(next.getDate() + direction * 7);
-        } else if (viewMode === 'day') {
-          next.setDate(next.getDate() + direction);
         } else {
-          next.setMonth(next.getMonth() + direction);
+          next.setDate(next.getDate() + direction);
         }
         setSelectedDate(toIsoDate(next));
         return next;
