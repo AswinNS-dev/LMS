@@ -68,6 +68,24 @@ psql -U postgres -d tetravate_lms -f database/schema/009_instructor_messaging.sq
 psql -U postgres -d tetravate_lms -f database/schema/010_learner_experience.sql
 ```
 
+### 1b. Supabase (hosted PostgreSQL)
+
+The same migrations run against a Supabase project. Put the pooler
+connection strings in `backend/.env` (`DATABASE_URL` on port 6543 for the
+API, `DIRECT_URL` on port 5432 for migrations) and run:
+
+```bash
+npm run db:plan      # ordered plan
+npm run db:migrate   # apply app schema + design migrations
+npm run db:seed      # load demo fixtures (optional)
+npm run db:verify    # confirm every table/column/view exists
+```
+
+The backend also applies the migrations automatically on start when
+`AUTO_DB_BOOTSTRAP=true`, so `npm run start:backend` is enough on a fresh
+database. See `database/supabase/README.md` for the design mapping and
+troubleshooting.
+
 ### 2. Backend Setup
 
 ```bash
