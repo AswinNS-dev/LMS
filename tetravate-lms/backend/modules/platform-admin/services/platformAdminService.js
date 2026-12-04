@@ -891,14 +891,19 @@ export const platformAdminService = {
       }
     } else if (action === 'EXTEND') {
       const days = Number(extendDays || 30);
+      const currentRes = await query(`SELECT expiry_date FROM subscriptions WHERE id = $1`, [id]);
+      const baseMs = Math.max(Date.now(), new Date(currentRes.rows[0]?.expiry_date || Date.now()).getTime());
+      const nextExpiry = new Date(baseMs + days * 86400000).toISOString();
       await query(
-        `UPDATE subscriptions SET expiry_date = GREATEST(NOW(), expiry_date) + ($1 || ' days')::interval, status = 'ACTIVE', updated_at = NOW() WHERE id = $2`,
-        [days, id]
+        `UPDATE subscriptions SET expiry_date = $1, status = 'ACTIVE', updated_at = NOW() WHERE id = $2`,
+        [nextExpiry, id]
       );
     } else if (action === 'RENEW') {
+      const nowIso = new Date().toISOString();
+      const nextExpiry = new Date(Date.now() + 30 * 86400000).toISOString();
       await query(
-        `UPDATE subscriptions SET start_date = NOW(), expiry_date = NOW() + INTERVAL '30 days', status = 'ACTIVE', payment_status = 'PAID', updated_at = NOW() WHERE id = $1`,
-        [id]
+        `UPDATE subscriptions SET start_date = $1, expiry_date = $2, status = 'ACTIVE', payment_status = 'PAID', updated_at = NOW() WHERE id = $3`,
+        [nowIso, nextExpiry, id]
       );
     } else if (action === 'SET_STATUS' && status) {
       await query(`UPDATE subscriptions SET status = $1, updated_at = NOW() WHERE id = $2`, [status, id]);
@@ -946,11 +951,13 @@ export const platformAdminService = {
     if (!plan) return null;
     const days = billingCycle === 'YEARLY' ? 365 : billingCycle === 'QUARTERLY' ? 90 : 30;
     const amount = billingCycle === 'YEARLY' ? plan.price * 10 : billingCycle === 'QUARTERLY' ? plan.price * 3 : plan.price;
+    const nowIso = new Date().toISOString();
+    const expiryIso = new Date(Date.now() + days * 86400000).toISOString();
     const res = await query(
       `INSERT INTO subscriptions (organization_id, plan_id, start_date, expiry_date, billing_cycle, amount, payment_status, status, auto_renew)
-       VALUES ($1, $2, NOW(), NOW() + ($3 || ' days')::interval, $4, $5, 'PAID', 'ACTIVE', $6)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PAID', 'ACTIVE', $7)
        RETURNING id`,
-      [organizationId, planId, days, billingCycle, amount, autoRenew]
+      [organizationId, planId, nowIso, expiryIso, billingCycle, amount, autoRenew]
     );
     await query(`UPDATE organizations SET subscription_plan_id = $1 WHERE id = $2`, [planId, organizationId]);
     const all = await platformAdminModel.listSubscriptions();
@@ -1232,71 +1239,60 @@ export const platformAdminService = {
 
   // ---------------- ANNOUNCEMENTS ----------------
   async listAnnouncements() {
-    return {
-      dataSource: (await isDbReady()) ? 'postgresql' : 'development-sample',
-      items: devFallbackStore.announcements,
-    };
+    const dbReady = await isDbReady();
+    if (!dbReady) {
+      return { dataSource: 'development-sample', items: devFallbackStore.announcements };
+    }
+    const items = await platformAdminModel.listAnnouncements();
+    return { dataSource: 'postgresql', items };
   },
 
   async createAnnouncement(payload, actor, ip) {
-    const item = {
-      id: `ann-${crypto.randomBytes(3).toString('hex')}`,
-      title: payload.title,
-      message: payload.message,
-      targetAudience: payload.targetAudience || 'ALL_USERS',
-      targetOrganizationId: payload.targetOrganizationId || '',
-      priority: payload.priority || 'INFO',
-      status: payload.status || 'DRAFT',
-      createdBy: actor ? `${actor.firstName || 'Aarav'} ${actor.lastName || 'Mehta'}`.trim() : 'Aarav Mehta',
-      publishedAt: payload.status === 'PUBLISHED' ? new Date().toISOString() : null,
-      createdAt: new Date().toISOString(),
-    };
-    devFallbackStore.announcements.unshift(item);
-    devFallbackStore.recordAudit({
-      actor,
-      action: item.status === 'PUBLISHED' ? 'ANNOUNCEMENT_PUBLISHED' : 'ANNOUNCEMENT_CREATED',
-      entityType: 'ANNOUNCEMENT',
-      entityId: item.id,
-      description: `${item.status === 'PUBLISHED' ? 'Published' : 'Created draft'} announcement "${item.title}".`,
-      ipAddress: ip,
-    });
-    return item;
+    if (!(await isDbReady())) {
+      const item = {
+        id: `ann-${crypto.randomBytes(3).toString('hex')}`,
+        title: payload.title,
+        message: payload.message,
+        targetAudience: payload.targetAudience || 'ALL_USERS',
+        targetOrganizationId: payload.targetOrganizationId || '',
+        priority: payload.priority || 'INFO',
+        status: payload.status || 'DRAFT',
+        createdBy: actor ? `${actor.firstName || 'Admin'} ${actor.lastName || ''}`.trim() : 'Platform Admin',
+        publishedAt: payload.status === 'PUBLISHED' ? new Date().toISOString() : null,
+        createdAt: new Date().toISOString(),
+      };
+      devFallbackStore.announcements.unshift(item);
+      return item;
+    }
+
+    const created = await platformAdminModel.createAnnouncement(payload, actor?.id || null);
+    return created;
   },
 
   async updateAnnouncement(id, payload, actor, ip) {
-    const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
-    if (idx === -1) return null;
-    const prev = devFallbackStore.announcements[idx];
-    const nextStatus = payload.status || prev.status;
-    devFallbackStore.announcements[idx] = {
-      ...prev,
-      ...payload,
-      publishedAt: nextStatus === 'PUBLISHED' && !prev.publishedAt ? new Date().toISOString() : prev.publishedAt,
-    };
-    devFallbackStore.recordAudit({
-      actor,
-      action: 'ANNOUNCEMENT_UPDATED',
-      entityType: 'ANNOUNCEMENT',
-      entityId: id,
-      description: `Updated announcement "${devFallbackStore.announcements[idx].title}".`,
-      ipAddress: ip,
-    });
-    return devFallbackStore.announcements[idx];
+    if (!(await isDbReady())) {
+      const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
+      if (idx === -1) return null;
+      const prev = devFallbackStore.announcements[idx];
+      const nextStatus = payload.status || prev.status;
+      devFallbackStore.announcements[idx] = {
+        ...prev,
+        ...payload,
+        publishedAt: nextStatus === 'PUBLISHED' && !prev.publishedAt ? new Date().toISOString() : prev.publishedAt,
+      };
+      return devFallbackStore.announcements[idx];
+    }
+    return platformAdminModel.updateAnnouncement(id, payload);
   },
 
   async deleteAnnouncement(id, actor, ip) {
-    const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
-    if (idx === -1) return null;
-    const [removed] = devFallbackStore.announcements.splice(idx, 1);
-    devFallbackStore.recordAudit({
-      actor,
-      action: 'ANNOUNCEMENT_DELETED',
-      entityType: 'ANNOUNCEMENT',
-      entityId: id,
-      description: `Deleted announcement "${removed.title}".`,
-      ipAddress: ip,
-    });
-    return removed;
+    if (!(await isDbReady())) {
+      const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
+      if (idx === -1) return null;
+      const [removed] = devFallbackStore.announcements.splice(idx, 1);
+      return removed;
+    }
+    return platformAdminModel.deleteAnnouncement(id);
   },
 
   // ---------------- ROLES & PERMISSIONS ----------------

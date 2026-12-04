@@ -1,243 +1,164 @@
 import { useState, useMemo, useCallback, useEffect } from 'react';
-import {
-  CERT_STORAGE_KEYS,
-  INITIAL_CERTIFICATE_TEMPLATES,
-  INITIAL_ELIGIBLE_LEARNERS,
-  INITIAL_ISSUED_CERTIFICATES,
-} from '../data/certificateMockData';
+import { organizationApi } from '../services/organizationApi';
 
-const loadFromStorage = (key, fallback) => {
-  if (typeof window === 'undefined') return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+export function useCertificateManagement({ orgName = 'Organization', showToast } = {}) {
+  const [templates, setTemplates] = useState([]);
+  const [issuedCertificates, setIssuedCertificates] = useState([]);
+  const [eligibleLearners, setEligibleLearners] = useState([]);
+
+  const loadData = useCallback(async () => {
+    const [certRes, enrollRes] = await Promise.all([
+      organizationApi.getCertificates(),
+      organizationApi.getEnrollments(),
+    ]);
+
+    let certs = [];
+    if (certRes.success && certRes.data) {
+      certs = (certRes.data.certificates || []).map((c) => ({
+        id: c.id,
+        certificateId: c.certificateNumber,
+        verificationCode: c.verificationCode,
+        learnerId: c.userId,
+        learnerName: c.learnerName,
+        learnerEmail: c.learnerEmail,
+        courseId: c.courseId,
+        courseTitle: c.courseTitle,
+        organizationName: orgName,
+        issuedAt: c.issuedAt ? String(c.issuedAt).split('T')[0] : '',
+        status: c.status === 'REVOKED' ? 'Revoked' : 'Issued',
+      }));
+      setIssuedCertificates(certs);
+
+      setTemplates(
+        (certRes.data.templates || []).map((t) => ({
+          id: t.id,
+          name: t.name,
+          description: t.description || '',
+          templateType: t.templateType || 'COMPLETION',
+          organizationName: orgName,
+          isActive: t.isActive !== false,
+          createdAt: t.createdAt ? String(t.createdAt).split('T')[0] : '',
+        }))
+      );
     }
-  } catch {
-    // ignore storage errors
-  }
-  return fallback;
-};
 
-export function useCertificateManagement(showToast, orgName = 'Apex Tech Academy') {
-  const [templates, setTemplates] = useState(() =>
-    loadFromStorage(CERT_STORAGE_KEYS.TEMPLATES, INITIAL_CERTIFICATE_TEMPLATES)
-  );
-  const [eligibleLearners, setEligibleLearners] = useState(() =>
-    loadFromStorage(CERT_STORAGE_KEYS.ELIGIBLE, INITIAL_ELIGIBLE_LEARNERS)
-  );
-  const [issuedCertificates, setIssuedCertificates] = useState(() =>
-    loadFromStorage(CERT_STORAGE_KEYS.ISSUED, INITIAL_ISSUED_CERTIFICATES)
-  );
+    if (enrollRes.success && enrollRes.data?.enrollments) {
+      const issuedKeys = new Set(certs.map((c) => `${c.learnerId}:${c.courseId}`));
+      setEligibleLearners(
+        enrollRes.data.enrollments.map((e) => ({
+          id: e.id,
+          learnerId: e.userId,
+          learnerName: e.learnerName,
+          learnerEmail: e.learnerEmail,
+          courseId: e.courseId,
+          courseTitle: e.courseTitle,
+          progress: Number(e.progress || 0),
+          status: issuedKeys.has(`${e.userId}:${e.courseId}`) ? 'Issued' : 'Eligible',
+          templateId: '',
+        }))
+      );
+    }
+  }, [orgName]);
 
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CERT_STORAGE_KEYS.TEMPLATES, JSON.stringify(templates));
-      window.localStorage.setItem(CERT_STORAGE_KEYS.ELIGIBLE, JSON.stringify(eligibleLearners));
-      window.localStorage.setItem(CERT_STORAGE_KEYS.ISSUED, JSON.stringify(issuedCertificates));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [templates, eligibleLearners, issuedCertificates]);
+    loadData();
+  }, [loadData]);
 
-  const templateUsageMap = useMemo(() => {
-    const counts = {};
-    for (const c of issuedCertificates) {
-      if (c.templateId) counts[c.templateId] = (counts[c.templateId] || 0) + 1;
-    }
-    return counts;
-  }, [issuedCertificates]);
+  const templateUsageMap = useMemo(() => ({}), []);
 
   const kpis = useMemo(() => {
-    const issuedCount = issuedCertificates.filter((c) => c.status === 'Issued').length;
-    const revokedCount = issuedCertificates.filter((c) => c.status === 'Revoked').length;
-    const eligibleCount = eligibleLearners.filter((e) => e.status === 'Eligible').length;
-    const pendingCount = eligibleLearners.filter(
-      (e) => e.status === 'Eligible' || e.status === 'Pending Evaluation'
-    ).length;
-
+    const issued = issuedCertificates.filter((c) => c.status === 'Issued').length;
+    const revoked = issuedCertificates.filter((c) => c.status === 'Revoked').length;
+    const eligible = eligibleLearners.filter((e) => e.status === 'Eligible').length;
     return {
-      totalIssued: issuedCount,
-      eligibleLearners: eligibleCount,
-      pendingCertificates: pendingCount,
-      revokedCertificates: revokedCount,
-      totalRecords: issuedCertificates.length,
+      totalTemplates: templates.length,
+      activeTemplates: templates.filter((t) => t.isActive).length,
+      totalIssued: issued,
+      totalRevoked: revoked,
+      eligiblePending: eligible,
     };
-  }, [issuedCertificates, eligibleLearners]);
+  }, [templates, issuedCertificates, eligibleLearners]);
 
-  // --- Template Operations ---
   const createTemplate = useCallback(
-    (payload) => {
-      const next = {
-        ...payload,
-        id: `tpl-${Date.now()}`,
-        organizationName: payload.organizationName || orgName,
-        isActive: payload.isActive !== undefined ? payload.isActive : true,
-        createdAt: new Date().toISOString().split('T')[0],
-      };
-      setTemplates((prev) => [next, ...prev]);
-      if (showToast) showToast(`Template "${next.name}" created`);
-      return next;
+    async (payload) => {
+      const res = await organizationApi.createTemplate(payload);
+      if (!res.success) {
+        if (showToast) showToast(res.message || 'Failed to create template', 'error');
+        return null;
+      }
+      await loadData();
+      if (showToast) showToast(`Template "${payload.name}" created`);
+      return res.data;
     },
-    [orgName, showToast]
+    [loadData, showToast]
   );
 
   const updateTemplate = useCallback(
     (id, payload) => {
-      setTemplates((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, ...payload, id } : t))
-      );
+      setTemplates((prev) => prev.map((t) => (t.id === id ? { ...t, ...payload, id } : t)));
       if (showToast) showToast(`Template "${payload.name}" updated`);
     },
     [showToast]
   );
 
   const duplicateTemplate = useCallback(
-    (tpl) => {
-      const copy = {
-        ...tpl,
-        id: `tpl-${Date.now()}`,
-        name: `${tpl.name} (Copy)`,
-        createdAt: new Date().toISOString().split('T')[0],
-      };
-      setTemplates((prev) => [copy, ...prev]);
-      if (showToast) showToast(`Duplicated "${tpl.name}"`);
-      return copy;
-    },
-    [showToast]
+    (tpl) => createTemplate({ ...tpl, name: `${tpl.name} (Copy)` }),
+    [createTemplate]
   );
 
   const toggleTemplateActive = useCallback(
     (tpl) => {
-      setTemplates((prev) =>
-        prev.map((t) => (t.id === tpl.id ? { ...t, isActive: !t.isActive } : t))
-      );
-      if (showToast) {
-        showToast(
-          `Template "${tpl.name}" ${tpl.isActive ? 'deactivated' : 'activated'}`,
-          'info'
-        );
-      }
+      setTemplates((prev) => prev.map((t) => (t.id === tpl.id ? { ...t, isActive: !t.isActive } : t)));
     },
-    [showToast]
+    []
   );
 
   const deleteTemplate = useCallback(
-    (tpl) => {
-      const usedCount = templateUsageMap[tpl.id] || 0;
-      if (usedCount > 0) {
-        if (showToast) {
-          showToast(
-            `Cannot delete "${tpl.name}" because ${usedCount} issued certificate(s) reference it.`,
-            'error'
-          );
-        }
+    async (tpl) => {
+      const res = await organizationApi.deleteTemplate(tpl.id);
+      if (!res.success) {
+        if (showToast) showToast(res.message || 'Failed to delete template', 'error');
         return false;
       }
-      setTemplates((prev) => prev.filter((t) => t.id !== tpl.id));
-      if (showToast) showToast(`Deleted unused template "${tpl.name}"`, 'info');
+      await loadData();
+      if (showToast) showToast(`Deleted template "${tpl.name}"`, 'info');
       return true;
     },
-    [templateUsageMap, showToast]
+    [loadData, showToast]
   );
 
-  // --- Eligibility & Simulated Issuance ---
   const assignCandidateTemplate = useCallback((eligibleId, templateId) => {
-    setEligibleLearners((prev) =>
-      prev.map((row) => (row.id === eligibleId ? { ...row, templateId } : row))
-    );
+    setEligibleLearners((prev) => prev.map((row) => (row.id === eligibleId ? { ...row, templateId } : row)));
   }, []);
 
   const issueCertificate = useCallback(
-    (candidate, template) => {
-      const existingActive = issuedCertificates.find(
-        (c) =>
-          c.learnerId === candidate.learnerId &&
-          c.courseCode === candidate.courseCode &&
-          c.status === 'Issued'
-      );
-      if (existingActive) {
-        if (showToast) {
-          showToast(
-            `${candidate.learnerName} already holds active certificate ${existingActive.certificateId} for ${candidate.courseCode}.`,
-            'error'
-          );
-        }
+    async (candidate) => {
+      const res = await organizationApi.issueCertificate({
+        userId: candidate.learnerId || candidate.userId,
+        courseId: candidate.courseId,
+      });
+      if (!res.success) {
+        if (showToast) showToast(res.message || 'Failed to issue certificate', 'error');
         return null;
       }
-
-      const tpl = template || templates.find((t) => t.id === candidate.templateId) || templates[0];
-      const prefix = tpl?.idPrefix || 'CRT-AT';
-      const suffix = String(Math.floor(1000 + (Date.now() % 9000)));
-      const newCertId = `${prefix}-${new Date().getFullYear()}-${suffix}`;
-      const todayIso = new Date().toISOString().split('T')[0];
-
-      const newRecord = {
-        id: `cert-${Date.now()}`,
-        certificateId: newCertId,
-        learnerDbId: candidate.learnerDbId,
-        learnerName: candidate.learnerName,
-        learnerId: candidate.learnerId,
-        courseCode: candidate.courseCode,
-        courseTitle: candidate.courseTitle,
-        batchName: candidate.batchName,
-        instructorName: candidate.instructorName || tpl?.instructorName || 'Faculty Instructor',
-        organizationName: tpl?.organizationName || orgName,
-        completionDate: candidate.completionDate || todayIso,
-        issueDate: todayIso,
-        finalScore: candidate.finalScore,
-        templateId: tpl?.id || '',
-        templateName: tpl?.name || 'Standard Certificate',
-        certificateTitle: tpl?.certificateTitle || 'Certificate of Completion',
-        signatoryName: tpl?.signatoryName || 'Dr. Vikram Sethi',
-        signatoryDesignation: tpl?.signatoryDesignation || 'Dean of Engineering',
-        backgroundId: tpl?.backgroundId || 'cobalt-executive',
-        typography: tpl?.typography || 'Classic Serif',
-        layout: tpl?.layout || 'Classic Centered',
-        logoPreset: tpl?.logoPreset || 'crest',
-        logoUrl: tpl?.logoUrl || '',
-        status: 'Issued',
-        isSimulatedDemo: true,
-      };
-
-      setIssuedCertificates((prev) => [newRecord, ...prev]);
-      setEligibleLearners((prev) =>
-        prev.map((row) =>
-          row.id === candidate.id
-            ? {
-                ...row,
-                status: 'Issued',
-                templateId: newRecord.templateId,
-                ruleNote: `Issued ${newCertId} (frontend demo)`,
-              }
-            : row
-        )
-      );
-
-      if (showToast) {
-        showToast(`Issued demo certificate ${newCertId} to ${candidate.learnerName}`);
-      }
-      return newRecord;
+      await loadData();
+      if (showToast) showToast(`Certificate issued to ${candidate.learnerName}`);
+      return res.data;
     },
-    [issuedCertificates, templates, orgName, showToast]
+    [loadData, showToast]
   );
 
   const revokeCertificate = useCallback(
-    (cert, reason = 'Administrative revocation (frontend demonstration)') => {
-      const todayIso = new Date().toISOString().split('T')[0];
-      setIssuedCertificates((prev) =>
-        prev.map((c) =>
-          c.id === cert.id
-            ? { ...c, status: 'Revoked', revokedAt: todayIso, revokeReason: reason }
-            : c
-        )
-      );
-      if (showToast) {
-        showToast(`Certificate ${cert.certificateId} has been revoked`, 'info');
+    async (cert) => {
+      const res = await organizationApi.revokeCertificate(cert.id);
+      if (!res.success) {
+        if (showToast) showToast(res.message || 'Failed to revoke certificate', 'error');
+        return;
       }
+      await loadData();
+      if (showToast) showToast(`Certificate ${cert.certificateId} revoked`, 'info');
     },
-    [showToast]
+    [loadData, showToast]
   );
 
   const verifyCertificateById = useCallback(
@@ -245,7 +166,9 @@ export function useCertificateManagement(showToast, orgName = 'Apex Tech Academy
       const normalized = String(queryId || '').trim().toUpperCase();
       if (!normalized) return { state: 'EMPTY', record: null };
       const match = issuedCertificates.find(
-        (c) => String(c.certificateId || '').toUpperCase() === normalized
+        (c) =>
+          String(c.certificateId || '').toUpperCase() === normalized ||
+          String(c.verificationCode || '').toUpperCase() === normalized
       );
       if (!match) return { state: 'NOT_FOUND', record: null, searchedId: queryId.trim() };
       if (match.status === 'Revoked') {
