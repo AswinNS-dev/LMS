@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { pool, getDbMode } from './db.js';
+import { migrationPool, getDbMode } from './db.js';
 import { logger } from '../utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -20,7 +20,19 @@ const SCHEMA_FILES = [
   'schema/006_instructor_teaching_operations.sql',
   'schema/007_organization_module_extensions.sql',
   'schema/008_platform_admin_module.sql',
+  'schema/009_instructor_messaging.sql',
   'schema/010_learner_experience.sql',
+
+  // Design-aligned Supabase migrations (modules 01-09).
+  'supabase/migrations/00_extensions.sql',
+  'supabase/migrations/10_design_alignment.sql',
+  'supabase/migrations/11_design_alignment_ai_billing_ops.sql',
+  'supabase/migrations/12_app_enum_alignment.sql',
+  'supabase/migrations/20_compat_views.sql',
+  'supabase/migrations/30_indexes.sql',
+  'supabase/migrations/40_triggers.sql',
+  'supabase/migrations/50_rls.sql',
+  'supabase/migrations/90_seed_reference.sql',
 ];
 
 // Demo seeds are development fixtures. They use fixed IDs and ON CONFLICT
@@ -54,6 +66,23 @@ const REQUIRED_TABLES = [
   'quiz_attempts',
   'quiz_responses',
   'quiz_evaluations',
+  'conversations',
+  'messages',
+
+  // Design-aligned tables (modules 01-09).
+  'organization_memberships',
+  'organization_settings',
+  'roles',
+  'permissions',
+  'course_versions',
+  'learning_materials',
+  'question_options',
+  'assessment_results',
+  'certificate_templates',
+  'plan_features',
+  'feature_flags',
+  'background_jobs',
+  'system_logs',
 ];
 
 const LOCK_KEY = 'tetravate_lms_schema_bootstrap';
@@ -144,7 +173,7 @@ export async function bootstrapDatabase() {
     return;
   }
 
-  const client = await pool.connect();
+  const client = await migrationPool.connect();
   let locked = false;
 
   try {

@@ -8,6 +8,12 @@
     "dev:frontend": "npm --prefix frontend run dev",
     "dev:backend": "npm --prefix backend run dev",
     "build:frontend": "npm --prefix frontend run build",
-    "start:backend": "npm --prefix backend run start"
+    "start:backend": "npm --prefix backend run start",
+    "db:plan": "node database/supabase/apply.mjs --dry-run",
+    "db:migrate": "node database/supabase/apply.mjs",
+    "db:seed": "node database/supabase/apply.mjs --seed",
+    "db:data": "node database/supabase/migrate-data.mjs",
+    "db:reset": "node database/supabase/reset.mjs --yes",
+    "db:verify": "node database/supabase/verify.mjs"
   }
 }
