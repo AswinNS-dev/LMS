@@ -20,8 +20,13 @@ import { CertificateVerifyModal } from '../components/certificates/CertificateVe
 
 export const CertificateManagement = ({ data }) => {
   const navigate = useNavigate();
-  const orgName = data?.orgSettings?.name || 'Apex Tech Academy';
-  const certState = useCertificateManagement(data?.showToast, orgName);
+  const orgName = data?.orgSettings?.name || 'Organization';
+  const certState = useCertificateManagement({
+    orgName,
+    showToast: data?.showToast,
+    courses: data?.courses,
+    batches: data?.batches,
+  });
 
   const [activeTab, setActiveTab] = useState('overview');
   const [isEditorOpen, setIsEditorOpen] = useState(false);

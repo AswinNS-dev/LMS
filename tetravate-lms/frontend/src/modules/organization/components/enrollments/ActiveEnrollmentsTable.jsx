@@ -39,22 +39,22 @@ export const ActiveEnrollmentsTable = ({
               <tr key={ae.id}>
                 <td>
                   <p className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-                    {ae.target}
+                    {ae.target || ae.learnerName || 'Learner'}
                   </p>
                   <span className="text-[11.5px]" style={{ color: 'var(--color-text-muted)' }}>
-                    {ae.email || 'learner@apextech.edu'}
+                    {ae.email || ae.learnerEmail || '—'}
                   </span>
                 </td>
                 <td>
                   <span className="font-medium" style={{ color: 'var(--color-text-primary)' }}>
-                    {ae.course}
+                    {ae.course || ae.courseTitle || 'Assigned Course'}
                   </span>
                   <span className="text-[11px] block mt-0.5" style={{ color: 'var(--color-text-muted)' }}>
                     Batch: {ae.batch || 'General Cohort'}
                   </span>
                 </td>
-                <td className="font-mono text-[12px]">{ae.enrolledOn}</td>
-                <td className="font-mono text-[12px] font-semibold">{ae.deadline}</td>
+                <td className="font-mono text-[12px] whitespace-nowrap">{ae.enrolledOn || ae.enrolledAt || '—'}</td>
+                <td className="font-mono text-[12px] font-semibold whitespace-nowrap">{ae.deadline || '—'}</td>
                 <td>
                   <div className="flex items-center gap-2">
                     <div

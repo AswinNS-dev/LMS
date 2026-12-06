@@ -872,8 +872,11 @@
 }
 
 .org-course-chip {
-  display: inline-flex;
-  align-items: center;
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;
   font-weight: 600;
@@ -1864,6 +1867,8 @@
 .flex { display: flex; }
 .inline-flex { display: inline-flex; }
 .flex-1 { flex: 1 1 0%; }
+.flex-wrap { flex-wrap: wrap; }
+.flex-nowrap { flex-wrap: nowrap; }
 .flex-col { flex-direction: column; }
 .flex-row { flex-direction: row; }
 .items-center { align-items: center; }
@@ -1935,6 +1940,8 @@
 .h-8 { height: 32px; }
 .w-10 { width: 40px; }
 .h-10 { height: 40px; }
+.w-11 { width: 44px; }
+.h-11 { height: 44px; }
 .w-12 { width: 48px; }
 .h-12 { height: 48px; }
 .w-16 { width: 64px; }

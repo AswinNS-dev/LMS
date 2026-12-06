@@ -126,7 +126,7 @@ export const InstructorCard = ({
       </div>
 
       {/* SECTION C: Assigned Courses */}
-      <div>
+      <div className="min-w-0">
         <div className="flex items-center justify-between mb-1.5">
           <span className="text-[11px] font-bold uppercase tracking-wider" style={{ color: 'var(--color-text-muted)' }}>
             Assigned Courses ({courses.length})
@@ -143,7 +143,7 @@ export const InstructorCard = ({
           )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5 min-h-[30px]">
+        <div className="flex flex-wrap items-center gap-1.5 min-w-0" style={{ minHeight: '30px' }}>
           {courses.length === 0 ? (
             <span className="text-[12px] italic" style={{ color: 'var(--color-text-muted)' }}>
               No courses assigned yet

@@ -18,6 +18,31 @@ const ROLE_FROM_LABEL = {
   LEARNER: 'LEARNER',
 };
 
+function formatEnrollmentDate(raw) {
+  if (!raw) return '—';
+  const iso = String(raw).split('T')[0];
+  const parts = iso.split('-').map(Number);
+  const dt =
+    parts.length === 3 && !parts.some(Number.isNaN)
+      ? new Date(parts[0], parts[1] - 1, parts[2])
+      : new Date(raw);
+  if (Number.isNaN(dt.getTime())) return String(raw);
+  return dt.toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' });
+}
+
+function resolveEnrollmentDeadline(enrolledRaw, batch, course) {
+  if (batch?.endDate) {
+    return formatEnrollmentDate(batch.endDate);
+  }
+  const baseDate = enrolledRaw ? new Date(enrolledRaw) : new Date();
+  if (Number.isNaN(baseDate.getTime())) return '—';
+  const weeksMatch = String(course?.duration || '').match(/(\d+)\s*week/i);
+  const days = (weeksMatch ? Number(weeksMatch[1]) : 8) * 7;
+  const due = new Date(baseDate);
+  due.setDate(due.getDate() + days);
+  return formatEnrollmentDate(due.toISOString());
+}
+
 function splitName(fullName = '') {
   const parts = fullName.trim().split(/\s+/);
   const firstName = parts[0] || 'User';
@@ -242,35 +267,54 @@ export function useOrganizationData() {
     () =>
       enrollments
         .filter((e) => e.status === 'PENDING')
-        .map((e) => ({
-          id: e.id,
-          learnerId: e.userId,
-          learnerName: e.learnerName,
-          learnerEmail: e.learnerEmail,
-          courseId: e.courseId,
-          courseTitle: e.courseTitle,
-          requestedAt: e.enrolledAt ? String(e.enrolledAt).split('T')[0] : '',
-          status: 'Pending',
-        })),
-    [enrollments]
+        .map((e) => {
+          const matchingBatch = batches.find((b) => b.courseId === e.courseId);
+          return {
+            id: e.id,
+            learnerId: e.userId,
+            learner: e.learnerName,
+            learnerName: e.learnerName,
+            email: e.learnerEmail,
+            learnerEmail: e.learnerEmail,
+            courseId: e.courseId,
+            course: e.courseTitle,
+            courseTitle: e.courseTitle,
+            batch: matchingBatch?.name || 'General Cohort',
+            date: formatEnrollmentDate(e.enrolledAt),
+            requestedAt: e.enrolledAt ? String(e.enrolledAt).split('T')[0] : '',
+            status: 'Pending',
+          };
+        }),
+    [enrollments, batches]
   );
 
   const activeEnrollments = useMemo(
     () =>
       enrollments
         .filter((e) => e.status !== 'PENDING' && e.status !== 'REMOVED')
-        .map((e) => ({
-          id: e.id,
-          learnerId: e.userId,
-          learnerName: e.learnerName,
-          learnerEmail: e.learnerEmail,
-          courseId: e.courseId,
-          courseTitle: e.courseTitle,
-          progress: Number(e.progress || 0),
-          enrolledAt: e.enrolledAt ? String(e.enrolledAt).split('T')[0] : '',
-          status: e.status === 'COMPLETED' ? 'Completed' : 'Active',
-        })),
-    [enrollments]
+        .map((e) => {
+          const matchingBatch = batches.find((b) => b.courseId === e.courseId);
+          const matchingCourse = courses.find((c) => c.id === e.courseId);
+          const enrolledIso = e.enrolledAt ? String(e.enrolledAt).split('T')[0] : '';
+          return {
+            id: e.id,
+            learnerId: e.userId,
+            target: e.learnerName,
+            learnerName: e.learnerName,
+            email: e.learnerEmail,
+            learnerEmail: e.learnerEmail,
+            courseId: e.courseId,
+            course: e.courseTitle,
+            courseTitle: e.courseTitle,
+            batch: matchingBatch?.name || 'General Cohort',
+            progress: Number(e.progress || 0),
+            enrolledAt: enrolledIso,
+            enrolledOn: formatEnrollmentDate(e.enrolledAt),
+            deadline: resolveEnrollmentDeadline(e.enrolledAt, matchingBatch, matchingCourse),
+            status: e.status === 'COMPLETED' ? 'Completed' : 'Active',
+          };
+        }),
+    [enrollments, batches, courses]
   );
 
   // --- USER MUTATIONS ---
