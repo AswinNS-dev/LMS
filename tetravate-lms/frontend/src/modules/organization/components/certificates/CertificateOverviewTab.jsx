@@ -26,11 +26,13 @@ export const CertificateOverviewTab = ({
   const [quickVerifyRes, setQuickVerifyRes] = useState(null);
 
   const activeTemplates = templates.filter((t) => t.isActive).length;
-  const totalDistribution =
-    kpis.totalIssued + kpis.eligibleLearners + kpis.revokedCertificates || 1;
-  const issuedPct = Math.round((kpis.totalIssued / totalDistribution) * 100);
-  const eligiblePct = Math.round((kpis.eligibleLearners / totalDistribution) * 100);
-  const revokedPct = Math.max(0, 100 - issuedPct - eligiblePct);
+  const issuedTotal = Number(kpis.totalIssued || 0);
+  const eligibleTotal = Number(kpis.eligibleLearners || 0);
+  const revokedTotal = Number(kpis.revokedCertificates || 0);
+  const rawSum = issuedTotal + eligibleTotal + revokedTotal;
+  const issuedPct = rawSum > 0 ? Math.round((issuedTotal / rawSum) * 100) : 0;
+  const eligiblePct = rawSum > 0 ? Math.round((eligibleTotal / rawSum) * 100) : 0;
+  const revokedPct = rawSum > 0 ? Math.max(0, 100 - issuedPct - eligiblePct) : 0;
 
   const recentIssued = issuedCertificates.slice(0, 4);
   const readyLearners = eligibleLearners.filter((e) => e.status === 'Eligible').slice(0, 4);
@@ -273,24 +275,30 @@ export const CertificateOverviewTab = ({
             </button>
           </div>
           <div className="space-y-2.5 flex-1">
-            {recentIssued.map((cert) => (
-              <button
-                key={cert.id}
-                type="button"
-                onClick={() => onViewCertificate(cert)}
-                className="cert-overview-row"
-              >
-                <div className="min-w-0 text-left">
-                  <div className="font-semibold text-[13px] truncate" style={{ color: 'var(--color-text-primary)' }}>
-                    {cert.learnerName}
+            {recentIssued.length === 0 ? (
+              <p className="text-[12.5px] py-4" style={{ color: 'var(--color-text-muted)' }}>
+                No certificates issued yet. Select an eligible learner to issue a credential.
+              </p>
+            ) : (
+              recentIssued.map((cert) => (
+                <button
+                  key={cert.id}
+                  type="button"
+                  onClick={() => onViewCertificate(cert)}
+                  className="cert-overview-row"
+                >
+                  <div className="min-w-0 text-left">
+                    <div className="font-semibold text-[13px] truncate" style={{ color: 'var(--color-text-primary)' }}>
+                      {cert.learnerName}
+                    </div>
+                    <div className="text-[11.5px] font-mono truncate" style={{ color: 'var(--color-text-muted)' }}>
+                      {cert.certificateId} • {cert.courseCode || cert.courseTitle}
+                    </div>
                   </div>
-                  <div className="text-[11.5px] font-mono truncate" style={{ color: 'var(--color-text-muted)' }}>
-                    {cert.certificateId} • {cert.courseCode}
-                  </div>
-                </div>
-                <StatusBadge status={cert.status} size="sm" />
-              </button>
-            ))}
+                  <StatusBadge status={cert.status} size="sm" />
+                </button>
+              ))
+            )}
           </div>
         </div>
 
@@ -323,7 +331,7 @@ export const CertificateOverviewTab = ({
                       {cand.learnerName}
                     </div>
                     <div className="text-[11.5px] truncate" style={{ color: 'var(--color-text-muted)' }}>
-                      {cand.courseCode} • Score {cand.finalScore}%
+                      {cand.courseCode || cand.courseTitle} • Score {cand.finalScore ?? cand.progress ?? 0}%
                     </div>
                   </div>
                   <button
@@ -368,7 +376,7 @@ export const CertificateOverviewTab = ({
                     {tpl.name}
                   </div>
                   <div className="text-[11.5px] truncate" style={{ color: 'var(--color-text-muted)' }}>
-                    {tpl.layout} • {tpl.typography}
+                    {tpl.layout || 'Classic Centered'} • {tpl.typography || 'Classic Serif'}
                   </div>
                 </div>
                 <StatusBadge status={tpl.isActive ? 'Active' : 'Inactive'} size="sm" />
