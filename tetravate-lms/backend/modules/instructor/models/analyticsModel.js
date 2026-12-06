@@ -50,6 +50,22 @@ export const analyticsModel = {
         INNER JOIN owned_courses oc ON a.course_id = oc.id
         WHERE a.organization_id = $2 AND a.status <> 'ARCHIVED'
       ),
+      asg_rate AS (
+        SELECT
+          COUNT(DISTINCT s.id) AS active_subs,
+          COALESCE(SUM(ce.enr_cnt), 0) AS expected_subs
+        FROM assignments a
+        INNER JOIN owned_courses oc ON a.course_id = oc.id
+        LEFT JOIN (
+          SELECT course_id, COUNT(*)::int AS enr_cnt
+          FROM enrollments
+          WHERE organization_id = $2 AND status = 'ACTIVE'
+          GROUP BY course_id
+        ) ce ON ce.course_id = a.course_id
+        LEFT JOIN assignment_submissions s
+          ON s.assignment_id = a.id AND s.organization_id = $2 ${subDateFilter}
+        WHERE a.organization_id = $2 AND a.status = 'PUBLISHED'
+      ),
       sub_agg AS (
         SELECT
           COUNT(*) AS total_submissions,
@@ -96,6 +112,7 @@ export const analyticsModel = {
         (SELECT completion_rate FROM enr_agg) AS "completionRate",
         (SELECT avg_progress FROM enr_agg) AS "averageProgress",
         (SELECT total_assignments FROM asg_agg) AS "totalAssignments",
+        (SELECT CASE WHEN expected_subs > 0 THEN LEAST(100, ROUND((active_subs::numeric / expected_subs) * 100, 2)) ELSE NULL END FROM asg_rate) AS "assignmentSubmissionRate",
         (SELECT total_submissions FROM sub_agg) AS "totalSubmissions",
         (SELECT pending_evals FROM sub_agg) AS "pendingEvaluations",
         (SELECT graded_submissions FROM sub_agg) AS "gradedSubmissions",
@@ -117,6 +134,7 @@ export const analyticsModel = {
       completionRate: r.completionRate !== null ? Number(r.completionRate) : null,
       averageProgress: r.averageProgress !== null ? Number(r.averageProgress) : null,
       totalAssignments: parseInt(r.totalAssignments, 10) || 0,
+      assignmentSubmissionRate: r.assignmentSubmissionRate !== null ? Number(r.assignmentSubmissionRate) : null,
       totalSubmissions: parseInt(r.totalSubmissions, 10) || 0,
       pendingEvaluations: parseInt(r.pendingEvaluations, 10) || 0,
       gradedSubmissions: parseInt(r.gradedSubmissions, 10) || 0,
@@ -222,6 +240,7 @@ export const analyticsModel = {
       asg AS (
         SELECT
           a.course_id,
+          COUNT(DISTINCT a.id) FILTER (WHERE a.status = 'PUBLISHED') AS published_assignments,
           COUNT(DISTINCT s.id) AS submission_count,
           ROUND(AVG(CASE WHEN a.max_marks > 0 AND ev.marks_awarded IS NOT NULL THEN (ev.marks_awarded / a.max_marks) * 100 ELSE NULL END), 2) AS avg_score
         FROM assignments a
@@ -256,7 +275,13 @@ export const analyticsModel = {
         COALESCE(enr.enrolled_count, 0) AS "enrolledLearners",
         enr.completion_pct AS "completionPercentage",
         enr.avg_progress AS "averageProgress",
+        COALESCE(asg.published_assignments, 0) AS "publishedAssignments",
         COALESCE(asg.submission_count, 0) AS "assignmentSubmissions",
+        CASE
+          WHEN COALESCE(enr.enrolled_count, 0) > 0 AND COALESCE(asg.published_assignments, 0) > 0
+          THEN LEAST(100, ROUND((COALESCE(asg.submission_count, 0)::numeric / (enr.enrolled_count * asg.published_assignments)) * 100, 2))
+          ELSE NULL
+        END AS "assignmentSubmissionRate",
         asg.avg_score AS "averageAssignmentScore",
         COALESCE(qz.attempt_count, 0) AS "quizAttempts",
         qz.avg_score AS "averageQuizScore",
@@ -277,6 +302,7 @@ export const analyticsModel = {
       completionPercentage: r.completionPercentage !== null ? Number(r.completionPercentage) : null,
       averageProgress: r.averageProgress !== null ? Number(r.averageProgress) : null,
       assignmentSubmissions: parseInt(r.assignmentSubmissions, 10) || 0,
+      assignmentSubmissionRate: r.assignmentSubmissionRate !== null ? Number(r.assignmentSubmissionRate) : null,
       averageAssignmentScore: r.averageAssignmentScore !== null ? Number(r.averageAssignmentScore) : null,
       quizAttempts: parseInt(r.quizAttempts, 10) || 0,
       averageQuizScore: r.averageQuizScore !== null ? Number(r.averageQuizScore) : null,
@@ -641,12 +667,16 @@ export const analyticsModel = {
     };
   },
 
-  async getAttendanceByCourse(instructorId, organizationId, { courseId, startDate, endDate } = {}) {
+  async getAttendanceByCourse(instructorId, organizationId, { courseId, startDate, endDate, search } = {}) {
     const params = [instructorId, organizationId];
-    let courseFilter = '';
+    const conditions = ['c.instructor_id = $1', 'c.organization_id = $2'];
     if (courseId && courseId !== 'ALL') {
       params.push(courseId);
-      courseFilter = `AND c.id = $${params.length}`;
+      conditions.push(`c.id = $${params.length}`);
+    }
+    if (search && search.trim()) {
+      params.push(`%${search.trim()}%`);
+      conditions.push(`c.title ILIKE $${params.length}`);
     }
     const clsDateFilter = buildDateRangeClause('cs.start_time', startDate, endDate, params);
 
@@ -667,7 +697,7 @@ export const analyticsModel = {
         ON cs.course_id = c.id AND cs.organization_id = $2 ${clsDateFilter}
       LEFT JOIN attendance_records ar
         ON ar.class_session_id = cs.id AND ar.organization_id = $2 AND cs.status <> 'CANCELLED'
-      WHERE c.instructor_id = $1 AND c.organization_id = $2 ${courseFilter}
+      WHERE ${conditions.join(' AND ')}
       GROUP BY c.id
       ORDER BY c.title ASC
     `;

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useTheme } from '../../hooks/useTheme';
@@ -199,9 +199,13 @@ export function InstructorLayout() {
     }
   });
   const [mobileOpen, setMobileOpen] = useState(false);
+  const mainRef = useRef(null);
 
   useEffect(() => {
     setMobileOpen(false);
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
   }, [location.pathname, location.search]);
 
   const handleToggleCollapse = () => {
@@ -233,7 +237,7 @@ export function InstructorLayout() {
         onLogout={handleLogout}
       />
 
-      <div className="inst-main">
+      <div className="inst-main" ref={mainRef}>
         <InstructorHeader
           title={title}
           breadcrumbs={breadcrumbs}

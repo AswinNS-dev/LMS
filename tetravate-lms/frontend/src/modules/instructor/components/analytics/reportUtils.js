@@ -1,3 +1,71 @@
+export const DATE_PRESETS = [
+  { value: 'all', label: 'All Time' },
+  { value: '7d', label: 'Last 7 Days' },
+  { value: '30d', label: 'Last 30 Days' },
+  { value: '90d', label: 'Last 90 Days' },
+  { value: 'month', label: 'This Month' },
+  { value: 'year', label: 'This Year' },
+  { value: 'custom', label: 'Custom Range' },
+];
+
+const toIsoDate = (d) => {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+export function resolveDatePreset(preset) {
+  const now = new Date();
+  const today = toIsoDate(now);
+  if (preset === '7d') {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 6);
+    return { startDate: toIsoDate(start), endDate: today };
+  }
+  if (preset === '30d') {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 29);
+    return { startDate: toIsoDate(start), endDate: today };
+  }
+  if (preset === '90d') {
+    const start = new Date(now);
+    start.setDate(start.getDate() - 89);
+    return { startDate: toIsoDate(start), endDate: today };
+  }
+  if (preset === 'month') {
+    const start = new Date(now.getFullYear(), now.getMonth(), 1);
+    return { startDate: toIsoDate(start), endDate: today };
+  }
+  if (preset === 'year') {
+    const start = new Date(now.getFullYear(), 0, 1);
+    return { startDate: toIsoDate(start), endDate: today };
+  }
+  return { startDate: '', endDate: '' };
+}
+
+export function formatPeriodSummary(startDate, endDate) {
+  const fmt = (iso) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    });
+  };
+  if (startDate && endDate) return `${fmt(startDate)} – ${fmt(endDate)}`;
+  if (startDate) return `From ${fmt(startDate)}`;
+  if (endDate) return `Through ${fmt(endDate)}`;
+  return 'All Time';
+}
+
+export function formatColumnLabel(key) {
+  return String(key || '')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .replace(/_/g, ' ')
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
 export function escapeCsvCell(value) {
   if (value === null || value === undefined) return '';
   const raw = String(value);

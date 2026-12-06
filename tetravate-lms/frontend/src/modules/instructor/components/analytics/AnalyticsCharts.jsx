@@ -16,6 +16,8 @@ function EmptyChart({ message }) {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
+        textAlign: 'center',
+        padding: '1rem',
         color: 'var(--color-text-muted)',
         fontSize: 13,
         border: '1px dashed var(--color-border)',
@@ -35,35 +37,49 @@ export function TrendLineChart({
   emptyMessage,
 }) {
   const [hoverIdx, setHoverIdx] = useState(null);
+  const [hiddenKeys, setHiddenKeys] = useState({});
 
   if (!data || data.length === 0) {
     return <EmptyChart message={emptyMessage} />;
   }
 
-  const width = 620;
-  const padL = 42;
-  const padR = 16;
-  const padT = 16;
-  const padB = 34;
+  const visibleSeries = series.filter((s) => !hiddenKeys[s.key]);
+  const activeSeries = visibleSeries.length > 0 ? visibleSeries : series;
+
+  const toggleSeries = (key) => {
+    setHiddenKeys((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      const remaining = series.filter((s) => !next[s.key]);
+      if (remaining.length === 0) return prev; // Keep at least 1 series visible
+      return next;
+    });
+  };
+
+  const width = 560;
+  const padL = 38;
+  const padR = 14;
+  const padT = 14;
+  const padB = 32;
   const innerW = width - padL - padR;
   const innerH = height - padT - padB;
 
-  const allVals = data.flatMap((d) => series.map((s) => Number(d[s.key]) || 0));
+  const allVals = data.flatMap((d) => activeSeries.map((s) => Number(d[s.key]) || 0));
   const maxVal = Math.max(4, ...allVals);
   const yTicks = [0, Math.round(maxVal / 2), maxVal];
 
   const getX = (i) =>
     data.length === 1 ? padL + innerW / 2 : padL + (i / (data.length - 1)) * innerW;
   const getY = (val) => padT + innerH - ((Number(val) || 0) / maxVal) * innerH;
+  const baseY = padT + innerH;
 
   return (
     <div>
       <div style={{ width: '100%', overflowX: 'auto' }}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: '100%', minWidth: 320, height: 'auto', display: 'block' }}
+          style={{ width: '100%', minWidth: 280, height: 'auto', display: 'block' }}
           role="img"
-          aria-label="Activity trend line chart"
+          aria-label="Activity trend chart"
         >
           {yTicks.map((t) => {
             const y = getY(t);
@@ -90,14 +106,25 @@ export function TrendLineChart({
             );
           })}
 
-          {series.map((s) => {
+          {activeSeries.map((s, sIdx) => {
             const pts = data.map((d, i) => `${getX(i)},${getY(d[s.key])}`).join(' ');
+            const areaPts =
+              data.length > 1
+                ? `${getX(0)},${baseY} ${pts} ${getX(data.length - 1)},${baseY}`
+                : null;
             return (
               <g key={s.key}>
+                {sIdx === 0 && areaPts && (
+                  <polygon
+                    points={areaPts}
+                    fill={s.color || CHART_COLORS.primary}
+                    fillOpacity="0.1"
+                  />
+                )}
                 <polyline
                   fill="none"
                   stroke={s.color || CHART_COLORS.primary}
-                  strokeWidth="2.4"
+                  strokeWidth="2.3"
                   strokeLinejoin="round"
                   strokeLinecap="round"
                   points={pts}
@@ -107,7 +134,7 @@ export function TrendLineChart({
                     key={`${s.key}-${i}`}
                     cx={getX(i)}
                     cy={getY(d[s.key])}
-                    r={hoverIdx === i ? 5 : 3.5}
+                    r={hoverIdx === i ? 5 : 3.4}
                     fill={s.color || CHART_COLORS.primary}
                     style={{ cursor: 'pointer' }}
                     onMouseEnter={() => setHoverIdx(i)}
@@ -119,7 +146,7 @@ export function TrendLineChart({
           })}
 
           {data.map((d, i) => {
-            if (data.length > 8 && i % 2 !== 0 && i !== data.length - 1) return null;
+            if (data.length > 7 && i % 2 !== 0 && i !== data.length - 1) return null;
             return (
               <text
                 key={`x-${i}`}
@@ -142,31 +169,58 @@ export function TrendLineChart({
           justifyContent: 'space-between',
           alignItems: 'center',
           flexWrap: 'wrap',
-          gap: 10,
+          gap: 8,
           marginTop: 8,
           fontSize: 12,
         }}
       >
-        <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
-          {series.map((s) => (
-            <span key={s.key} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <span
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+          {series.map((s) => {
+            const isHidden = Boolean(hiddenKeys[s.key]);
+            return (
+              <button
+                key={s.key}
+                type="button"
+                aria-pressed={!isHidden}
+                onClick={() => toggleSeries(s.key)}
                 style={{
-                  width: 10,
-                  height: 10,
-                  borderRadius: 999,
-                  backgroundColor: s.color || CHART_COLORS.primary,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  background: 'transparent',
+                  border: 'none',
+                  padding: '2px 4px',
+                  borderRadius: 6,
+                  cursor: 'pointer',
+                  opacity: isHidden ? 0.45 : 1,
+                  font: 'inherit',
                 }}
-              />
-              <span style={{ color: 'var(--color-text-body)' }}>{s.label}</span>
-            </span>
-          ))}
+              >
+                <span
+                  style={{
+                    width: 9,
+                    height: 9,
+                    borderRadius: 999,
+                    backgroundColor: s.color || CHART_COLORS.primary,
+                  }}
+                />
+                <span
+                  style={{
+                    color: 'var(--color-text-body)',
+                    textDecoration: isHidden ? 'line-through' : 'none',
+                  }}
+                >
+                  {s.label}
+                </span>
+              </button>
+            );
+          })}
         </div>
 
         {hoverIdx !== null && data[hoverIdx] && (
           <span style={{ color: 'var(--color-text-primary)', fontWeight: 600 }}>
             {data[hoverIdx][xKey]}:{' '}
-            {series.map((s) => `${s.label} ${data[hoverIdx][s.key] ?? 0}`).join(' · ')}
+            {activeSeries.map((s) => `${s.label} ${data[hoverIdx][s.key] ?? 0}`).join(' · ')}
           </span>
         )}
       </div>
@@ -179,6 +233,7 @@ export function ComparisonBarChart({
   valueSuffix = '%',
   maxValue = 100,
   emptyMessage,
+  onBarClick,
 }) {
   const [hoverIdx, setHoverIdx] = useState(null);
 
@@ -186,28 +241,41 @@ export function ComparisonBarChart({
     return <EmptyChart message={emptyMessage} />;
   }
 
-  const computedMax = Math.max(
-    maxValue || 1,
-    ...data.map((d) => Number(d.value) || 0)
-  );
+  const computedMax = Math.max(maxValue || 1, ...data.map((d) => Number(d.value) || 0));
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 11 }}>
       {data.map((item, idx) => {
         const val = item.value !== null && item.value !== undefined ? Number(item.value) : 0;
         const pct = Math.min(100, Math.max(0, (val / computedMax) * 100));
         const isHovered = hoverIdx === idx;
+        const clickable = typeof onBarClick === 'function';
         return (
           <div
-            key={item.label}
+            key={item.id || item.label}
             onMouseEnter={() => setHoverIdx(idx)}
             onMouseLeave={() => setHoverIdx(null)}
-            style={{ display: 'flex', flexDirection: 'column', gap: 4 }}
+            onClick={() => clickable && onBarClick(item)}
+            role={clickable ? 'button' : undefined}
+            tabIndex={clickable ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (clickable && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault();
+                onBarClick(item);
+              }
+            }}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 4,
+              cursor: clickable ? 'pointer' : 'default',
+            }}
           >
             <div
               style={{
                 display: 'flex',
                 justifyContent: 'space-between',
+                alignItems: 'baseline',
                 gap: 8,
                 fontSize: 12.5,
               }}
@@ -225,6 +293,7 @@ export function ComparisonBarChart({
                 {item.label}
               </span>
               <span style={{ fontWeight: 600, color: 'var(--color-text-body)', flexShrink: 0 }}>
+                {item.subtitle ? `${item.subtitle} · ` : ''}
                 {item.value !== null && item.value !== undefined
                   ? `${item.value}${valueSuffix}`
                   : '—'}
@@ -232,7 +301,7 @@ export function ComparisonBarChart({
             </div>
             <div
               style={{
-                height: 10,
+                height: 9,
                 borderRadius: 999,
                 backgroundColor: 'var(--color-bg-subtle)',
                 overflow: 'hidden',
@@ -245,8 +314,8 @@ export function ComparisonBarChart({
                   height: '100%',
                   borderRadius: 999,
                   backgroundColor: item.color || CHART_COLORS.primary,
-                  opacity: isHovered ? 0.85 : 1,
-                  transition: 'width 0.25s ease',
+                  opacity: isHovered ? 0.82 : 1,
+                  transition: 'width 0.25s ease, opacity 0.15s ease',
                 }}
               />
             </div>
@@ -262,25 +331,27 @@ export function DistributionDonutChart({
   centerLabel = 'Total',
   emptyMessage,
 }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
   const total = segments.reduce((sum, s) => sum + (Number(s.value) || 0), 0);
 
   if (total === 0) {
     return <EmptyChart message={emptyMessage} />;
   }
 
-  const size = 160;
-  const stroke = 22;
+  const size = 152;
+  const stroke = 20;
   const radius = (size - stroke) / 2;
   const circumference = 2 * Math.PI * radius;
 
   let cumulative = 0;
+  const hoveredSeg = hoverIdx !== null ? segments[hoverIdx] : null;
 
   return (
     <div
       style={{
         display: 'flex',
         alignItems: 'center',
-        gap: 20,
+        gap: 18,
         flexWrap: 'wrap',
       }}
     >
@@ -299,12 +370,13 @@ export function DistributionDonutChart({
           stroke="var(--color-border)"
           strokeWidth={stroke}
         />
-        {segments.map((seg) => {
+        {segments.map((seg, idx) => {
           const val = Number(seg.value) || 0;
           if (val <= 0) return null;
           const dash = (val / total) * circumference;
           const offset = -cumulative;
           cumulative += dash;
+          const isHovered = hoverIdx === idx;
           return (
             <circle
               key={seg.label}
@@ -313,10 +385,13 @@ export function DistributionDonutChart({
               r={radius}
               fill="none"
               stroke={seg.color || CHART_COLORS.primary}
-              strokeWidth={stroke}
+              strokeWidth={isHovered ? stroke + 3 : stroke}
               strokeDasharray={`${dash} ${circumference - dash}`}
               strokeDashoffset={offset}
               transform={`rotate(-90 ${size / 2} ${size / 2})`}
+              style={{ cursor: 'pointer', transition: 'stroke-width 0.15s ease' }}
+              onMouseEnter={() => setHoverIdx(idx)}
+              onMouseLeave={() => setHoverIdx(null)}
             />
           );
         })}
@@ -324,43 +399,46 @@ export function DistributionDonutChart({
           x="50%"
           y="48%"
           textAnchor="middle"
-          fontSize="20"
+          fontSize="19"
           fontWeight="700"
           fill="var(--color-text-primary)"
         >
-          {total}
+          {hoveredSeg ? hoveredSeg.value : total}
         </text>
         <text
           x="50%"
           y="63%"
           textAnchor="middle"
-          fontSize="11"
+          fontSize="10.5"
           fill="var(--color-text-muted)"
         >
-          {centerLabel}
+          {hoveredSeg ? `${Math.round(((Number(hoveredSeg.value) || 0) / total) * 100)}%` : centerLabel}
         </text>
       </svg>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, flex: 1, minWidth: 150 }}>
-        {segments.map((seg) => {
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 7, flex: 1, minWidth: 140 }}>
+        {segments.map((seg, idx) => {
           const val = Number(seg.value) || 0;
           const pct = Math.round((val / total) * 100);
           return (
             <div
               key={seg.label}
+              onMouseEnter={() => setHoverIdx(idx)}
+              onMouseLeave={() => setHoverIdx(null)}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'space-between',
                 gap: 8,
                 fontSize: 12.5,
+                fontWeight: hoverIdx === idx ? 600 : 400,
               }}
             >
               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
                 <span
                   style={{
-                    width: 10,
-                    height: 10,
+                    width: 9,
+                    height: 9,
                     borderRadius: 999,
                     backgroundColor: seg.color || CHART_COLORS.primary,
                   }}
