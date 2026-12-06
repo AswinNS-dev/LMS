@@ -21,7 +21,11 @@ export const config = {
   supabaseAnonKey: process.env.SUPABASE_ANON_KEY || '',
   supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   demoDbMode: parseInt(process.env.DEMO_DB_MODE || '1', 10),
-  jwtSecret: process.env.JWT_SECRET || 'tetravate-lms-dev-secret-change-in-production',
+  jwtSecret:
+    process.env.JWT_SECRET ||
+    (process.env.NODE_ENV === 'production' || process.env.VERCEL
+      ? ''
+      : 'tetravate-lms-dev-secret-change-in-production'),
   // Optional AI learning assistant (OpenAI-compatible chat completions API).
   // Leave AI_API_KEY empty to keep the assistant disabled; the learner UI
   // then shows an explicit unavailable state instead of generated answers.

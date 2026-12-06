@@ -2,7 +2,14 @@ import pg from 'pg';
 import { config } from './env.js';
 import { sslFor } from './ssl.js';
 import { logger } from '../utils/logger.js';
-import { getSqliteDb, sqliteQuery } from './sqliteDb.js';
+
+let sqliteModPromise = null;
+async function loadSqlite() {
+  if (!sqliteModPromise) {
+    sqliteModPromise = import('./sqliteDb.js');
+  }
+  return sqliteModPromise;
+}
 
 const { Pool } = pg;
 
@@ -42,6 +49,7 @@ migrationPool.on('error', (err) => {
 let activeDbMode = config.demoDbMode === 2 || !config.databaseUrl ? 'sqlite' : 'postgres';
 
 if (activeDbMode === 'sqlite') {
+  const { getSqliteDb } = await loadSqlite();
   getSqliteDb(config.demoDbMode);
 }
 
@@ -64,15 +72,17 @@ export function getDbMode() {
 
 export async function query(text, params = []) {
   if (activeDbMode === 'sqlite') {
+    const { sqliteQuery } = await loadSqlite();
     return sqliteQuery(text, params);
   }
 
   try {
     return await pool.query(text, params);
   } catch (err) {
-    if (isConnectionError(err)) {
+    if (isConnectionError(err) && !process.env.VERCEL) {
       logger.warn(`PostgreSQL/Supabase unreachable (${err.message}). Switching to SQLite3 Demo DB 1.`);
       activeDbMode = 'sqlite';
+      const { getSqliteDb, sqliteQuery } = await loadSqlite();
       getSqliteDb(1);
       return sqliteQuery(text, params);
     }
@@ -82,6 +92,7 @@ export async function query(text, params = []) {
 
 export async function withTransaction(callback) {
   if (activeDbMode === 'sqlite') {
+    const { getSqliteDb, sqliteQuery } = await loadSqlite();
     const sqlite = getSqliteDb(config.demoDbMode);
     sqlite.exec('BEGIN');
     try {
@@ -116,6 +127,7 @@ export async function withTransaction(callback) {
 export async function testConnection() {
   if (config.demoDbMode === 2) {
     activeDbMode = 'sqlite';
+    const { getSqliteDb } = await loadSqlite();
     getSqliteDb(2);
     return {
       connected: true,
@@ -126,7 +138,11 @@ export async function testConnection() {
   }
 
   if (!config.databaseUrl) {
+    if (process.env.VERCEL) {
+      throw new Error('DATABASE_URL environment variable is required in Vercel production.');
+    }
     activeDbMode = 'sqlite';
+    const { getSqliteDb } = await loadSqlite();
     getSqliteDb(1);
     return {
       connected: true,
