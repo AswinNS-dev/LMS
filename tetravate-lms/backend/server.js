@@ -11,13 +11,28 @@ import apiRoutes from './routes/index.js';
 const app = express();
 
 // Global Middleware
+const configuredOrigins = String(config.corsOrigin || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : []),
+  ...(process.env.VERCEL_PROJECT_PRODUCTION_URL
+    ? [`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`]
+    : []),
+  'http://localhost:5173',
+  'http://127.0.0.1:5173',
+]);
+
 app.use(
   cors({
-    origin: [
-      config.corsOrigin,
-      'http://localhost:5173',
-      'http://127.0.0.1:5173',
-    ],
+    origin: (origin, callback) => {
+      if (!origin || allowedOrigins.has(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false);
+    },
     credentials: true,
   })
 );
@@ -71,9 +86,20 @@ app.use((req, res) => {
 // Centralized Error Handling Middleware
 app.use(errorHandler);
 
-if (process.env.NODE_ENV !== 'test') {
+let bootstrapPromise = null;
+export async function ensureBootstrapped() {
+  if (!bootstrapPromise) {
+    bootstrapPromise = bootstrapDatabase().catch((err) => {
+      bootstrapPromise = null;
+      throw err;
+    });
+  }
+  return bootstrapPromise;
+}
+
+if (!process.env.VERCEL && process.env.NODE_ENV !== 'test') {
   try {
-    await bootstrapDatabase();
+    await ensureBootstrapped();
   } catch (err) {
     logger.error('Database bootstrap failed:', err.message);
     process.exit(1);
