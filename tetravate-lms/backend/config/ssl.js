@@ -33,10 +33,8 @@ export function getSslConfig() {
 
   const caPath = CA_CANDIDATES.find((candidate) => fs.existsSync(candidate));
   if (!caPath) {
-    throw new Error(
-      'Supabase CA certificate (prod-ca-2021.crt) not found. Looked in: ' +
-      CA_CANDIDATES.join(', ')
-    );
+    cached = { rejectUnauthorized: true };
+    return cached;
   }
 
   cached = {
