@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowUpDown,
+  Calendar,
   Download,
   FileSpreadsheet,
+  Filter,
   Printer,
   RefreshCw,
   Search,
@@ -26,8 +28,12 @@ import {
   TableRow,
 } from '../components/shared/ui';
 import {
+  DATE_PRESETS,
   exportRowsToCsv,
+  formatColumnLabel,
+  formatPeriodSummary,
   paginateRows,
+  resolveDatePreset,
   sortRows,
 } from '../components/analytics/reportUtils';
 
@@ -44,6 +50,7 @@ const PAGE_SIZE = 12;
 export function Reports() {
   const [reportType, setReportType] = useState('course-performance');
   const [courseId, setCourseId] = useState('ALL');
+  const [datePreset, setDatePreset] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -103,16 +110,27 @@ export function Reports() {
     loadReport();
   }, [loadReport]);
 
+  const handlePresetChange = (nextPreset) => {
+    setDatePreset(nextPreset);
+    if (nextPreset !== 'custom') {
+      const resolved = resolveDatePreset(nextPreset);
+      setStartDate(resolved.startDate);
+      setEndDate(resolved.endDate);
+    }
+    setPage(1);
+  };
+
   const headers = useMemo(() => (rows.length > 0 ? Object.keys(rows[0]) : []), [rows]);
   const sortedRows = useMemo(() => sortRows(rows, sortKey, sortDir), [rows, sortKey, sortDir]);
   const paged = useMemo(() => paginateRows(sortedRows, page, PAGE_SIZE), [sortedRows, page]);
 
   const hasActiveFilters = Boolean(
-    courseId !== 'ALL' || startDate || endDate || searchInput.trim()
+    courseId !== 'ALL' || datePreset !== 'all' || startDate || endDate || searchInput.trim()
   );
 
   const handleClearFilters = () => {
     setCourseId('ALL');
+    setDatePreset('all');
     setStartDate('');
     setEndDate('');
     setSearchInput('');
@@ -132,20 +150,42 @@ export function Reports() {
     setPage(1);
   };
 
+  const selectedCourseTitle =
+    courseId === 'ALL'
+      ? 'All Assigned Courses'
+      : courses.find((c) => c.id === courseId)?.title || 'Selected Course';
+
   return (
     <div className="inst-page">
       <Link to="/instructor/analytics" className="inst-back-link">
-        <ArrowLeft size={16} /> Back to Analytics
+        <ArrowLeft size={16} /> Back to Analytics & Reports
       </Link>
 
       <div className="inst-asg-page-header" style={{ marginTop: 10 }}>
         <div>
-          <h1 className="inst-asg-heading">Reports & Export</h1>
+          <h1 className="inst-asg-heading">Reports & Export Center</h1>
           <p className="inst-asg-subheading">
             Generate filtered operational reports and export CSV datasets directly from PostgreSQL.
           </p>
         </div>
         <div className="inst-page-header-actions">
+          <Select
+            value={datePreset}
+            onChange={(e) => handlePresetChange(e.target.value)}
+            aria-label="Select reporting period"
+            style={{ width: 'auto', minWidth: 150 }}
+          >
+            {DATE_PRESETS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
+
+          <Button variant="outline" onClick={loadReport} disabled={loading}>
+            <RefreshCw size={15} /> Refresh
+          </Button>
+
           <Button variant="outline" onClick={() => window.print()} disabled={sortedRows.length === 0}>
             <Printer size={15} /> Print
           </Button>
@@ -162,6 +202,22 @@ export function Reports() {
             <Download size={15} /> Export CSV
           </Button>
         </div>
+      </div>
+
+      <div className="inst-analytics-period-strip">
+        <div className="inst-analytics-period-items">
+          <span className="inst-analytics-period-item">
+            <Calendar size={14} />
+            Reporting Period: <strong>{formatPeriodSummary(startDate, endDate)}</strong>
+          </span>
+          <span className="inst-analytics-period-item">
+            <Filter size={14} />
+            Scope: <strong>{selectedCourseTitle}</strong>
+          </span>
+        </div>
+        <span>
+          <strong>{sortedRows.length}</strong> matching records
+        </span>
       </div>
 
       <div className="inst-filter-bar">
@@ -208,27 +264,31 @@ export function Reports() {
           ))}
         </Select>
 
-        <Input
-          type="date"
-          value={startDate}
-          onChange={(e) => {
-            setStartDate(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Start date"
-          style={{ width: 'auto' }}
-        />
+        {datePreset === 'custom' && (
+          <>
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Start date"
+              style={{ width: 'auto' }}
+            />
 
-        <Input
-          type="date"
-          value={endDate}
-          onChange={(e) => {
-            setEndDate(e.target.value);
-            setPage(1);
-          }}
-          aria-label="End date"
-          style={{ width: 'auto' }}
-        />
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
+              aria-label="End date"
+              style={{ width: 'auto' }}
+            />
+          </>
+        )}
 
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={handleClearFilters}>
@@ -289,7 +349,7 @@ export function Reports() {
                           gap: 4,
                         }}
                       >
-                        {h}
+                        {formatColumnLabel(h)}
                         <ArrowUpDown size={12} />
                       </button>
                     </TableHeaderCell>
