@@ -1,6 +1,6 @@
 import React from 'react';
 import { NavLink, Link } from 'react-router-dom';
-import { Layers, PanelLeftClose, PanelLeftOpen, Sun, Moon, X } from 'lucide-react';
+import { Layers, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
 import { PLATFORM_ADMIN_PATHS, PLATFORM_NAV_ITEMS } from '../../constants/navigationItems';
 
 export function PlatformSidebar({
@@ -112,16 +112,9 @@ export function PlatformSidebar({
 
           <div className="pa-sidebar-controls" style={{ justifyContent: collapsed ? 'center' : 'space-between' }}>
             {!collapsed && (
-              <button
-                type="button"
-                className="pa-btn pa-btn-secondary pa-btn-sm"
-                style={{ flex: 1 }}
-                onClick={onToggleTheme}
-                title="Toggle theme"
-              >
-                {resolvedTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-                <span>{resolvedTheme === 'dark' ? 'Light' : 'Dark'}</span>
-              </button>
+              <span style={{ fontSize: 11.5, fontWeight: 600, color: 'var(--pa-text-muted)' }}>
+                Control Plane
+              </span>
             )}
             <button
               type="button"

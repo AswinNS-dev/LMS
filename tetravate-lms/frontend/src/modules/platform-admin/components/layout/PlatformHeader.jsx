@@ -5,7 +5,6 @@ import {
   Bell,
   Sun,
   Moon,
-  Monitor,
   Menu,
   ChevronRight,
   User,
@@ -55,20 +54,17 @@ export function PlatformHeader({
   const [searchIndex, setSearchIndex] = useState({ orgs: [], users: [], courses: [], loaded: false });
 
   const [profileOpen, setProfileOpen] = useState(false);
-  const [themeOpen, setThemeOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [recentNotifs, setRecentNotifs] = useState([]);
 
   const searchRef = useRef(null);
   const searchInputRef = useRef(null);
   const profileRef = useRef(null);
-  const themeRef = useRef(null);
   const notifRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (profileRef.current && !profileRef.current.contains(e.target)) setProfileOpen(false);
-      if (themeRef.current && !themeRef.current.contains(e.target)) setThemeOpen(false);
       if (notifRef.current && !notifRef.current.contains(e.target)) setNotifOpen(false);
       if (searchRef.current && !searchRef.current.contains(e.target)) setSearchFocused(false);
     };
@@ -324,48 +320,20 @@ export function PlatformHeader({
 
       {/* Right Controls */}
       <div className="pa-header-right">
-        {/* Theme Selector */}
-        <div className="pa-dropdown" ref={themeRef}>
-          <button
-            type="button"
-            className="pa-icon-btn"
-            onClick={() => setThemeOpen((o) => !o)}
-            title="Switch theme"
-            aria-label="Switch theme"
-          >
-            {resolvedTheme === 'dark' ? <Moon size={17} /> : <Sun size={17} />}
-          </button>
-          {themeOpen && (
-            <div className="pa-dropdown-menu" style={{ minWidth: 170 }}>
-              {[
-                { key: 'light', label: 'Light Mode', icon: Sun },
-                { key: 'dark', label: 'Dark Mode', icon: Moon },
-                { key: 'system', label: 'System Preference', icon: Monitor },
-              ].map((opt) => {
-                const Icon = opt.icon;
-                const active = themeMode === opt.key;
-                return (
-                  <button
-                    key={opt.key}
-                    type="button"
-                    className="pa-dropdown-item"
-                    style={{
-                      color: active ? 'var(--pa-primary)' : undefined,
-                      fontWeight: active ? 600 : 500,
-                    }}
-                    onClick={() => {
-                      onSetThemeMode(opt.key);
-                      setThemeOpen(false);
-                    }}
-                  >
-                    <Icon size={15} />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
-            </div>
+        {/* Theme Toggle (matches OrganizationHeader single-click pattern) */}
+        <button
+          type="button"
+          className="pa-icon-btn"
+          onClick={() => onSetThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark')}
+          title={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+          aria-label={resolvedTheme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+        >
+          {resolvedTheme === 'dark' ? (
+            <Sun size={17} style={{ color: 'var(--pa-warning)' }} />
+          ) : (
+            <Moon size={17} />
           )}
-        </div>
+        </button>
 
         {/* Notifications Dropdown */}
         <div className="pa-dropdown" ref={notifRef}>

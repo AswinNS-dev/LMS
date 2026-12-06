@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { migrationPool, getDbMode } from './db.js';
+import { migrationPool, getDbMode, testConnection } from './db.js';
 import { logger } from '../utils/logger.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -169,6 +169,14 @@ export async function bootstrapDatabase() {
     logger.warn(
       'Database bootstrap skipped: PostgreSQL is not configured. ' +
       'Set DATABASE_URL in backend/.env to use the instructor and quiz features.'
+    );
+    return;
+  }
+
+  const conn = await testConnection();
+  if (conn.mode === 'sqlite' || getDbMode() === 'sqlite') {
+    logger.warn(
+      `Database bootstrap skipped (${conn.fallbackReason || 'SQLite mode active'}).`
     );
     return;
   }

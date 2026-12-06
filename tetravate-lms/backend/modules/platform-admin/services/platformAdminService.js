@@ -68,6 +68,38 @@ function enrichDevSubscription(sub) {
   };
 }
 
+function buildCumulativeMonthlySeries(items = [], dateKey = 'createdAt', monthsCount = 6) {
+  const now = new Date();
+  const buckets = [];
+  for (let i = monthsCount - 1; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    const count = items.filter((item) => {
+      const ts = new Date(item[dateKey] || item.createdAt || now).getTime();
+      return !Number.isNaN(ts) && ts <= d.getTime();
+    }).length;
+    buckets.push({ label, value: count });
+  }
+  return buckets;
+}
+
+function buildMonthlyRevenueSeries(subs = [], monthsCount = 6) {
+  const now = new Date();
+  const buckets = [];
+  for (let i = monthsCount - 1; i >= 0; i -= 1) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i + 1, 0, 23, 59, 59, 999);
+    const label = d.toLocaleString('en-US', { month: 'short' });
+    const mrr = subs
+      .filter((s) => {
+        const start = new Date(s.startDate || now).getTime();
+        return !Number.isNaN(start) && start <= d.getTime() && (s.status === 'ACTIVE' || s.status === 'EXPIRING');
+      })
+      .reduce((acc, s) => acc + (s.billingCycle === 'YEARLY' ? Number(s.amount || 0) / 12 : Number(s.amount || 0)), 0);
+    buckets.push({ label, value: Math.round(mrr) });
+  }
+  return buckets;
+}
+
 export const platformAdminService = {
   // ---------------- DASHBOARD ----------------
   async getDashboard() {
@@ -163,7 +195,11 @@ export const platformAdminService = {
     const activeSubs = subs.filter((s) => s.status === 'ACTIVE' || s.status === 'EXPIRING').length;
     const mrr = subs
       .filter((s) => s.status === 'ACTIVE' || s.status === 'EXPIRING')
-      .reduce((acc, s) => acc + (s.billingCycle === 'YEARLY' ? s.amount / 12 : s.amount), 0);
+      .reduce((acc, s) => acc + (s.billingCycle === 'YEARLY' ? Number(s.amount || 0) / 12 : Number(s.amount || 0)), 0);
+
+    const totalInstructors = users.filter((u) => u.role === 'INSTRUCTOR').length;
+    const totalLearners = users.filter((u) => u.role === 'LEARNER').length;
+    const publishedCourses = courses.filter((c) => c.status === 'PUBLISHED').length;
 
     return {
       dataSource: 'postgresql',
@@ -171,29 +207,46 @@ export const platformAdminService = {
         totalOrganizations: orgs.length,
         activeOrganizations: activeOrgs,
         totalUsers: users.length,
+        totalInstructors,
+        totalLearners,
         totalCourses: courses.length,
+        publishedCourses,
         activeSubscriptions: activeSubs,
         platformRevenue: Math.round(mrr * 12),
         monthlyRecurringRevenue: Math.round(mrr),
       },
       charts: {
-        organizationGrowth: [{ label: 'Current', value: orgs.length }],
-        userGrowth: [{ label: 'Current', value: users.length }],
-        revenueTrends: [{ label: 'Current', value: Math.round(mrr) }],
+        organizationGrowth: buildCumulativeMonthlySeries(orgs, 'createdAt', 6),
+        userGrowth: buildCumulativeMonthlySeries(users, 'createdAt', 6),
+        revenueTrends: buildMonthlyRevenueSeries(subs, 6),
         subscriptionDistribution: plans.map((p) => ({
           label: p.name,
           value: orgs.filter((o) => o.subscriptionPlanId === p.id).length,
         })),
+        organizationStatusDistribution: [
+          { label: 'Active', value: orgs.filter((o) => o.status === 'ACTIVE').length },
+          { label: 'Pending', value: orgs.filter((o) => o.status === 'PENDING').length },
+          { label: 'Suspended', value: orgs.filter((o) => o.status === 'SUSPENDED').length },
+          { label: 'Inactive', value: orgs.filter((o) => o.status === 'INACTIVE').length },
+        ],
         courseDistribution: [
-          { label: 'Published', value: courses.filter((c) => c.status === 'PUBLISHED').length },
+          { label: 'Published', value: publishedCourses },
           { label: 'Draft', value: courses.filter((c) => c.status === 'DRAFT').length },
           { label: 'Archived', value: courses.filter((c) => c.status === 'ARCHIVED').length },
         ],
-        organizationActivity: orgs.slice(0, 6).map((o) => ({
-          label: o.name.split(' ')[0],
-          users: o.totalUsers,
-          courses: o.totalCourses,
-        })),
+        userDistribution: [
+          { label: 'Learners', value: totalLearners },
+          { label: 'Instructors', value: totalInstructors },
+          { label: 'Admins', value: users.filter((u) => u.role === 'ORG_ADMIN' || u.role === 'PLATFORM_ADMIN').length },
+        ],
+        organizationActivity: [...orgs]
+          .sort((a, b) => (b.totalUsers + b.totalCourses) - (a.totalUsers + a.totalCourses))
+          .slice(0, 6)
+          .map((o) => ({
+            label: o.name.split(' ').slice(0, 2).join(' '),
+            users: o.totalUsers,
+            courses: o.totalCourses,
+          })),
       },
       recentOrganizations: orgs.slice(0, 5),
       recentUsers: users.slice(0, 5),
@@ -965,20 +1018,39 @@ export const platformAdminService = {
   },
 
   // ---------------- ANALYTICS ----------------
-  async getAnalytics({ range = '30d' } = {}) {
-    const dash = await this.getDashboard();
-    const multiplier = range === '7d' ? 0.35 : range === '90d' ? 1.6 : range === '1y' ? 2.8 : 1;
-
+  async getAnalytics({ range = '30d', organizationId = '' } = {}) {
     const dbReady = await isDbReady();
-    const orgs = dbReady ? await platformAdminModel.listOrganizations() : devFallbackStore.organizations.map(enrichDevOrganization);
-    const users = dbReady ? await platformAdminModel.listUsers() : devFallbackStore.users.map(enrichDevUser);
-    const courses = dbReady ? await platformAdminModel.listCourses() : devFallbackStore.courses.map(enrichDevCourse);
+    let orgs = dbReady ? await platformAdminModel.listOrganizations() : devFallbackStore.organizations.map(enrichDevOrganization);
+    let users = dbReady ? await platformAdminModel.listUsers() : devFallbackStore.users.map(enrichDevUser);
+    let courses = dbReady ? await platformAdminModel.listCourses() : devFallbackStore.courses.map(enrichDevCourse);
+    let subs = dbReady ? await platformAdminModel.listSubscriptions() : devFallbackStore.subscriptions.map(enrichDevSubscription);
+    const plans = dbReady ? await platformAdminModel.listPlans() : devFallbackStore.plans;
+
+    if (organizationId) {
+      orgs = orgs.filter((o) => o.id === organizationId);
+      users = users.filter((u) => u.organizationId === organizationId);
+      courses = courses.filter((c) => c.organizationId === organizationId);
+      subs = subs.filter((s) => s.organizationId === organizationId);
+    }
+
+    const monthsCount = range === '1y' ? 12 : range === '180d' ? 6 : range === '90d' ? 4 : 6;
+    const activeOrgs = orgs.filter((o) => o.status === 'ACTIVE').length;
+    const activeSubs = subs.filter((s) => s.status === 'ACTIVE' || s.status === 'EXPIRING').length;
+    const mrr = subs
+      .filter((s) => s.status === 'ACTIVE' || s.status === 'EXPIRING')
+      .reduce((acc, s) => acc + (s.billingCycle === 'YEARLY' ? Number(s.amount || 0) / 12 : Number(s.amount || 0)), 0);
 
     return {
-      dataSource: dash.dataSource,
+      dataSource: dbReady ? 'postgresql' : 'development-sample',
       range,
       summary: {
-        ...dash.kpis,
+        totalOrganizations: orgs.length,
+        activeOrganizations: activeOrgs,
+        totalUsers: users.length,
+        totalCourses: courses.length,
+        activeSubscriptions: activeSubs,
+        monthlyRecurringRevenue: Math.round(mrr),
+        annualRecurringRevenue: Math.round(mrr * 12),
         avgUsersPerOrg: orgs.length ? Math.round((users.length / orgs.length) * 10) / 10 : 0,
         avgCoursesPerOrg: orgs.length ? Math.round((courses.length / orgs.length) * 10) / 10 : 0,
       },
@@ -994,13 +1066,41 @@ export const platformAdminService = {
         { label: 'Instructor', value: users.filter((u) => u.role === 'INSTRUCTOR').length },
         { label: 'Learner', value: users.filter((u) => u.role === 'LEARNER').length },
       ],
-      courseCreationTrends: [
-        { label: 'W1', value: Math.max(1, Math.round(2 * multiplier)) },
-        { label: 'W2', value: Math.max(1, Math.round(3 * multiplier)) },
-        { label: 'W3', value: Math.max(1, Math.round(5 * multiplier)) },
-        { label: 'W4', value: courses.length },
+      subscriptionStatusDistribution: [
+        { label: 'Active', value: subs.filter((s) => s.status === 'ACTIVE').length },
+        { label: 'Expiring', value: subs.filter((s) => s.status === 'EXPIRING').length },
+        { label: 'Suspended', value: subs.filter((s) => s.status === 'SUSPENDED').length },
+        { label: 'Expired', value: subs.filter((s) => s.status === 'EXPIRED').length },
       ],
-      charts: dash.charts,
+      paymentStatusDistribution: [
+        { label: 'Paid', value: subs.filter((s) => s.paymentStatus === 'PAID').length },
+        { label: 'Pending', value: subs.filter((s) => s.paymentStatus === 'PENDING').length },
+        { label: 'Overdue', value: subs.filter((s) => s.paymentStatus === 'OVERDUE').length },
+        { label: 'Cancelled', value: subs.filter((s) => s.paymentStatus === 'CANCELLED').length },
+      ],
+      courseCreationTrends: buildCumulativeMonthlySeries(courses, 'createdAt', monthsCount),
+      charts: {
+        organizationGrowth: buildCumulativeMonthlySeries(orgs, 'createdAt', monthsCount),
+        userGrowth: buildCumulativeMonthlySeries(users, 'createdAt', monthsCount),
+        revenueTrends: buildMonthlyRevenueSeries(subs, monthsCount),
+        subscriptionDistribution: plans.map((p) => ({
+          label: p.name,
+          value: orgs.filter((o) => o.subscriptionPlanId === p.id).length,
+        })),
+        courseDistribution: [
+          { label: 'Published', value: courses.filter((c) => c.status === 'PUBLISHED').length },
+          { label: 'Draft', value: courses.filter((c) => c.status === 'DRAFT').length },
+          { label: 'Archived', value: courses.filter((c) => c.status === 'ARCHIVED').length },
+        ],
+        organizationActivity: [...orgs]
+          .sort((a, b) => (b.totalUsers + b.totalCourses) - (a.totalUsers + a.totalCourses))
+          .slice(0, 6)
+          .map((o) => ({
+            label: o.name.split(' ').slice(0, 2).join(' '),
+            users: o.totalUsers,
+            courses: o.totalCourses,
+          })),
+      },
       organizationUsage: orgs.map((o) => ({
         id: o.id,
         name: o.name,
