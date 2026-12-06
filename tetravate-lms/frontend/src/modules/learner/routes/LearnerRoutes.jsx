@@ -16,7 +16,19 @@ import { CertificatesPage } from '../pages/CertificatesPage';
 import { NotificationsPage } from '../pages/NotificationsPage';
 import { ProfilePage } from '../pages/ProfilePage';
 import { SettingsPage } from '../pages/SettingsPage';
+import { StudyPlannerPage } from '../pages/StudyPlannerPage';
+import { CalendarPage } from '../pages/CalendarPage';
+import { NotesPage } from '../pages/NotesPage';
+import { BookmarksPage } from '../pages/BookmarksPage';
+import { FlashcardsPage } from '../pages/FlashcardsPage';
+import { PracticePage } from '../pages/PracticePage';
+import { DiscussionsPage } from '../pages/DiscussionsPage';
+import { AchievementsPage } from '../pages/AchievementsPage';
+import { LeaderboardPage } from '../pages/LeaderboardPage';
+import { DocumentsPage } from '../pages/DocumentsPage';
+import { FeedbackPage } from '../pages/FeedbackPage';
 import '../styles/learner.css';
+import '../styles/learner-experience.css';
 
 export function LearnerRoutes() {
   return (
@@ -43,6 +55,17 @@ export function LearnerRoutes() {
         <Route path="notifications" element={<NotificationsPage />} />
         <Route path="profile" element={<ProfilePage />} />
         <Route path="settings" element={<SettingsPage />} />
+ <Route path="study-planner" element={<StudyPlannerPage />} />
+ <Route path="calendar" element={<CalendarPage />} />
+ <Route path="notes" element={<NotesPage />} />
+ <Route path="bookmarks" element={<BookmarksPage />} />
+ <Route path="flashcards" element={<FlashcardsPage />} />
+ <Route path="practice" element={<PracticePage />} />
+ <Route path="discussions" element={<DiscussionsPage />} />
+ <Route path="achievements" element={<AchievementsPage />} />
+ <Route path="leaderboard" element={<LeaderboardPage />} />
+ <Route path="documents" element={<DocumentsPage />} />
+ <Route path="feedback" element={<FeedbackPage />} />
         <Route path="*" element={<Navigate to="/learner/dashboard" replace />} />
       </Route>
     </Routes>

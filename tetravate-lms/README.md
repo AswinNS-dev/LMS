@@ -63,7 +63,28 @@ psql -U postgres -d tetravate_lms -f database/schema/004_instructor_assignments.
 psql -U postgres -d tetravate_lms -f database/schema/005_instructor_assessments.sql
 psql -U postgres -d tetravate_lms -f database/schema/006_instructor_teaching_operations.sql
 psql -U postgres -d tetravate_lms -f database/schema/007_organization_module_extensions.sql
+psql -U postgres -d tetravate_lms -f database/schema/008_platform_admin_module.sql
+psql -U postgres -d tetravate_lms -f database/schema/009_instructor_messaging.sql
+psql -U postgres -d tetravate_lms -f database/schema/010_learner_experience.sql
 ```
+
+### 1b. Supabase (hosted PostgreSQL)
+
+The same migrations run against a Supabase project. Put the pooler
+connection strings in `backend/.env` (`DATABASE_URL` on port 6543 for the
+API, `DIRECT_URL` on port 5432 for migrations) and run:
+
+```bash
+npm run db:plan      # ordered plan
+npm run db:migrate   # apply app schema + design migrations
+npm run db:seed      # load demo fixtures (optional)
+npm run db:verify    # confirm every table/column/view exists
+```
+
+The backend also applies the migrations automatically on start when
+`AUTO_DB_BOOTSTRAP=true`, so `npm run start:backend` is enough on a fresh
+database. See `database/supabase/README.md` for the design mapping and
+troubleshooting.
 
 ### 2. Backend Setup
 
@@ -115,3 +136,19 @@ Frontend runs at: `http://localhost:5173` (proxies `/api` requests to `http://lo
 - `GET /api/v1/organizations/members` — List organization members (`PLATFORM_ADMIN`, `ORG_ADMIN`)
 - `GET /api/v1/enrollments/me` — List current user's enrollments
 - `POST /api/v1/enrollments` — Enroll in a course within the user's organization
+- `GET /api/v1/learner/experience/planner` — Study plan, weekly goal and session list
+- `GET /api/v1/learner/experience/search?q=` — Cross-feature learner search (courses, lessons, notes, bookmarks, flashcards, discussions, practice sets)
+- `GET /api/v1/learner/experience/achievements` — Earned badges and progress toward locked badges
+- `GET /api/v1/learner/experience/leaderboard` — Opt-in, privacy-aware cohort leaderboard
+- `POST /api/v1/learner/experience/ai/practice` — Generate a grounded AI practice set
+
+## Learner Experience (Phase 2)
+
+The learner module extends the original 13 routes with 11 additive pages: study planner,
+calendar, notes, bookmarks, flashcards, practice zone, discussions, achievements,
+leaderboard, document library and course feedback. Learning Space adds an advanced video
+player (speed, PiP, captions/transcript, timestamp bookmarks), offline lesson saving and an
+AI lesson summary; the header gains global search; settings gain accessibility and offline
+controls. All endpoints are tenant-scoped and learner-owned, and the database change in
+`010_learner_experience.sql` is additive only. See [`docs/LEARNER_MODULE.md`](docs/LEARNER_MODULE.md)
+for the feature-by-feature reference.

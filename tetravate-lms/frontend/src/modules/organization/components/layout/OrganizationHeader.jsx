@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { Menu, Search, Sun, Moon, Bell, ChevronDown, Check, User, Settings, LogOut, Palette } from 'lucide-react';
 import { SCREEN_METADATA } from '../../constants/navigationItems';
+import { useAuth } from '../../../../hooks/useAuth';
 
 export const OrganizationHeader = ({
   onToggleMobileSidebar,
@@ -11,9 +12,11 @@ export const OrganizationHeader = ({
   tenant,
   adminProfile,
   onQuickSearch,
+  onSignOut,
 }) => {
   const location = useLocation();
   const navigate = useNavigate();
+  const { logout } = useAuth();
   const [searchInput, setSearchInput] = useState('');
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -228,7 +231,12 @@ export const OrganizationHeader = ({
                 type="button"
                 onClick={() => {
                   setIsProfileOpen(false);
-                  alert('Signed out of Apex Tech Academy.');
+                  if (onSignOut) {
+                    onSignOut();
+                  } else {
+                    logout();
+                    navigate('/login', { replace: true });
+                  }
                 }}
                 className="org-dropdown-item danger"
               >

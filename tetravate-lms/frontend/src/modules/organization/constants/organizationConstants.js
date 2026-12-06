@@ -77,6 +77,12 @@ export const ANNOUNCEMENT_TYPES = [
   'Urgent Alert'
 ];
 
+export const ANNOUNCEMENT_PRIORITIES = [
+  'Normal',
+  'High',
+  'Urgent'
+];
+
 export const DEPARTMENTS = [
   'Administration',
   'Cloud & AI',

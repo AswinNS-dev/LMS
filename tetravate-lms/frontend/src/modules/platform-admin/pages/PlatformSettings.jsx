@@ -7,6 +7,7 @@ export function PlatformSettings({ showToast, themeMode, onSetThemeMode }) {
   const [settings, setSettings] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [isDirty, setIsDirty] = useState(false);
 
   useEffect(() => {
     const load = async () => {
@@ -19,12 +20,23 @@ export function PlatformSettings({ showToast, themeMode, onSetThemeMode }) {
     load();
   }, []);
 
+  useEffect(() => {
+    if (!isDirty) return undefined;
+    const onBeforeUnload = (e) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [isDirty]);
+
   const handleSaveCategory = async (category) => {
     if (!settings?.[category]) return;
     setSaving(true);
     const res = await platformAdminApi.updateSettings(category, settings[category]);
     setSaving(false);
     if (res.success) {
+      setIsDirty(false);
       showToast(`Saved ${category} settings`, 'success');
     } else {
       showToast(res.message || 'Failed to save settings', 'error');
@@ -32,6 +44,7 @@ export function PlatformSettings({ showToast, themeMode, onSetThemeMode }) {
   };
 
   const updateField = (category, field, value) => {
+    setIsDirty(true);
     setSettings((prev) => ({
       ...prev,
       [category]: {
@@ -54,6 +67,11 @@ export function PlatformSettings({ showToast, themeMode, onSetThemeMode }) {
             Configure global branding, appearance defaults, security policies, and tenant onboarding rules.
           </p>
         </div>
+        {isDirty && (
+          <div className="pa-page-actions">
+            <span className="pa-badge pa-badge-warning">Unsaved changes</span>
+          </div>
+        )}
       </div>
 
       <div className="pa-tabs">

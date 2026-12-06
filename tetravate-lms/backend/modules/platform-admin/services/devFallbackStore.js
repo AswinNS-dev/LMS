@@ -862,6 +862,108 @@ const settings = {
   },
 };
 
+const announcements = [
+  {
+    id: 'ann-001',
+    title: 'Scheduled Maintenance Window — Dec 15',
+    message: 'Platform-wide database indexing will run between 02:00 and 02:30 UTC with zero expected downtime.',
+    targetAudience: 'ALL_USERS',
+    targetOrganizationId: '',
+    priority: 'INFO',
+    status: 'PUBLISHED',
+    createdBy: 'Aarav Mehta',
+    publishedAt: isoDaysAgo(2),
+    createdAt: isoDaysAgo(2),
+  },
+  {
+    id: 'ann-002',
+    title: 'Q4 Compliance & Security Audit Reminder',
+    message: 'Organization Administrators should review active instructor permissions before December 20.',
+    targetAudience: 'ORG_ADMINS',
+    targetOrganizationId: '',
+    priority: 'WARNING',
+    status: 'PUBLISHED',
+    createdBy: 'Aarav Mehta',
+    publishedAt: isoDaysAgo(6),
+    createdAt: isoDaysAgo(6),
+  },
+  {
+    id: 'ann-003',
+    title: 'New AI Learning Assistant Beta',
+    message: 'Draft announcement for Growth and Enterprise tenants.',
+    targetAudience: 'ORG_ADMINS',
+    targetOrganizationId: '',
+    priority: 'INFO',
+    status: 'DRAFT',
+    createdBy: 'Aarav Mehta',
+    publishedAt: null,
+    createdAt: isoDaysAgo(1),
+  },
+];
+
+const rolePermissions = {
+  PLATFORM_ADMIN: {
+    name: 'Platform Administrator',
+    description: 'Unrestricted global control across all tenants, billing, security, and platform settings.',
+    permissions: {
+      organizations: ['view', 'create', 'edit', 'status', 'delete'],
+      users: ['view', 'create', 'edit', 'status', 'reset_password'],
+      courses: ['view', 'flag', 'archive'],
+      subscriptions: ['view', 'assign', 'modify', 'plans'],
+      analytics: ['view', 'export'],
+      reports: ['view', 'generate', 'export'],
+      notifications: ['view', 'announce', 'manage'],
+      settings: ['view', 'edit'],
+      auditLogs: ['view', 'export'],
+    },
+  },
+  ORG_ADMIN: {
+    name: 'Organization Administrator',
+    description: 'Tenant-scoped administrator managing users, batches, courses, and enrollments within their organization.',
+    permissions: {
+      organizations: ['view_own', 'edit_own'],
+      users: ['view_own', 'create_own', 'edit_own', 'status_own'],
+      courses: ['view_own', 'create_own', 'edit_own', 'publish_own'],
+      subscriptions: ['view_own'],
+      analytics: ['view_own', 'export_own'],
+      reports: ['view_own', 'export_own'],
+      notifications: ['view_own', 'announce_own'],
+      settings: ['view_own', 'edit_own'],
+      auditLogs: [],
+    },
+  },
+  INSTRUCTOR: {
+    name: 'Instructor',
+    description: 'Course author and evaluator managing assigned courses, quizzes, assignments, and learner progress.',
+    permissions: {
+      organizations: [],
+      users: ['view_learners'],
+      courses: ['view_assigned', 'create_own', 'edit_assigned'],
+      subscriptions: [],
+      analytics: ['view_assigned'],
+      reports: ['view_assigned'],
+      notifications: ['view_own'],
+      settings: ['profile_own'],
+      auditLogs: [],
+    },
+  },
+  LEARNER: {
+    name: 'Learner',
+    description: 'End-user enrolled in courses, assessments, and certificates within their organization.',
+    permissions: {
+      organizations: [],
+      users: ['profile_own'],
+      courses: ['view_enrolled'],
+      subscriptions: [],
+      analytics: ['view_own_progress'],
+      reports: [],
+      notifications: ['view_own'],
+      settings: ['profile_own'],
+      auditLogs: [],
+    },
+  },
+};
+
 // In-memory store for development mode when PostgreSQL is not configured
 export const devFallbackStore = {
   plans,
@@ -871,6 +973,8 @@ export const devFallbackStore = {
   subscriptions,
   auditLogs,
   notifications,
+  announcements,
+  rolePermissions,
   settings,
 
   recordAudit({ actor, organizationId = null, action, entityType, entityId = null, description, ipAddress = '127.0.0.1', result = 'SUCCESS' }) {

@@ -125,8 +125,8 @@ export const learnerModel = {
          e.progress,
          e.enrolled_at AS "enrolledAt",
          CONCAT(i.first_name, ' ', i.last_name) AS instructor,
-         (COUNT(l.id) FILTER (WHERE l.is_published))::int AS "lessonCount",
-         (COUNT(lp.id) FILTER (WHERE lp.status = 'COMPLETED' AND l.is_published))::int AS "completedLessons",
+         (COUNT(CASE WHEN l.is_published THEN 1 END))::int AS "lessonCount",
+         (COUNT(CASE WHEN lp.status = 'COMPLETED' AND l.is_published THEN 1 END))::int AS "completedLessons",
          MAX(lp.last_accessed_at) AS "lastAccessedAt",
          MAX(lp.completed_at) AS "lastCompletedAt"
        FROM enrollments e
@@ -137,7 +137,7 @@ export const learnerModel = {
          ON lp.lesson_id = l.id AND lp.user_id = e.user_id AND lp.organization_id = e.organization_id
        WHERE e.user_id = $1 AND e.organization_id = $2
        GROUP BY c.id, e.progress, e.enrolled_at, i.first_name, i.last_name
-       ORDER BY GREATEST(COALESCE(MAX(lp.last_accessed_at), e.enrolled_at), e.enrolled_at) DESC`,
+       ORDER BY COALESCE(MAX(lp.last_accessed_at), e.enrolled_at) DESC`,
       [userId, organizationId]
     );
     return result.rows;
@@ -145,15 +145,20 @@ export const learnerModel = {
 
   async listLastLessons(userId, organizationId) {
     const result = await query(
-      `SELECT DISTINCT ON (lp.course_id)
-         lp.course_id AS "courseId",
-         l.id AS "lessonId",
-         l.title AS "lessonTitle",
-         lp.last_accessed_at AS "lastAccessedAt"
-       FROM lesson_progress lp
-       INNER JOIN lessons l ON l.id = lp.lesson_id AND l.organization_id = lp.organization_id
-       WHERE lp.user_id = $1 AND lp.organization_id = $2 AND l.is_published = TRUE
-       ORDER BY lp.course_id, lp.last_accessed_at DESC`,
+      `SELECT "courseId", "lessonId", "lessonTitle", "lastAccessedAt"
+FROM (
+ SELECT
+ lp.course_id AS "courseId",
+ l.id AS "lessonId",
+ l.title AS "lessonTitle",
+ lp.last_accessed_at AS "lastAccessedAt",
+ ROW_NUMBER() OVER (PARTITION BY lp.course_id ORDER BY lp.last_accessed_at DESC) AS rn
+ FROM lesson_progress lp
+ INNER JOIN lessons l ON l.id = lp.lesson_id AND l.organization_id = lp.organization_id
+ WHERE lp.user_id = $1 AND lp.organization_id = $2 AND l.is_published = TRUE
+) ranked
+WHERE rn = 1
+ORDER BY "lastAccessedAt" DESC`,
       [userId, organizationId]
     );
     return result.rows;
@@ -161,23 +166,27 @@ export const learnerModel = {
 
   async listContinueLessons(userId, organizationId) {
     const result = await query(
-      `SELECT DISTINCT ON (l.course_id)
-         l.course_id AS "courseId",
-         l.id AS "lessonId",
-         l.title AS "lessonTitle"
-       FROM lessons l
-       INNER JOIN course_modules m ON m.id = l.module_id AND m.organization_id = l.organization_id
-       INNER JOIN enrollments e
-         ON e.course_id = l.course_id AND e.user_id = $1 AND e.organization_id = $2
-       LEFT JOIN lesson_progress lp
-         ON lp.lesson_id = l.id AND lp.user_id = $1 AND lp.organization_id = $2 AND lp.status = 'COMPLETED'
-       WHERE l.organization_id = $2 AND l.is_published = TRUE AND lp.id IS NULL
-       ORDER BY l.course_id,
-         CASE WHEN EXISTS (
-           SELECT 1 FROM course_lessons cl
-           WHERE cl.course_id = l.course_id AND cl.organization_id = l.organization_id
-         ) THEN m.sort_order ELSE m.position END,
-         l.position`,
+      `SELECT "courseId", "lessonId", "lessonTitle"
+FROM (
+ SELECT
+ l.course_id AS "courseId",
+ l.id AS "lessonId",
+ l.title AS "lessonTitle",
+ ROW_NUMBER() OVER (PARTITION BY l.course_id
+ ORDER BY CASE WHEN EXISTS (
+ SELECT 1 FROM course_lessons cl
+ WHERE cl.course_id = l.course_id AND cl.organization_id = l.organization_id
+ ) THEN m.sort_order ELSE m.position END, l.position) AS rn
+ FROM lessons l
+ INNER JOIN course_modules m ON m.id = l.module_id AND m.organization_id = l.organization_id
+ INNER JOIN enrollments e
+ ON e.course_id = l.course_id AND e.user_id = $1 AND e.organization_id = $2
+ LEFT JOIN lesson_progress lp
+ ON lp.lesson_id = l.id AND lp.user_id = $1 AND lp.organization_id = $2 AND lp.status = 'COMPLETED'
+ WHERE l.organization_id = $2 AND l.is_published = TRUE AND lp.id IS NULL
+) ranked
+WHERE rn = 1
+ORDER BY "courseId"`,
       [userId, organizationId]
     );
     return result.rows;
@@ -257,7 +266,8 @@ export const learnerModel = {
          c.id AS "courseId",
          c.title AS "courseTitle",
          e.id AS "enrollmentId",
-         lp.status AS "progressStatus",
+         l.transcript_text AS "transcript",
+ lp.status AS "progressStatus",
          COALESCE(lp.last_position_seconds, 0) AS "lastPositionSeconds",
          lp.last_accessed_at AS "lastAccessedAt",
          lp.completed_at AS "completedAt"
@@ -387,7 +397,7 @@ export const learnerModel = {
       `WITH totals AS (
          SELECT
            COUNT(l.id)::int AS total,
-           (COUNT(lp.id) FILTER (WHERE lp.status = 'COMPLETED'))::int AS completed
+           COUNT(CASE WHEN lp.status = 'COMPLETED' THEN 1 END)::int AS completed
          FROM lessons l
          LEFT JOIN lesson_progress lp
            ON lp.lesson_id = l.id AND lp.user_id = $1 AND lp.organization_id = $3

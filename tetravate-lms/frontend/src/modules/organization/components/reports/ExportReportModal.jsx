@@ -1,82 +1,159 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Modal } from '../common/Modal';
 import { exportToCsv } from '../../utils/exportCsv';
-import { Download } from 'lucide-react';
+import { Download, FileSpreadsheet, FileJson, Info } from 'lucide-react';
 
 export const ExportReportModal = ({
   isOpen,
   onClose,
-  users = [],
-  courses = [],
-  batches = [],
-  enrollments = [],
+  activeTab = 'executive',
+  rangeId = '30d',
+  dateLabel = 'Last 30 Days',
+  organizationName = 'Organization',
+  model,
+  customExportOverride = null,
+  onExportComplete,
 }) => {
-  const [reportType, setReportType] = useState('users');
+  const [datasetKey, setDatasetKey] = useState(activeTab);
   const [format, setFormat] = useState('csv');
+  const [exporting, setExporting] = useState(false);
 
-  const handleExport = () => {
-    let dataset = [];
-    let filename = `tetravate_${reportType}_report_${new Date().toISOString().split('T')[0]}`;
+  useEffect(() => {
+    if (isOpen) {
+      setDatasetKey(customExportOverride?.key || activeTab);
+    }
+  }, [isOpen, activeTab, customExportOverride]);
 
-    if (reportType === 'users') {
-      dataset = users.map(u => ({
-        ID: u.id,
-        Name: u.name,
-        Email: u.email,
-        Role: u.role,
-        Department: u.dept,
-        Status: u.status,
-        RegisteredDate: u.registeredAt,
+  const buildDataset = (key) => {
+    if (customExportOverride && customExportOverride.key === key) {
+      return customExportOverride.rows;
+    }
+    if (!model) return [];
+
+    if (key === 'learners') {
+      return model.learners.rows.map((l) => ({
+        LearnerID: l.learnerId,
+        Name: l.name,
+        Email: l.email,
+        Department: l.dept,
+        EnrolledCourses: l.coursesCount,
+        LearningProgress: `${l.progressAvg}%`,
+        AssessmentsInWindow: l.assessmentsCompleted,
+        AverageScore: l.avgScore !== null ? `${l.avgScore}%` : 'N/A',
+        LastActivity: l.lastActivity,
+        Status: l.status,
       }));
-    } else if (reportType === 'courses') {
-      dataset = courses.map(c => ({
+    }
+    if (key === 'courses' || key === 'executive') {
+      return model.courses.rows.map((c) => ({
         Code: c.code,
-        Title: c.title,
+        CourseName: c.title,
         Category: c.category,
         Instructor: c.instructor,
-        Duration: c.duration,
-        Enrolled: c.enrolled,
-        CompletionPercent: c.completion,
+        TotalEnrollments: c.enrolled,
+        CompletionRate: `${c.completion}%`,
+        AvgScore: c.avgScore !== null ? `${c.avgScore}%` : 'N/A',
         Status: c.status,
       }));
-    } else if (reportType === 'batches') {
-      dataset = batches.map(b => ({
-        BatchID: b.batchId,
-        Name: b.name,
-        Course: b.courseCode,
-        Instructor: b.instructor,
-        Enrolled: b.learnersCount,
-        Capacity: b.capacity,
-        StartDate: b.startDate,
-        EndDate: b.endDate,
-        Status: b.status,
+    }
+    if (key === 'instructors') {
+      return model.instructors.rows.map((i) => ({
+        Instructor: i.name,
+        Email: i.email,
+        Department: i.dept,
+        AssignedCourses: i.assignedCoursesCount,
+        AssignedBatches: i.assignedBatchesCount,
+        LearnersManaged: i.learnersManaged,
+        CompletionRate: `${i.completionRate}%`,
+        Workload: `${i.workload}%`,
+        Status: i.status,
       }));
-    } else if (reportType === 'enrollments') {
-      dataset = enrollments.map(e => ({
-        Target: e.target,
+    }
+    if (key === 'enrollments') {
+      return model.enrollments.rows.map((e) => ({
+        Learner: e.learnerName,
         Email: e.email,
-        Course: e.course,
-        Batch: e.batch,
-        EnrolledOn: e.enrolledOn,
+        Course: e.courseLabel,
+        Batch: e.batchName,
+        EnrollmentDate: e.enrolledDate,
         Deadline: e.deadline,
         Progress: `${e.progress}%`,
         Status: e.status,
       }));
     }
+    if (key === 'completion') {
+      return model.completion.rows.map((r) => ({
+        Learner: r.learnerName,
+        Department: r.dept,
+        CourseCode: r.courseCode,
+        CourseTitle: r.courseTitle,
+        Date: r.date,
+        Progress: `${r.progress}%`,
+        FinalScore: r.finalScore !== null ? `${r.finalScore}%` : 'N/A',
+        CertificateStatus: r.certificateStatus,
+        CourseStatus: r.courseStatus,
+      }));
+    }
+    return [];
+  };
 
-    if (format === 'csv') {
-      exportToCsv(dataset, filename);
-    } else {
-      const dataStr = 'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(dataset, null, 2));
-      const downloadAnchor = document.createElement('a');
-      downloadAnchor.setAttribute('href', dataStr);
-      downloadAnchor.setAttribute('download', `${filename}.json`);
-      document.body.appendChild(downloadAnchor);
-      downloadAnchor.click();
-      downloadAnchor.remove();
+  const previewRows = buildDataset(datasetKey);
+
+  const handleExport = () => {
+    if (exporting) return;
+    if (!previewRows.length) {
+      if (onExportComplete) {
+        onExportComplete('No records match the current report filters to export.', 'warning');
+      }
+      return;
     }
 
-    onClose();
+    setExporting(true);
+    try {
+      const slugOrg = String(organizationName || 'org')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '');
+      const today = new Date().toISOString().split('T')[0];
+      const filename = `tetravate_${slugOrg}_${datasetKey}_${rangeId}_${today}`;
+
+      if (format === 'csv') {
+        exportToCsv(previewRows, filename);
+      } else {
+        const payload = {
+          organization: organizationName,
+          report: datasetKey,
+          dateRange: dateLabel,
+          exportedAt: new Date().toISOString(),
+          totalRecords: previewRows.length,
+          records: previewRows,
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], {
+          type: 'application/json;charset=utf-8;',
+        });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = `${filename}.json`;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+      }
+
+      if (onExportComplete) {
+        onExportComplete(
+          `Exported ${previewRows.length} ${datasetKey} records (${format.toUpperCase()})`
+        );
+      }
+      onClose();
+    } catch (err) {
+      if (onExportComplete) {
+        onExportComplete(err?.message || 'Failed to export report.', 'error');
+      }
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
@@ -84,65 +161,86 @@ export const ExportReportModal = ({
       isOpen={isOpen}
       onClose={onClose}
       title="Export Organization Analytics Report"
-      subtitle="Extract compliance data and learning statistics for external reporting."
+      subtitle={`Scope: ${organizationName} • Period: ${dateLabel}`}
       maxWidth="max-w-md"
       footer={
         <>
           <button
             type="button"
             onClick={onClose}
-            className="btn-secondary h-9 px-4 rounded-xl text-[12.5px] cursor-pointer"
+            className="btn-secondary org-rep-btn"
+            disabled={exporting}
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={handleExport}
-            className="btn-primary h-9 px-4 rounded-xl text-[12.5px] cursor-pointer flex items-center gap-1.5"
+            disabled={exporting || previewRows.length === 0}
+            className="btn-primary org-rep-btn"
           >
-            <Download className="w-3.5 h-3.5" />
-            <span>Generate & Download</span>
+            <Download className="w-4 h-4" />
+            <span>
+              {exporting
+                ? 'Generating...'
+                : `Export ${previewRows.length} Records`}
+            </span>
           </button>
         </>
       }
     >
-      <div className="space-y-3.5 text-left">
+      <div className="space-y-4 text-left">
         <div>
-          <label className="form-label">Report Dataset Scope *</label>
+          <label htmlFor="export-dataset" className="form-label">
+            Report Dataset *
+          </label>
           <select
-            value={reportType}
-            onChange={(e) => setReportType(e.target.value)}
-            className="input-field cursor-pointer font-medium"
+            id="export-dataset"
+            value={datasetKey}
+            onChange={(e) => setDatasetKey(e.target.value)}
+            className="input-field cursor-pointer"
           >
-            <option value="users">Organization Users Roster</option>
-            <option value="courses">Course Catalog & Performance Metrics</option>
-            <option value="batches">Cohort Batches & Seat Utilization</option>
-            <option value="enrollments">Active Learner Enrollments & Completion Status</option>
+            {customExportOverride && (
+              <option value={customExportOverride.key}>
+                Current Filtered View ({customExportOverride.rows.length} rows)
+              </option>
+            )}
+            <option value="executive">Executive Curriculum Summary</option>
+            <option value="learners">Learner Reports Roster</option>
+            <option value="courses">Course Performance Report</option>
+            <option value="instructors">Instructor Performance Report</option>
+            <option value="enrollments">Enrollment Reports Ledger</option>
+            <option value="completion">Completion &amp; Certification Outcomes</option>
           </select>
         </div>
 
         <div>
-          <label className="form-label">Export Format *</label>
-          <div className="grid grid-cols-2 gap-3">
+          <label className="form-label">Supported Export Format *</label>
+          <div className="org-rep-export-formats">
             <button
               type="button"
               onClick={() => setFormat('csv')}
-              className={`p-3 rounded-xl border text-center font-medium text-[13px] transition-colors cursor-pointer ${
-                format === 'csv' ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)] font-bold' : 'border-[var(--color-border)]'
-              }`}
+              className={`org-rep-format-btn ${format === 'csv' ? 'active' : ''}`}
             >
-              CSV Spreadsheet (.csv)
+              <FileSpreadsheet className="w-4 h-4" />
+              <span>CSV (.csv)</span>
             </button>
             <button
               type="button"
               onClick={() => setFormat('json')}
-              className={`p-3 rounded-xl border text-center font-medium text-[13px] transition-colors cursor-pointer ${
-                format === 'json' ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)] font-bold' : 'border-[var(--color-border)]'
-              }`}
+              className={`org-rep-format-btn ${format === 'json' ? 'active' : ''}`}
             >
-              JSON Data Package (.json)
+              <FileJson className="w-4 h-4" />
+              <span>JSON (.json)</span>
             </button>
           </div>
+        </div>
+
+        <div className="org-rep-export-note">
+          <Info className="w-4 h-4 shrink-0" />
+          <span>
+            Exports respect the active organization scope ({organizationName}), reporting window ({dateLabel}), and any filtered table rows. Excel (.xlsx) and PDF rendering are not bundled in this client build.
+          </span>
         </div>
       </div>
     </Modal>

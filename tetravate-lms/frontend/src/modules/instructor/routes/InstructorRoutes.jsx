@@ -34,7 +34,6 @@ import { Analytics } from '../pages/Analytics';
 import { Reports } from '../pages/Reports';
 import { MyProfile } from '../pages/MyProfile';
 import { Settings } from '../pages/Settings';
-import { Phase1PlaceholderPage } from '../pages/Phase1PlaceholderPage';
 
 export function InstructorRoutes() {
   return (

@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -9,6 +9,8 @@ import {
   Layers,
   UserPlus,
   BarChart3,
+  CalendarDays,
+  Award,
   Bell,
   Settings,
   User,
@@ -16,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { NAV_GROUPS } from '../../constants/navigationItems';
+import { useAuth } from '../../../../hooks/useAuth';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -26,6 +29,8 @@ const ICON_MAP = {
   Layers,
   UserPlus,
   BarChart3,
+  CalendarDays,
+  Award,
   Bell,
   Settings,
   User,
@@ -36,7 +41,11 @@ export const OrganizationSidebar = ({
   onMobileClose,
   badgeCounts = {},
   tenant,
+  onSignOut,
 }) => {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
   return (
     <>
       {/* Mobile Drawer Backdrop */}
@@ -106,6 +115,7 @@ export const OrganizationSidebar = ({
                       <NavLink
                         to={item.path}
                         onClick={onMobileClose}
+                        title={item.label}
                         className={({ isActive }) =>
                           `org-nav-item ${isActive ? 'active' : ''}`
                         }
@@ -149,7 +159,15 @@ export const OrganizationSidebar = ({
             <span>Tenant: {tenant?.shortCode || 'AT'}</span>
             <button
               type="button"
-              onClick={() => alert('Signed out of Apex Tech Academy.')}
+              onClick={() => {
+                if (onMobileClose) onMobileClose();
+                if (onSignOut) {
+                  onSignOut();
+                } else {
+                  logout();
+                  navigate('/login', { replace: true });
+                }
+              }}
               className="org-signout-btn"
             >
               <LogOut className="w-4 h-4" />

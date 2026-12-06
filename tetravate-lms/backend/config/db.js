@@ -1,17 +1,40 @@
 import pg from 'pg';
 import { config } from './env.js';
+import { sslFor } from './ssl.js';
 import { logger } from '../utils/logger.js';
 import { getSqliteDb, sqliteQuery } from './sqliteDb.js';
 
 const { Pool } = pg;
 
+// Supabase (and every hosted PostgreSQL provider) requires TLS. The shared
+// helper verifies the server against the Supabase Root 2021 CA with
+// rejectUnauthorized: true and skips SSL only for local databases.
+
 export const pool = new Pool({
   connectionString: config.databaseUrl || undefined,
-  connectionTimeoutMillis: 3000,
+  connectionTimeoutMillis: 10000,
+  idleTimeoutMillis: 30000,
+  max: parseInt(process.env.DB_POOL_MAX || '10', 10),
+  ssl: sslFor(config.databaseUrl),
+});
+
+// Session-mode pool (port 5432) used only for schema bootstrap/migrations.
+// Transaction-mode pooling (port 6543) cannot keep the advisory lock that
+// serialises concurrent bootstrap runs.
+export const migrationPool = new Pool({
+  connectionString: config.directUrl || config.databaseUrl || undefined,
+  connectionTimeoutMillis: 20000,
+  idleTimeoutMillis: 10000,
+  max: 2,
+  ssl: sslFor(config.directUrl || config.databaseUrl),
 });
 
 pool.on('error', (err) => {
   logger.error('Unexpected PostgreSQL pool error:', err.message);
+});
+
+migrationPool.on('error', (err) => {
+  logger.error('Unexpected PostgreSQL migration pool error:', err.message);
 });
 
 // DEMO_DB_MODE=2 forces SQLite3 Demo DB 2 (exact full-schema replica).

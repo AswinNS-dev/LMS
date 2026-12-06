@@ -14,6 +14,12 @@ export const config = {
   corsOrigin: process.env.CORS_ORIGIN || 'http://localhost:5173',
   apiPrefix: process.env.API_PREFIX || '/api/v1',
   databaseUrl: process.env.DATABASE_URL || '',
+  // Session-mode connection (port 5432). Required for migrations and the
+  // startup bootstrap because transaction pooling cannot hold advisory locks.
+  directUrl: process.env.DIRECT_URL || process.env.DATABASE_URL || '',
+  supabaseUrl: process.env.SUPABASE_URL || '',
+  supabaseAnonKey: process.env.SUPABASE_ANON_KEY || '',
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY || '',
   demoDbMode: parseInt(process.env.DEMO_DB_MODE || '1', 10),
   jwtSecret: process.env.JWT_SECRET || 'tetravate-lms-dev-secret-change-in-production',
   // Optional AI learning assistant (OpenAI-compatible chat completions API).

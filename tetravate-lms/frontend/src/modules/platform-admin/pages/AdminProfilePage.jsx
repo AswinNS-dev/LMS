@@ -3,8 +3,10 @@ import { useSearchParams } from 'react-router-dom';
 import { Save, KeyRound } from 'lucide-react';
 import { platformAdminApi } from '../services/platformAdminApi';
 import { StatusBadge } from '../components/common/StatusBadge';
+import { useAuth } from '../../../hooks/useAuth';
 
 export function AdminProfilePage({ adminUser, showToast }) {
+  const auth = useAuth();
   const [searchParams] = useSearchParams();
   const [tab, setTab] = useState(searchParams.get('tab') === 'security' ? 'security' : 'profile');
   const [firstName, setFirstName] = useState(adminUser?.firstName || 'Aarav');
@@ -26,8 +28,10 @@ export function AdminProfilePage({ adminUser, showToast }) {
       phone,
     });
     setSubmitting(false);
-    if (res.success) showToast('Profile updated successfully', 'success');
-    else showToast(res.message || 'Failed to update profile', 'error');
+    if (res.success) {
+      if (auth?.refreshUser) await auth.refreshUser();
+      showToast('Profile updated successfully', 'success');
+    } else showToast(res.message || 'Failed to update profile', 'error');
   };
 
   const handlePasswordChange = async (e) => {

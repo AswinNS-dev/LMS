@@ -60,6 +60,28 @@ export function AnalyticsReports({ showToast }) {
         </div>
       </div>
 
+      {/* KPI Summary Strip */}
+      <div className="pa-kpi-grid-4">
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Active Organizations</span>
+          <div className="pa-kpi-value">{data.summary?.activeOrganizations ?? 0}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Avg Users / Organization</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-primary)' }}>{data.summary?.avgUsersPerOrg ?? 0}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Avg Courses / Organization</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-info)' }}>{data.summary?.avgCoursesPerOrg ?? 0}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Monthly Recurring Revenue</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-success)' }}>
+            ${(data.summary?.monthlyRecurringRevenue ?? 0).toLocaleString()}
+          </div>
+        </div>
+      </div>
+
       {/* Filters */}
       <div className="pa-card" style={{ marginBottom: 20, padding: '14px 18px' }}>
         <div className="pa-filter-bar" style={{ marginBottom: 0 }}>

@@ -16,6 +16,8 @@ import { useTheme } from '../hooks/useTheme';
 import { learnerApi, unwrap } from '../services/learnerApi';
 import { PageHeader } from '../components/PageHeader';
 import { SectionCard } from '../components/SectionCard';
+import { AccessibilityPanel } from '../components/AccessibilityPanel';
+import { OfflinePanel } from '../components/OfflinePanel';
 import { ErrorState, LoadingState } from '../components/States';
 
 function ToggleRow({ id, title, description, checked, onChange, disabled }) {
@@ -152,6 +154,13 @@ export function SettingsPage() {
 
       <form className="lr-settings-layout" onSubmit={handleSubmit}>
         <div className="lr-settings-main">
+ <SectionCard title="Accessibility" subtitle="Make the learner workspace easier to read and use.">
+ <AccessibilityPanel />
+ </SectionCard>
+
+ <SectionCard title="Offline learning" subtitle="Saved lessons and queued activity from this browser.">
+ <OfflinePanel />
+ </SectionCard>
           <SectionCard
             title="Appearance"
             subtitle="Choose a light or dark interface. Your choice is remembered on this device."

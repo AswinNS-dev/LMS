@@ -19,6 +19,8 @@ import { AnalyticsReports } from './pages/AnalyticsReports';
 import { AuditLogs } from './pages/AuditLogs';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { PlatformSettings } from './pages/PlatformSettings';
+import { RolesPermissions } from './pages/RolesPermissions';
+import { SecurityMonitoring } from './pages/SecurityMonitoring';
 import { AdminProfilePage } from './pages/AdminProfilePage';
 
 export { PLATFORM_ADMIN_PATHS, PLATFORM_NAV_ITEMS } from './constants/navigationItems';
@@ -108,6 +110,14 @@ export function PlatformAdminModule() {
               onSetThemeMode={themeState.setThemeMode}
             />
           }
+        />
+        <Route
+          path="roles"
+          element={<RolesPermissions showToast={showToast} />}
+        />
+        <Route
+          path="security"
+          element={<SecurityMonitoring showToast={showToast} />}
         />
         <Route
           path="profile"

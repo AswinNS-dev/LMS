@@ -1,6 +1,7 @@
 import { config } from '../config/env.js';
 import { learnerModel } from '../models/learnerModel.js';
 import { aiService } from './aiService.js';
+import { learnerEngagementService } from './learnerEngagementService.js';
 
 function httpError(statusCode, code, message) {
   const error = new Error(message);
@@ -421,6 +422,7 @@ export const learnerService = {
         contentType: lesson.contentType,
         contentUrl: lesson.contentUrl || null,
         contentText: lesson.contentText || null,
+ transcript: lesson.transcript || null,
         estimatedMinutes: lesson.estimatedMinutes,
         position: lesson.position,
         module: { id: lesson.moduleId, title: lesson.moduleTitle },
@@ -459,7 +461,15 @@ export const learnerService = {
     });
 
     const progress = await learnerModel.recalculateCourseProgress(userId, lesson.courseId, organizationId);
-    let certificate = null;
+    // Streak days and achievement badges come from real completion events. A
+ // bookkeeping failure is logged inside recordActivity and never blocks the
+ // completion the learner just earned.
+ await learnerEngagementService.recordActivity({
+ userId,
+ organizationId,
+ source: 'LESSON',
+ });
+ let certificate = null;
     if (progress && num(progress.lessonCount) > 0 && num(progress.progress) >= 100) {
       certificate = await learnerModel.issueCertificate({
         userId,
@@ -759,6 +769,13 @@ export const learnerService = {
 
     const submitted = await learnerModel.findAttempt(attemptId, userId, organizationId);
     const review = await this.buildAttemptReview(submitted);
+ if (!submission.expired) {
+ await learnerEngagementService.recordActivity({
+ userId,
+ organizationId,
+ source: 'ASSESSMENT',
+ });
+ }
     return {
       ...review,
       // True when the server deadline had already passed and late answers were

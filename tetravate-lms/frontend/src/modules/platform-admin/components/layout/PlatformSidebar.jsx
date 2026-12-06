@@ -1,7 +1,7 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
-import { Layers, PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
-import { PLATFORM_NAV_ITEMS } from '../../constants/navigationItems';
+import { NavLink, Link } from 'react-router-dom';
+import { Layers, PanelLeftClose, PanelLeftOpen, Sun, Moon, X } from 'lucide-react';
+import { PLATFORM_ADMIN_PATHS, PLATFORM_NAV_ITEMS } from '../../constants/navigationItems';
 
 export function PlatformSidebar({
   collapsed,
@@ -9,8 +9,12 @@ export function PlatformSidebar({
   mobileOpen,
   onCloseMobile,
   unreadNotifications = 0,
+  resolvedTheme,
+  onToggleTheme,
+  adminUser,
 }) {
-  const sections = ['Overview', 'Tenant Operations', 'Billing & Insights', 'Governance'];
+  const sections = ['Overview', 'Tenant Operations', 'Billing & Insights', 'Governance', 'Security'];
+  const initials = `${adminUser?.firstName?.[0] || 'A'}${adminUser?.lastName?.[0] || 'M'}`;
 
   return (
     <>
@@ -20,7 +24,7 @@ export function PlatformSidebar({
       />
       <aside className={`pa-sidebar ${collapsed ? 'collapsed' : ''} ${mobileOpen ? 'mobile-open' : ''}`}>
         <div className="pa-sidebar-brand">
-          <div className="pa-brand-mark">
+          <Link to={PLATFORM_ADMIN_PATHS.DASHBOARD} className="pa-brand-mark" onClick={onCloseMobile}>
             <div className="pa-brand-logo">
               <Layers size={18} />
             </div>
@@ -30,7 +34,7 @@ export function PlatformSidebar({
                 <div className="pa-brand-subtitle">Platform Admin</div>
               </div>
             )}
-          </div>
+          </Link>
 
           {mobileOpen && (
             <button
@@ -75,19 +79,60 @@ export function PlatformSidebar({
 
         <div className="pa-sidebar-footer">
           {!collapsed && (
-            <span style={{ fontSize: 11.5, color: 'var(--pa-text-muted)', fontWeight: 500 }}>
-              Global Control Plane
-            </span>
+            <Link
+              to={PLATFORM_ADMIN_PATHS.PROFILE}
+              className="pa-sidebar-profile"
+              onClick={onCloseMobile}
+            >
+              <div
+                style={{
+                  width: 30,
+                  height: 30,
+                  borderRadius: 8,
+                  background: 'var(--pa-primary)',
+                  color: '#FFFFFF',
+                  fontSize: 11.5,
+                  fontWeight: 700,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {initials}
+              </div>
+              <div style={{ minWidth: 0, flex: 1 }}>
+                <div style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                  {adminUser?.firstName || 'Aarav'} {adminUser?.lastName || 'Mehta'}
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--pa-text-muted)' }}>Global Admin</div>
+              </div>
+            </Link>
           )}
-          <button
-            type="button"
-            className="pa-icon-btn"
-            onClick={onToggleCollapse}
-            title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
-          </button>
+
+          <div className="pa-sidebar-controls" style={{ justifyContent: collapsed ? 'center' : 'space-between' }}>
+            {!collapsed && (
+              <button
+                type="button"
+                className="pa-btn pa-btn-secondary pa-btn-sm"
+                style={{ flex: 1 }}
+                onClick={onToggleTheme}
+                title="Toggle theme"
+              >
+                {resolvedTheme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+                <span>{resolvedTheme === 'dark' ? 'Light' : 'Dark'}</span>
+              </button>
+            )}
+            <button
+              type="button"
+              className="pa-icon-btn"
+              onClick={onToggleCollapse}
+              title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {collapsed ? <PanelLeftOpen size={16} /> : <PanelLeftClose size={16} />}
+            </button>
+          </div>
         </div>
       </aside>
     </>

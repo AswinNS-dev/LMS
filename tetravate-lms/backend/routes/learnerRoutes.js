@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { learnerController } from '../controllers/learnerController.js';
+import learnerExperienceRoutes from './learnerExperienceRoutes.js';
 import { authenticate, authorizeRoles, requireTenant } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -46,5 +47,9 @@ router.put('/settings', learnerController.updateSettings);
 router.get('/ai/status', learnerController.aiStatus);
 router.post('/ai/chat', learnerController.aiChat);
 router.get('/ai/materials', learnerController.aiMaterials);
+
+// Phase 2 learner experience features (study planner, notes, flashcards, practice,
+// discussions, achievements, search, documents, accessibility, feedback).
+router.use('/experience', learnerExperienceRoutes);
 
 export default router;

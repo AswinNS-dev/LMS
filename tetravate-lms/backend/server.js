@@ -21,6 +21,9 @@ app.use(
     credentials: true,
   })
 );
+// Learner document uploads carry a base64 payload. Allow a larger JSON body for
+// that single endpoint only; every other route keeps the default limit.
+app.use(config.apiPrefix + '/learner/experience/documents', express.json({ limit: '8mb' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use(requestLogger);

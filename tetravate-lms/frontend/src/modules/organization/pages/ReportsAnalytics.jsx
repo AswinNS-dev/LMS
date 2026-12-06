@@ -1,214 +1,308 @@
-import React, { useState } from 'react';
-import { StatCard } from '../components/common/StatCard';
-import { MetricChartCard } from '../components/reports/MetricChartCard';
+import React, { useState, useEffect, useMemo, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  Download,
+  RefreshCw,
+  Calendar,
+  LayoutDashboard,
+  Users,
+  BookOpen,
+  GraduationCap,
+  UserPlus,
+  Award,
+  AlertTriangle,
+  Building2,
+} from 'lucide-react';
+import { useAuth } from '../../../hooks/useAuth';
+import { organizationApi } from '../services/organizationApi';
+import {
+  REPORT_TABS,
+  DATE_RANGE_OPTIONS,
+  buildOrganizationReportModel,
+} from '../services/reportsAnalyticsService';
+import { ExecutiveOverviewTab } from '../components/reports/tabs/ExecutiveOverviewTab';
+import { LearnerReportsTab } from '../components/reports/tabs/LearnerReportsTab';
+import { CourseReportsTab } from '../components/reports/tabs/CourseReportsTab';
+import { InstructorReportsTab } from '../components/reports/tabs/InstructorReportsTab';
+import { EnrollmentReportsTab } from '../components/reports/tabs/EnrollmentReportsTab';
+import { CompletionReportsTab } from '../components/reports/tabs/CompletionReportsTab';
 import { ExportReportModal } from '../components/reports/ExportReportModal';
-import { Download, TrendingUp, Award, Users, BookOpen } from 'lucide-react';
+
+const TAB_ICONS = {
+  executive: LayoutDashboard,
+  learners: Users,
+  courses: BookOpen,
+  instructors: GraduationCap,
+  enrollments: UserPlus,
+  completion: Award,
+};
+
+const VALID_TAB_IDS = new Set(REPORT_TABS.map((t) => t.id));
+const VALID_RANGE_IDS = new Set(DATE_RANGE_OPTIONS.map((r) => r.id));
 
 export const ReportsAnalytics = ({ data }) => {
-  const [isExportOpen, setIsExportOpen] = useState(false);
-  const [dateRange, setDateRange] = useState('30d');
-  const [reportType, setReportType] = useState('all');
+  const auth = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Category completion data for bar chart
-  const categoryChartData = [
-    { label: 'Cloud & AI', value: 86, color: '#2563EB' },
-    { label: 'Security', value: 79, color: '#16A34A' },
-    { label: 'Data Eng', value: 68, color: '#0284C7' },
-    { label: 'DevOps', value: 74, color: '#D97706' },
-  ];
+  const paramTab = searchParams.get('tab');
+  const paramRange = searchParams.get('range');
+
+  const activeTab = VALID_TAB_IDS.has(paramTab) ? paramTab : 'executive';
+  const dateRange = VALID_RANGE_IDS.has(paramRange) ? paramRange : '30d';
+
+  const [customStart, setCustomStart] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 29);
+    return d.toISOString().split('T')[0];
+  });
+  const [customEnd, setCustomEnd] = useState(() => new Date().toISOString().split('T')[0]);
+
+  const [isExportOpen, setIsExportOpen] = useState(false);
+  const [exportOverride, setExportOverride] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [backendState, setBackendState] = useState({
+    organization: null,
+    members: [],
+    courses: [],
+  });
+
+  const activeOrganizationId =
+    auth?.organization?.id ||
+    auth?.user?.organizationId ||
+    data?.activeOrganizationId ||
+    '11111111-1111-1111-1111-111111111111';
+
+  const organizationName =
+    backendState.organization?.name ||
+    auth?.organization?.name ||
+    data?.orgSettings?.name ||
+    'Apex Tech Academy';
+
+  const syncBackendData = useCallback(async (showFeedback = false) => {
+    setSyncing(true);
+    try {
+      const [orgRes, membersRes, coursesRes] = await Promise.all([
+        organizationApi.getCurrentOrganization(),
+        organizationApi.getOrganizationMembers(),
+        organizationApi.getCourses(),
+      ]);
+      setBackendState({
+        organization: orgRes?.data || null,
+        members: membersRes?.data?.users || [],
+        courses: coursesRes?.data?.courses || [],
+      });
+      if (showFeedback && data?.showToast) {
+        data.showToast('Analytics data refreshed from organization records');
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [data]);
+
+  useEffect(() => {
+    syncBackendData(false);
+  }, [activeOrganizationId]);
+
+  const handleTabChange = (nextTabId) => {
+    if (!VALID_TAB_IDS.has(nextTabId)) return;
+    setSearchParams({ tab: nextTabId, range: dateRange });
+  };
+
+  const handleRangeChange = (nextRangeId) => {
+    if (!VALID_RANGE_IDS.has(nextRangeId)) return;
+    setSearchParams({ tab: activeTab, range: nextRangeId });
+  };
+
+  const model = useMemo(
+    () =>
+      buildOrganizationReportModel({
+        data,
+        backendState,
+        activeOrganizationId,
+        rangeId: dateRange,
+        customStart,
+        customEnd,
+      }),
+    [data, backendState, activeOrganizationId, dateRange, customStart, customEnd]
+  );
+
+  const handleOpenExportFromTable = (key, rows) => {
+    setExportOverride({ key, rows });
+    setIsExportOpen(true);
+  };
+
+  const handleOpenGlobalExport = () => {
+    setExportOverride(null);
+    setIsExportOpen(true);
+  };
+
+  const renderActiveReport = () => {
+    switch (activeTab) {
+      case 'learners':
+        return <LearnerReportsTab model={model} onExportRows={handleOpenExportFromTable} />;
+      case 'courses':
+        return <CourseReportsTab model={model} onExportRows={handleOpenExportFromTable} />;
+      case 'instructors':
+        return <InstructorReportsTab model={model} onExportRows={handleOpenExportFromTable} />;
+      case 'enrollments':
+        return <EnrollmentReportsTab model={model} onExportRows={handleOpenExportFromTable} />;
+      case 'completion':
+        return <CompletionReportsTab model={model} onExportRows={handleOpenExportFromTable} />;
+      case 'executive':
+      default:
+        return (
+          <ExecutiveOverviewTab
+            model={model}
+            onSwitchTab={handleTabChange}
+            onExportRows={handleOpenExportFromTable}
+          />
+        );
+    }
+  };
 
   return (
-    <div className="space-y-6 text-left">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div className="org-rep-page">
+      {/* A. Global Report Page Header */}
+      <header className="org-rep-header">
         <div>
-          <h1 className="font-display font-bold text-[24px] tracking-tight" style={{ color: 'var(--color-text-primary)' }}>
-            Reports &amp; Learning Analytics
-          </h1>
-          <p className="text-[13px]" style={{ color: 'var(--color-text-muted)' }}>
-            Executive multi-tenant metrics on student progress, faculty allocations, and curriculum outcomes.
+          <div className="org-rep-breadcrumb">Organization / Reports &amp; Analytics</div>
+          <h1 className="org-rep-title">Reports &amp; Learning Analytics</h1>
+          <p className="org-rep-subtitle">
+            Gain actionable insights into learner performance, course effectiveness and organizational learning outcomes.
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {/* Date Range Selector */}
-          <select
-            value={dateRange}
-            onChange={(e) => setDateRange(e.target.value)}
-            className="input-field text-[12.5px] h-9 px-3 py-1 cursor-pointer font-medium"
-            style={{ width: 'auto' }}
-          >
-            <option value="7d">Last 7 Days</option>
-            <option value="30d">Last 30 Days</option>
-            <option value="90d">Last 90 Days</option>
-            <option value="ytd">Year to Date (2026)</option>
-          </select>
+        <div className="org-rep-header-actions">
+          <div className="org-rep-date-select-wrap">
+            <Calendar className="w-4 h-4 shrink-0" style={{ color: 'var(--color-primary)' }} />
+            <select
+              aria-label="Select reporting date range"
+              value={dateRange}
+              onChange={(e) => handleRangeChange(e.target.value)}
+              className="input-field org-rep-date-select"
+            >
+              {DATE_RANGE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
 
           <button
             type="button"
-            onClick={() => setIsExportOpen(true)}
-            className="btn-primary h-9 px-4 rounded-xl text-[12.5px] cursor-pointer flex items-center gap-1.5 self-start sm:self-auto"
+            onClick={() => syncBackendData(true)}
+            disabled={syncing}
+            className="btn-secondary org-rep-btn"
+            title="Refresh organization analytics data"
           >
-            <Download style={{ width: '15px', height: '15px', color: '#FFFFFF' }} />
-            <span>Export Analytics Report</span>
+            <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} />
+            <span>{syncing ? 'Syncing...' : 'Refresh'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenGlobalExport}
+            className="btn-primary org-rep-btn"
+          >
+            <Download className="w-4 h-4" />
+            <span>Export Report</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      {/* Report Categories Tabs */}
-      <div className="flex items-center gap-2 border-b overflow-x-auto pb-2" style={{ borderColor: 'var(--color-border)' }}>
-        {[
-          { id: 'all', label: 'Executive Overview' },
-          { id: 'learners', label: 'Learner Reports' },
-          { id: 'courses', label: 'Course Reports' },
-          { id: 'instructors', label: 'Instructor Reports' },
-          { id: 'enrollments', label: 'Enrollment Reports' },
-          { id: 'completion', label: 'Completion Reports' },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setReportType(tab.id)}
-            className="px-3 py-1.5 rounded-lg text-[12.5px] font-medium transition-colors cursor-pointer"
-            style={{
-              backgroundColor: reportType === tab.id ? 'var(--color-primary-soft)' : 'transparent',
-              color: reportType === tab.id ? 'var(--color-primary)' : 'var(--color-text-muted)',
-              fontWeight: reportType === tab.id ? 600 : 500,
-            }}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
-
-      {/* Top 4 Metric Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard
-          title="Active Learning Base"
-          value="420"
-          trend="+18 this month"
-          trendType="positive"
-          iconName="Users"
-        />
-        <StatCard
-          title="Course Completion Rate"
-          value="78.4%"
-          trend="+4.2% vs last term"
-          trendType="positive"
-          iconName="Award"
-        />
-        <StatCard
-          title="Total Certificates Issued"
-          value="184"
-          trend="Certified graduates"
-          trendType="primary"
-          iconName="CheckCircle"
-        />
-        <StatCard
-          title="Avg. Study Hours / Week"
-          value="14.6 hrs"
-          trend="Strong engagement"
-          trendType="positive"
-          iconName="TrendingUp"
-        />
-      </div>
-
-      {/* Interactive Pure SVG Visualizations Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        <MetricChartCard
-          title="Enrollment Trajectory"
-          subtitle="New learner additions over the past 4 months"
-          type="line"
-        />
-        <MetricChartCard
-          title="Completion by Category"
-          subtitle="Average completion rate across academic tracks"
-          type="bar"
-          data={categoryChartData}
-        />
-        <MetricChartCard
-          title="Learner Engagement Ratio"
-          subtitle="Activity distribution across total seat capacity"
-          type="donut"
-        />
-      </div>
-
-      {/* Detailed Course Breakdown Table */}
-      <div className="surface-card rounded-2xl p-5 space-y-4">
-        <div className="pb-3 border-b flex items-center justify-between" style={{ borderColor: 'var(--color-border)' }}>
-          <div>
-            <h3 className="font-display font-bold text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
-              Curriculum Outcome Breakdown
-            </h3>
-            <p className="text-[12px]" style={{ color: 'var(--color-text-muted)' }}>
-              Audited course performance and student progress across all active offerings
-            </p>
-          </div>
-          <span className="font-mono text-[11px] px-2.5 py-0.5 rounded pill-primary font-semibold">
-            {data.courses.length} Active Tracks
+      {/* Custom Date Inputs & Active Reporting Period Bar */}
+      <div className="org-rep-period-bar">
+        <div className="org-rep-period-info">
+          <span className="org-rep-period-chip">
+            <Calendar className="w-3.5 h-3.5" style={{ color: 'var(--color-primary)' }} />
+            <span>
+              Reporting Period: <strong>{model.window.label}</strong>
+            </span>
+          </span>
+          <span className="org-rep-scope-chip">
+            <Building2 className="w-3.5 h-3.5" />
+            <span>Scope: {organizationName}</span>
           </span>
         </div>
 
-        <div className="org-table-container">
-          <table className="org-table">
-            <thead>
-              <tr>
-                <th>Course</th>
-                <th>Category</th>
-                <th>Assigned Faculty</th>
-                <th>Enrolled</th>
-                <th>Completion Rate</th>
-                <th>Status</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.courses.map((c) => (
-                <tr key={c.id}>
-                  <td>
-                    <span className="font-mono text-[11px] font-bold px-2 py-0.5 rounded pill-primary mr-2">
-                      {c.code}
-                    </span>
-                    <span className="font-semibold" style={{ color: 'var(--color-text-primary)' }}>
-                      {c.title}
-                    </span>
-                  </td>
-                  <td>{c.category}</td>
-                  <td className="font-semibold">{c.instructor}</td>
-                  <td className="font-mono tabular-nums font-semibold">{c.enrolled}</td>
-                  <td>
-                    <div className="flex items-center gap-2">
-                      <div className="w-20 h-1.5 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--color-bg-subtle)' }}>
-                        <div
-                          className="h-full rounded-full"
-                          style={{
-                            width: `${c.completion}%`,
-                            backgroundColor: c.completion >= 70 ? 'var(--color-success)' : 'var(--color-primary)',
-                          }}
-                        />
-                      </div>
-                      <span className="font-mono text-[12px] font-semibold tabular-nums" style={{ color: 'var(--color-success)' }}>
-                        {c.completion}%
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <span className="pill-badge pill-success text-[11px]">{c.status}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        {dateRange === 'custom' && (
+          <div className="org-rep-custom-dates">
+            <label className="org-rep-custom-field">
+              <span>From</span>
+              <input
+                type="date"
+                aria-label="Custom start date"
+                value={customStart}
+                onChange={(e) => setCustomStart(e.target.value)}
+                className="input-field org-rep-date-input"
+              />
+            </label>
+            <label className="org-rep-custom-field">
+              <span>To</span>
+              <input
+                type="date"
+                aria-label="Custom end date"
+                value={customEnd}
+                onChange={(e) => setCustomEnd(e.target.value)}
+                className="input-field org-rep-date-input"
+              />
+            </label>
+          </div>
+        )}
       </div>
 
-      {/* Export Report Modal */}
+      {!model.window.valid && model.window.error && (
+        <div className="org-ann-error-banner" role="alert">
+          <AlertTriangle className="w-4 h-4 shrink-0" />
+          <span>{model.window.error}</span>
+        </div>
+      )}
+
+      {/* B. Distinct Segmented Report Navigation Container */}
+      <nav className="org-rep-tabs-shell custom-scroll" aria-label="Report Categories">
+        <div className="org-rep-tabs-list" role="tablist">
+          {REPORT_TABS.map((tab) => {
+            const Icon = TAB_ICONS[tab.id] || LayoutDashboard;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={isActive}
+                onClick={() => handleTabChange(tab.id)}
+                className={`org-rep-tab-btn ${isActive ? 'active' : ''}`}
+              >
+                <Icon className="w-4 h-4 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* C. Active Report Tab Content */}
+      <main key={`${activeTab}-${dateRange}`} aria-live="polite">
+        {renderActiveReport()}
+      </main>
+
+      {/* Export Modal */}
       <ExportReportModal
         isOpen={isExportOpen}
-        onClose={() => setIsExportOpen(false)}
-        users={data.users}
-        courses={data.courses}
-        batches={data.batches}
-        enrollments={data.activeEnrollments}
+        onClose={() => {
+          setIsExportOpen(false);
+          setExportOverride(null);
+        }}
+        activeTab={activeTab}
+        rangeId={dateRange}
+        dateLabel={model.window.label}
+        organizationName={organizationName}
+        model={model}
+        customExportOverride={exportOverride}
+        onExportComplete={(msg, type = 'success') => {
+          if (data?.showToast) data.showToast(msg, type);
+        }}
       />
     </div>
   );

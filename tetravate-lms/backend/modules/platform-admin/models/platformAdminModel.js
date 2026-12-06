@@ -451,7 +451,10 @@ export const platformAdminModel = {
       ORDER BY price ASC
     `;
     const res = await query(sql);
-    return res.rows;
+    return res.rows.map((row) => ({
+      ...row,
+      features: typeof row.features === 'string' ? JSON.parse(row.features || '[]') : row.features || [],
+    }));
   },
 
   async createPlan(payload) {
@@ -644,7 +647,7 @@ export const platformAdminModel = {
       params.push(category);
       idx += 1;
     }
-    if (unreadOnly) {
+    if (unreadOnly === true || unreadOnly === 'true') {
       conditions.push(`is_read = FALSE`);
     }
     const sql = `
@@ -683,7 +686,15 @@ export const platformAdminModel = {
     const res = await query(`SELECT key, category, value FROM platform_settings`);
     const result = {};
     for (const row of res.rows) {
-      result[row.key] = row.value;
+      let parsed = row.value;
+      if (typeof parsed === 'string') {
+        try {
+          parsed = JSON.parse(parsed);
+        } catch {
+          parsed = {};
+        }
+      }
+      result[row.key] = parsed;
     }
     return result;
   },
@@ -698,5 +709,91 @@ export const platformAdminModel = {
     `;
     const res = await query(sql, [key, category.toUpperCase(), JSON.stringify(value), updatedBy]);
     return res.rows[0];
+  },
+
+  // ---------------- PLATFORM ANNOUNCEMENTS ----------------
+  async listAnnouncements() {
+    const sql = `
+      SELECT
+        pa.id, pa.title, pa.message,
+        pa.target_audience AS "targetAudience",
+        pa.priority, pa.status,
+        pa.published_at AS "publishedAt",
+        pa.created_at AS "createdAt",
+        COALESCE(u.first_name || ' ' || u.last_name, 'Platform Admin') AS "createdBy"
+      FROM platform_announcements pa
+      LEFT JOIN users u ON u.id = pa.created_by
+      ORDER BY pa.created_at DESC
+    `;
+    const res = await query(sql);
+    return res.rows;
+  },
+
+  async createAnnouncement(payload, createdBy = null) {
+    const audienceMap = { ALL_USERS: 'ALL', ALL: 'ALL', ORG_ADMINS: 'ORG_ADMINS', INSTRUCTORS: 'INSTRUCTORS', LEARNERS: 'LEARNERS' };
+    const priorityMap = { INFO: 'NORMAL', NORMAL: 'NORMAL', LOW: 'LOW', HIGH: 'HIGH', URGENT: 'URGENT', WARNING: 'HIGH', CRITICAL: 'URGENT' };
+    const targetAudience = audienceMap[payload.targetAudience] || 'ALL';
+    const priority = priorityMap[payload.priority] || 'NORMAL';
+    const status = payload.status || 'DRAFT';
+    const publishedAt = status === 'PUBLISHED' ? new Date().toISOString() : null;
+
+    const sql = `
+      INSERT INTO platform_announcements (title, message, target_audience, priority, status, published_at, created_by)
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      RETURNING
+        id, title, message,
+        target_audience AS "targetAudience",
+        priority, status,
+        published_at AS "publishedAt",
+        created_at AS "createdAt"
+    `;
+    const res = await query(sql, [
+      payload.title,
+      payload.message,
+      targetAudience,
+      priority,
+      status,
+      publishedAt,
+      createdBy,
+    ]);
+    return res.rows[0];
+  },
+
+  async updateAnnouncement(id, payload) {
+    const status = payload.status ?? null;
+    const publishedAt = status === 'PUBLISHED' ? new Date().toISOString() : null;
+    const sql = `
+      UPDATE platform_announcements
+      SET
+        title = COALESCE($1, title),
+        message = COALESCE($2, message),
+        target_audience = COALESCE($3, target_audience),
+        priority = COALESCE($4, priority),
+        status = COALESCE($5, status),
+        published_at = COALESCE($6, published_at),
+        updated_at = NOW()
+      WHERE id = $7
+      RETURNING
+        id, title, message,
+        target_audience AS "targetAudience",
+        priority, status,
+        published_at AS "publishedAt",
+        created_at AS "createdAt"
+    `;
+    const res = await query(sql, [
+      payload.title ?? null,
+      payload.message ?? null,
+      payload.targetAudience ?? null,
+      payload.priority ?? null,
+      status,
+      publishedAt,
+      id,
+    ]);
+    return res.rows[0] || null;
+  },
+
+  async deleteAnnouncement(id) {
+    const res = await query(`DELETE FROM platform_announcements WHERE id = $1 RETURNING id, title`, [id]);
+    return res.rows[0] || null;
   },
 };
