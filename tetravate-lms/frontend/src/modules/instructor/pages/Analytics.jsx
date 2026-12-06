@@ -5,10 +5,13 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  Calendar,
   ClipboardCheck,
+  Clock,
   Download,
   FileSpreadsheet,
   FileText,
+  Filter,
   RefreshCw,
   Search,
   UserCheck,
@@ -40,10 +43,13 @@ import {
   TrendLineChart,
 } from '../components/analytics/AnalyticsCharts';
 import {
+  DATE_PRESETS,
   exportRowsToCsv,
   fmtNum,
   fmtPct,
+  formatPeriodSummary,
   paginateRows,
+  resolveDatePreset,
   sortRows,
 } from '../components/analytics/reportUtils';
 
@@ -68,6 +74,7 @@ export function Analytics() {
   const [activeTab, setActiveTab] = useState('overview');
   const [courseId, setCourseId] = useState('ALL');
   const [category, setCategory] = useState('ALL');
+  const [datePreset, setDatePreset] = useState('all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [searchInput, setSearchInput] = useState('');
@@ -87,6 +94,7 @@ export function Analytics() {
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [lastRefreshed, setLastRefreshed] = useState(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -96,7 +104,14 @@ export function Analytics() {
     return () => clearTimeout(t);
   }, [searchInput]);
 
+  const dateRangeInvalid = Boolean(startDate && endDate && startDate > endDate);
+
   const loadAnalytics = useCallback(async () => {
+    if (dateRangeInvalid) {
+      setError('Start date cannot be after end date.');
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError('');
     try {
@@ -126,24 +141,41 @@ export function Analytics() {
       setLearnerRows(lRes.data?.learners || []);
       setAssessments(asRes.data?.assessments || {});
       setAttendance(atRes.data?.attendance || {});
+      setLastRefreshed(new Date());
     } catch (err) {
       setError(err.message || 'Failed to load analytics.');
     } finally {
       setLoading(false);
     }
-  }, [courseId, category, startDate, endDate, debouncedSearch]);
+  }, [courseId, category, startDate, endDate, debouncedSearch, dateRangeInvalid]);
 
   useEffect(() => {
     loadAnalytics();
   }, [loadAnalytics]);
 
+  const handlePresetChange = (nextPreset) => {
+    setDatePreset(nextPreset);
+    if (nextPreset !== 'custom') {
+      const resolved = resolveDatePreset(nextPreset);
+      setStartDate(resolved.startDate);
+      setEndDate(resolved.endDate);
+    }
+    setPage(1);
+  };
+
   const hasActiveFilters = Boolean(
-    courseId !== 'ALL' || category !== 'ALL' || startDate || endDate || searchInput.trim()
+    courseId !== 'ALL' ||
+      category !== 'ALL' ||
+      datePreset !== 'all' ||
+      startDate ||
+      endDate ||
+      searchInput.trim()
   );
 
   const handleClearFilters = () => {
     setCourseId('ALL');
     setCategory('ALL');
+    setDatePreset('all');
     setStartDate('');
     setEndDate('');
     setSearchInput('');
@@ -183,6 +215,26 @@ export function Analytics() {
       })),
     [trends]
   );
+
+  const progressDistributionSegments = useMemo(() => {
+    let notStarted = 0;
+    let inProgress = 0;
+    let nearCompletion = 0;
+    let completed = 0;
+    for (const l of learnerRows) {
+      const p = Number(l.courseProgress) || 0;
+      if (p >= 100) completed += 1;
+      else if (p >= 75) nearCompletion += 1;
+      else if (p > 0) inProgress += 1;
+      else notStarted += 1;
+    }
+    return [
+      { label: 'Completed (100%)', value: completed, color: '#16a34a' },
+      { label: 'Near Completion (75–99%)', value: nearCompletion, color: '#2563eb' },
+      { label: 'In Progress (1–74%)', value: inProgress, color: '#d97706' },
+      { label: 'Not Started (0%)', value: notStarted, color: '#64748b' },
+    ];
+  }, [learnerRows]);
 
   const learnerHealthSegments = useMemo(() => {
     const onTrack = learnerRows.filter((l) => l.performanceCategory === 'ON_TRACK').length;
@@ -245,6 +297,24 @@ export function Analytics() {
     [sortedAttendance, page]
   );
 
+  const canExportCurrentTab = useMemo(() => {
+    if (loading) return false;
+    if (activeTab === 'learners') return sortedLearners.length > 0;
+    if (activeTab === 'courses') return sortedCourses.length > 0;
+    if (activeTab === 'assignments') return sortedAssignments.length > 0;
+    if (activeTab === 'assessments') return sortedQuizzes.length > 0;
+    if (activeTab === 'attendance') return sortedAttendance.length > 0;
+    return sortedCourses.length > 0;
+  }, [
+    loading,
+    activeTab,
+    sortedLearners.length,
+    sortedCourses.length,
+    sortedAssignments.length,
+    sortedQuizzes.length,
+    sortedAttendance.length,
+  ]);
+
   const handleExportCurrentTab = () => {
     const stamp = new Date().toISOString().slice(0, 10);
     if (activeTab === 'learners' && sortedLearners.length > 0) {
@@ -261,6 +331,11 @@ export function Analytics() {
       exportRowsToCsv(sortedCourses, `tetravate-executive-analytics-${stamp}.csv`);
     }
   };
+
+  const selectedCourseTitle =
+    courseId === 'ALL'
+      ? 'All Assigned Courses'
+      : courses.find((c) => c.id === courseId)?.title || 'Selected Course';
 
   const renderPagination = (paged) => {
     if (paged.totalItems === 0) return null;
@@ -320,51 +395,90 @@ export function Analytics() {
 
   return (
     <div className="inst-page">
+      {/* Page Header */}
       <div className="inst-asg-page-header">
         <div>
-          <h1 className="inst-asg-heading">Analytics & Insights</h1>
+          <h1 className="inst-asg-heading">Analytics & Reports</h1>
           <p className="inst-asg-subheading">
-            Verified performance metrics across courses, learners, assignments, quizzes, and
-            attendance.
+            Monitor learner progress, course performance and teaching outcomes.
           </p>
         </div>
         <div className="inst-page-header-actions">
-          <Button variant="outline" onClick={handleExportCurrentTab} disabled={loading}>
-            <Download size={15} /> Export Tab CSV
+          <Select
+            value={datePreset}
+            onChange={(e) => handlePresetChange(e.target.value)}
+            aria-label="Select reporting period"
+            style={{ width: 'auto', minWidth: 150 }}
+          >
+            {DATE_PRESETS.map((p) => (
+              <option key={p.value} value={p.value}>
+                {p.label}
+              </option>
+            ))}
+          </Select>
+
+          <Button variant="outline" onClick={loadAnalytics} disabled={loading}>
+            <RefreshCw size={15} /> Refresh
           </Button>
-          <Button as={Link} to="/instructor/reports" variant="primary">
+
+          <Button variant="primary" onClick={handleExportCurrentTab} disabled={!canExportCurrentTab}>
+            <Download size={15} /> Export Report
+          </Button>
+
+          <Button as={Link} to="/instructor/reports" variant="secondary">
             <FileSpreadsheet size={15} /> Reports Center
           </Button>
         </div>
       </div>
 
-      {/* Category Tabs */}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }} role="tablist">
+      {/* Reporting Period Summary Strip */}
+      <div className="inst-analytics-period-strip">
+        <div className="inst-analytics-period-items">
+          <span className="inst-analytics-period-item">
+            <Calendar size={14} />
+            Reporting Period: <strong>{formatPeriodSummary(startDate, endDate)}</strong>
+          </span>
+          <span className="inst-analytics-period-item">
+            <Filter size={14} />
+            Scope: <strong>{selectedCourseTitle}</strong>
+          </span>
+        </div>
+        {lastRefreshed && (
+          <span className="inst-analytics-period-item">
+            <Clock size={13} />
+            Updated {lastRefreshed.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}
+          </span>
+        )}
+      </div>
+
+      {/* Horizontal Tab Navigation */}
+      <div className="inst-analytics-tabs" role="tablist" aria-label="Report categories">
         {TABS.map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
-            <Button
+            <button
               key={tab.id}
+              type="button"
               role="tab"
               aria-selected={active}
-              variant={active ? 'primary' : 'outline'}
-              size="sm"
+              className={`inst-analytics-tab ${active ? 'active' : ''}`}
               onClick={() => handleTabChange(tab.id)}
             >
-              <Icon size={14} /> {tab.label}
-            </Button>
+              <Icon size={15} />
+              <span>{tab.label}</span>
+            </button>
           );
         })}
       </div>
 
-      {/* Filters */}
+      {/* Filter Bar */}
       <div className="inst-filter-bar">
         <div className="inst-search-wrap">
           <Search size={15} className="inst-search-icon" />
           <Input
             className="inst-search-input"
-            placeholder="Search courses, learners, or items..."
+            placeholder="Search courses, learners, assignments, or quizzes..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             aria-label="Search analytics"
@@ -396,34 +510,37 @@ export function Analytics() {
             }}
             aria-label="Filter by learner status"
           >
-            <option value="ALL">All Statuses</option>
+            <option value="ALL">All Performance Statuses</option>
             <option value="ON_TRACK">On Track</option>
             <option value="NEEDS_ATTENTION">Needs Attention</option>
             <option value="AT_RISK">At Risk</option>
           </Select>
         )}
 
-        <Input
-          type="date"
-          value={startDate}
-          onChange={(e) => {
-            setStartDate(e.target.value);
-            setPage(1);
-          }}
-          aria-label="Start date"
-          style={{ width: 'auto' }}
-        />
-
-        <Input
-          type="date"
-          value={endDate}
-          onChange={(e) => {
-            setEndDate(e.target.value);
-            setPage(1);
-          }}
-          aria-label="End date"
-          style={{ width: 'auto' }}
-        />
+        {datePreset === 'custom' && (
+          <>
+            <Input
+              type="date"
+              value={startDate}
+              onChange={(e) => {
+                setStartDate(e.target.value);
+                setPage(1);
+              }}
+              aria-label="Start date"
+              style={{ width: 'auto' }}
+            />
+            <Input
+              type="date"
+              value={endDate}
+              onChange={(e) => {
+                setEndDate(e.target.value);
+                setPage(1);
+              }}
+              aria-label="End date"
+              style={{ width: 'auto' }}
+            />
+          </>
+        )}
 
         {hasActiveFilters && (
           <Button variant="ghost" size="sm" onClick={handleClearFilters}>
@@ -445,27 +562,23 @@ export function Analytics() {
         </Card>
       ) : loading ? (
         <div style={{ display: 'grid', gap: 14 }}>
-          <div className="inst-skeleton" style={{ height: 110, borderRadius: 12 }} />
-          <div className="inst-skeleton" style={{ height: 280, borderRadius: 12 }} />
+          <div className="inst-analytics-kpi-grid">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div key={n} className="inst-skeleton" style={{ height: 108, borderRadius: 12 }} />
+            ))}
+          </div>
+          <div className="inst-analytics-charts-3col">
+            {[1, 2, 3].map((n) => (
+              <div key={n} className="inst-skeleton" style={{ height: 270, borderRadius: 12 }} />
+            ))}
+          </div>
         </div>
       ) : (
         <>
           {activeTab === 'overview' && overview && (
             <>
-              <div className="inst-quiz-kpi-grid">
-                <Card compact className="inst-asg-kpi-card">
-                  <div className="inst-asg-kpi-top">
-                    <span className="inst-asg-kpi-label">Assigned Courses</span>
-                    <span className="inst-asg-kpi-icon tone-accent">
-                      <BookOpen size={16} />
-                    </span>
-                  </div>
-                  <div className="inst-asg-kpi-value">{overview.totalCourses}</div>
-                  <span className="inst-text-muted" style={{ fontSize: 12 }}>
-                    {overview.publishedCourses} published
-                  </span>
-                </Card>
-
+              {/* 6 Balanced KPI Cards */}
+              <div className="inst-analytics-kpi-grid">
                 <Card compact className="inst-asg-kpi-card">
                   <div className="inst-asg-kpi-top">
                     <span className="inst-asg-kpi-label">Active Learners</span>
@@ -475,20 +588,48 @@ export function Analytics() {
                   </div>
                   <div className="inst-asg-kpi-value">{overview.totalLearners}</div>
                   <span className="inst-text-muted" style={{ fontSize: 12 }}>
-                    {overview.totalEnrollments} active enrollments
+                    {overview.totalEnrollments} active course enrollments
                   </span>
                 </Card>
 
                 <Card compact className="inst-asg-kpi-card">
                   <div className="inst-asg-kpi-top">
-                    <span className="inst-asg-kpi-label">Avg Progress</span>
+                    <span className="inst-asg-kpi-label">Published Courses</span>
+                    <span className="inst-asg-kpi-icon tone-accent">
+                      <BookOpen size={16} />
+                    </span>
+                  </div>
+                  <div className="inst-asg-kpi-value">{overview.publishedCourses}</div>
+                  <span className="inst-text-muted" style={{ fontSize: 12 }}>
+                    of {overview.totalCourses} assigned courses
+                  </span>
+                </Card>
+
+                <Card compact className="inst-asg-kpi-card">
+                  <div className="inst-asg-kpi-top">
+                    <span className="inst-asg-kpi-label">Average Course Progress</span>
                     <span className="inst-asg-kpi-icon tone-success">
                       <Award size={16} />
                     </span>
                   </div>
                   <div className="inst-asg-kpi-value">{fmtPct(overview.averageProgress)}</div>
                   <span className="inst-text-muted" style={{ fontSize: 12 }}>
-                    Completion: {fmtPct(overview.completionRate)}
+                    Completion rate: {fmtPct(overview.completionRate)}
+                  </span>
+                </Card>
+
+                <Card compact className="inst-asg-kpi-card">
+                  <div className="inst-asg-kpi-top">
+                    <span className="inst-asg-kpi-label">Assignment Submission Rate</span>
+                    <span className="inst-asg-kpi-icon tone-accent">
+                      <ClipboardCheck size={16} />
+                    </span>
+                  </div>
+                  <div className="inst-asg-kpi-value">
+                    {fmtPct(overview.assignmentSubmissionRate)}
+                  </div>
+                  <span className="inst-text-muted" style={{ fontSize: 12 }}>
+                    {overview.totalSubmissions} total submissions
                   </span>
                 </Card>
 
@@ -501,20 +642,7 @@ export function Analytics() {
                   </div>
                   <div className="inst-asg-kpi-value">{overview.pendingEvaluations}</div>
                   <span className="inst-text-muted" style={{ fontSize: 12 }}>
-                    {overview.totalSubmissions} total submissions
-                  </span>
-                </Card>
-
-                <Card compact className="inst-asg-kpi-card">
-                  <div className="inst-asg-kpi-top">
-                    <span className="inst-asg-kpi-label">Quiz Attempts</span>
-                    <span className="inst-asg-kpi-icon tone-accent">
-                      <ClipboardCheck size={16} />
-                    </span>
-                  </div>
-                  <div className="inst-asg-kpi-value">{overview.totalQuizAttempts}</div>
-                  <span className="inst-text-muted" style={{ fontSize: 12 }}>
-                    Avg score: {fmtPct(overview.averageQuizScorePct)}
+                    {overview.gradedSubmissions} graded submissions
                   </span>
                 </Card>
 
@@ -532,81 +660,198 @@ export function Analytics() {
                 </Card>
               </div>
 
-              <Card>
-                <CardHeader>
-                  <CardTitle>Weekly Teaching & Learning Activity</CardTitle>
-                  <CardDescription>
-                    Assignment submissions, completed quiz attempts, and attended sessions over time.
-                  </CardDescription>
-                </CardHeader>
-                <TrendLineChart
-                  data={trendChartData}
-                  series={[
-                    { key: 'submissions', label: 'Submissions', color: '#2563eb' },
-                    { key: 'quizAttempts', label: 'Quiz Attempts', color: '#d97706' },
-                    { key: 'attendedCount', label: 'Attendance Check-ins', color: '#16a34a' },
-                  ]}
-                  emptyMessage="No weekly activity recorded for the selected course and date range."
-                />
-              </Card>
-
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                  gap: 16,
-                }}
-              >
-                <Card>
+              {/* Three-Column Analytics Charts Section */}
+              <div className="inst-analytics-charts-3col">
+                <Card className="inst-analytics-chart-card">
                   <CardHeader>
-                    <CardTitle>Learner Health Distribution</CardTitle>
+                    <CardTitle>Learner Activity Trend</CardTitle>
                     <CardDescription>
-                      Threshold-based status across active enrollments.
+                      Weekly submissions, quiz attempts, and attendance check-ins.
+                    </CardDescription>
+                  </CardHeader>
+                  <TrendLineChart
+                    data={trendChartData}
+                    series={[
+                      { key: 'submissions', label: 'Submissions', color: '#2563eb' },
+                      { key: 'quizAttempts', label: 'Quizzes', color: '#d97706' },
+                      { key: 'attendedCount', label: 'Attendance', color: '#16a34a' },
+                    ]}
+                    emptyMessage="No weekly activity recorded for this reporting period."
+                  />
+                </Card>
+
+                <Card className="inst-analytics-chart-card">
+                  <CardHeader>
+                    <CardTitle>Course Performance</CardTitle>
+                    <CardDescription>
+                      Average progress and active enrollment across top courses.
+                    </CardDescription>
+                  </CardHeader>
+                  <ComparisonBarChart
+                    data={courseRows.slice(0, 6).map((c) => ({
+                      id: c.courseId,
+                      label: c.courseName,
+                      subtitle: `${c.enrolledLearners} learners`,
+                      value: c.averageProgress,
+                      color: '#2563eb',
+                    }))}
+                    onBarClick={(item) => {
+                      if (item?.id) {
+                        setCourseId(item.id);
+                        setPage(1);
+                      }
+                    }}
+                    emptyMessage="No course performance records available."
+                  />
+                </Card>
+
+                <Card className="inst-analytics-chart-card">
+                  <CardHeader>
+                    <CardTitle>Learner Progress Distribution</CardTitle>
+                    <CardDescription>
+                      Active enrollment progress grouped by completion tier.
                     </CardDescription>
                   </CardHeader>
                   <DistributionDonutChart
-                    segments={learnerHealthSegments}
+                    segments={progressDistributionSegments}
                     centerLabel="Enrollments"
                     emptyMessage="No active learner enrollments found."
                   />
                 </Card>
-
-                <Card>
-                  <CardHeader>
-                    <CardTitle>Course Average Progress</CardTitle>
-                    <CardDescription>
-                      Active enrollment progress comparison by course.
-                    </CardDescription>
-                  </CardHeader>
-                  <ComparisonBarChart
-                    data={courseRows.map((c) => ({
-                      label: c.courseName,
-                      value: c.averageProgress,
-                      color: '#2563eb',
-                    }))}
-                    emptyMessage="No course progress records available."
-                  />
-                </Card>
               </div>
+
+              {/* Full-Width Course Outcome Breakdown Table */}
+              <Card className="inst-asg-table-card">
+                <CardHeader style={{ padding: '1rem 1.25rem 0.5rem' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                    }}
+                  >
+                    <div>
+                      <CardTitle>Course Outcome Breakdown</CardTitle>
+                      <CardDescription>
+                        Enrollment, progress, assignment submission rate, and assessment averages.
+                      </CardDescription>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() =>
+                        exportRowsToCsv(
+                          sortedCourses,
+                          `tetravate-course-outcomes-${new Date().toISOString().slice(0, 10)}.csv`
+                        )
+                      }
+                      disabled={sortedCourses.length === 0}
+                    >
+                      <Download size={14} /> Export View
+                    </Button>
+                  </div>
+                </CardHeader>
+                <TableContainer>
+                  <Table>
+                    <TableHead>
+                      <TableRow>
+                        <TableHeaderCell>
+                          <SortButton col="courseName" label="Course Title" />
+                        </TableHeaderCell>
+                        <TableHeaderCell>Status</TableHeaderCell>
+                        <TableHeaderCell>
+                          <SortButton col="enrolledLearners" label="Enrolled Learners" />
+                        </TableHeaderCell>
+                        <TableHeaderCell>
+                          <SortButton col="averageProgress" label="Avg Progress" />
+                        </TableHeaderCell>
+                        <TableHeaderCell>
+                          <SortButton col="assignmentSubmissionRate" label="Submission Rate" />
+                        </TableHeaderCell>
+                        <TableHeaderCell>
+                          <SortButton col="averageAssignmentScore" label="Assignment Avg" />
+                        </TableHeaderCell>
+                        <TableHeaderCell>
+                          <SortButton col="averageQuizScore" label="Quiz Avg" />
+                        </TableHeaderCell>
+                        <TableHeaderCell>
+                          <SortButton col="attendancePercentage" label="Attendance" />
+                        </TableHeaderCell>
+                      </TableRow>
+                    </TableHead>
+                    <TableBody>
+                      {pagedCourses.items.length === 0 ? (
+                        <TableRow>
+                          <TableCell colSpan={8} className="inst-text-muted">
+                            No course records match the selected filters.
+                          </TableCell>
+                        </TableRow>
+                      ) : (
+                        pagedCourses.items.map((c) => (
+                          <TableRow key={c.courseId}>
+                            <TableCell style={{ fontWeight: 600 }}>
+                              <Link
+                                to={`/instructor/courses/${c.courseId}`}
+                                className="inst-back-link"
+                              >
+                                {c.courseName}
+                              </Link>
+                            </TableCell>
+                            <TableCell>
+                              <Badge variant={c.status === 'PUBLISHED' ? 'success' : 'neutral'}>
+                                {c.status}
+                              </Badge>
+                            </TableCell>
+                            <TableCell>{c.enrolledLearners}</TableCell>
+                            <TableCell>{fmtPct(c.averageProgress)}</TableCell>
+                            <TableCell>{fmtPct(c.assignmentSubmissionRate)}</TableCell>
+                            <TableCell>{fmtPct(c.averageAssignmentScore)}</TableCell>
+                            <TableCell>{fmtPct(c.averageQuizScore)}</TableCell>
+                            <TableCell>{fmtPct(c.attendancePercentage)}</TableCell>
+                          </TableRow>
+                        ))
+                      )}
+                    </TableBody>
+                  </Table>
+                </TableContainer>
+                {renderPagination(pagedCourses)}
+              </Card>
             </>
           )}
 
           {activeTab === 'learners' && (
             <>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Learner Status Distribution</CardTitle>
-                  <CardDescription>
-                    On Track, Needs Attention, and At Risk counts based on progress, grades, and
-                    attendance.
-                  </CardDescription>
-                </CardHeader>
-                <DistributionDonutChart
-                  segments={learnerHealthSegments}
-                  centerLabel="Learners"
-                  emptyMessage="No learner records match the current filters."
-                />
-              </Card>
+              <div className="inst-analytics-charts-2col">
+                <Card className="inst-analytics-chart-card">
+                  <CardHeader>
+                    <CardTitle>Learner Health Distribution</CardTitle>
+                    <CardDescription>
+                      Threshold-based support status across active enrollments.
+                    </CardDescription>
+                  </CardHeader>
+                  <DistributionDonutChart
+                    segments={learnerHealthSegments}
+                    centerLabel="Enrollments"
+                    emptyMessage="No learner records match the current filters."
+                  />
+                </Card>
+
+                <Card className="inst-analytics-chart-card">
+                  <CardHeader>
+                    <CardTitle>Learner Progress Distribution</CardTitle>
+                    <CardDescription>
+                      Completion progress tiers for matching learners.
+                    </CardDescription>
+                  </CardHeader>
+                  <DistributionDonutChart
+                    segments={progressDistributionSegments}
+                    centerLabel="Enrollments"
+                    emptyMessage="No learner records match the current filters."
+                  />
+                </Card>
+              </div>
 
               <Card className="inst-asg-table-card">
                 <TableContainer>
@@ -678,14 +923,8 @@ export function Analytics() {
 
           {activeTab === 'courses' && (
             <>
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                  gap: 16,
-                }}
-              >
-                <Card>
+              <div className="inst-analytics-charts-2col">
+                <Card className="inst-analytics-chart-card">
                   <CardHeader>
                     <CardTitle>Course Completion Rate</CardTitle>
                     <CardDescription>
@@ -695,13 +934,14 @@ export function Analytics() {
                   <ComparisonBarChart
                     data={courseRows.map((c) => ({
                       label: c.courseName,
+                      subtitle: `${c.enrolledLearners} learners`,
                       value: c.completionPercentage,
                       color: '#16a34a',
                     }))}
                   />
                 </Card>
 
-                <Card>
+                <Card className="inst-analytics-chart-card">
                   <CardHeader>
                     <CardTitle>Course Attendance Rate</CardTitle>
                     <CardDescription>
@@ -737,7 +977,7 @@ export function Analytics() {
                           <SortButton col="averageProgress" label="Avg Progress" />
                         </TableHeaderCell>
                         <TableHeaderCell>
-                          <SortButton col="averageAssignmentScore" label="Assignment Avg" />
+                          <SortButton col="assignmentSubmissionRate" label="Submission Rate" />
                         </TableHeaderCell>
                         <TableHeaderCell>
                           <SortButton col="averageQuizScore" label="Quiz Avg" />
@@ -766,7 +1006,7 @@ export function Analytics() {
                             <TableCell>{c.enrolledLearners}</TableCell>
                             <TableCell>{fmtPct(c.completionPercentage)}</TableCell>
                             <TableCell>{fmtPct(c.averageProgress)}</TableCell>
-                            <TableCell>{fmtPct(c.averageAssignmentScore)}</TableCell>
+                            <TableCell>{fmtPct(c.assignmentSubmissionRate)}</TableCell>
                             <TableCell>{fmtPct(c.averageQuizScore)}</TableCell>
                             <TableCell>{fmtPct(c.attendancePercentage)}</TableCell>
                           </TableRow>
@@ -813,6 +1053,7 @@ export function Analytics() {
                 <ComparisonBarChart
                   data={assignmentRows.slice(0, 8).map((a) => ({
                     label: `${a.title} (${a.courseTitle})`,
+                    subtitle: `${a.submissionCount} subs`,
                     value: a.submissionRate,
                     color: '#2563eb',
                   }))}
@@ -1002,14 +1243,8 @@ export function Analytics() {
                 </Card>
               </div>
 
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-                  gap: 16,
-                }}
-              >
-                <Card>
+              <div className="inst-analytics-charts-2col">
+                <Card className="inst-analytics-chart-card">
                   <CardHeader>
                     <CardTitle>Attendance Status Breakdown</CardTitle>
                     <CardDescription>
@@ -1027,16 +1262,15 @@ export function Analytics() {
                   />
                 </Card>
 
-                <Card>
+                <Card className="inst-analytics-chart-card">
                   <CardHeader>
                     <CardTitle>Course Attendance Comparison</CardTitle>
-                    <CardDescription>
-                      Present + Late percentage per course.
-                    </CardDescription>
+                    <CardDescription>Present + Late percentage per course.</CardDescription>
                   </CardHeader>
                   <ComparisonBarChart
                     data={attendanceByCourse.map((c) => ({
                       label: c.courseTitle,
+                      subtitle: `${c.eligibleSessions} sessions`,
                       value: c.attendancePercentage,
                       color: '#16a34a',
                     }))}

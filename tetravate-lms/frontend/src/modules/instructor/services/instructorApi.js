@@ -461,6 +461,7 @@ export const instructorApi = {
     if (params.courseId && params.courseId !== 'ALL') qs.set('courseId', params.courseId);
     if (params.startDate) qs.set('startDate', params.startDate);
     if (params.endDate) qs.set('endDate', params.endDate);
+    if (params.search) qs.set('search', params.search);
     const q = qs.toString();
     return requestInstructor(`/analytics/attendance${q ? `?${q}` : ''}`);
   },

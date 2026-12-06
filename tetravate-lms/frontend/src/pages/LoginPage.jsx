@@ -197,10 +197,10 @@ export function LoginPage() {
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           {[
+            { role: 'Platform Admin', email: 'platform@tetravate.local', pass: 'Tetravate@123' },
             { role: 'Org Admin', email: 'admin1@tetravate.local', pass: 'Tetravate@123' },
             { role: 'Instructor', email: 'instructor1a@tetravate.local', pass: 'Tetravate@123' },
-            { role: 'Learner (QA)', email: 'learner1a@tetravate.local', pass: 'Tetravate@123' },
-            { role: 'Learner (Demo)', email: 'learner@tetravate.local', pass: 'Learner@12345' },
+            { role: 'Learner', email: 'learner1a@tetravate.local', pass: 'Tetravate@123' },
           ].map((demo) => (
             <button
               key={demo.email}
