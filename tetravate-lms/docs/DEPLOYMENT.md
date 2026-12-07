@@ -10,11 +10,10 @@ Triggered on:
 - `push` to `main`, `feature/**`, `fix/**`, `hotfix/**`
 - `pull_request` targeting `main`
 
-Pipeline stages:
-1. **Environment Setup:** Checks out code, sets up Node.js 24, runs `npm ci` in `backend/`, `frontend/`, and `api/`.
-2. **Static Quality Checks:** Runs `npm --prefix backend run lint` (`node --check` on all backend JS files) and `npm --prefix frontend run lint` (esbuild parse check on all `.js`/`.jsx` files + verifies zero `.ts`/`.tsx` files).
-3. **Automated Testing:** Runs `npm --prefix backend test` (`node --test tests/*.test.js`) in isolated `DEMO_DB_MODE=2`.
-4. **Production Build:** Runs `npm --prefix frontend run build` (`vite build`) and verifies `frontend/dist/index.html` exists.
+Pipeline jobs (`.github/workflows/ci.yml`):
+1. **Static Quality & Syntax Checks (`static-checks`):** Runs `npm --prefix backend ci` & `npm --prefix frontend ci`, then executes `node --check` on all backend JS files and esbuild JSX/plain-JS verification on all frontend files.
+2. **Automated Tests (`automated-tests`):** Runs `npm --prefix backend test` (`node --test`) in isolated `DEMO_DB_MODE=2`, covering startup/health, 4-role authentication, RBAC boundaries, and LMS workflows/CRUD.
+3. **Frontend Production Build (`production-build`):** Runs `npm --prefix frontend run build` (`vite build`) and verifies `frontend/dist/index.html` exists.
 
 ## 3. Deployments (Vercel)
 Vercel's Git integration automatically:
