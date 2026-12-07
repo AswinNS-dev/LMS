@@ -5421,8 +5421,25 @@ button.cert-overview-row:hover {
 
 @media (max-width: 480px) {
   .org-header {
-    padding: 0 12px;
-    gap: 8px;
+    padding: 0 10px;
+    gap: 6px;
+  }
+
+  .org-header-right {
+    gap: 4px;
+    flex-shrink: 0;
+  }
+
+  .org-header-btn,
+  .org-menu-toggle {
+    width: 32px;
+    height: 32px;
+    padding: 0;
+  }
+
+  .org-profile-trigger {
+    padding: 2px 4px 2px 2px;
+    gap: 4px;
   }
 
   .surface-card {
@@ -5432,6 +5449,11 @@ button.cert-overview-row:hover {
 
   .surface-card.p-6 {
     padding: 16px;
+  }
+
+  .org-snapshot-actions {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .org-grid-2 > *,
@@ -5446,6 +5468,12 @@ button.cert-overview-row:hover {
   .org-branding-preview {
     flex-direction: column !important;
     align-items: flex-start !important;
+  }
+}
+
+@media (max-width: 430px) {
+  .org-header-btn[title="Inspect Color Palette Tokens"] {
+    display: none;
   }
 }
 
