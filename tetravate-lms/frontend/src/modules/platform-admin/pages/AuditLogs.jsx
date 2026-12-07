@@ -93,6 +93,31 @@ export function AuditLogs({ showToast }) {
         </div>
       </div>
 
+      <div className="pa-kpi-grid-4">
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Total Audit Events</span>
+          <div className="pa-kpi-value">{logs.length}</div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Successful Actions</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-success)' }}>
+            {logs.filter((l) => l.result === 'SUCCESS').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Warnings</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-warning)' }}>
+            {logs.filter((l) => l.result === 'WARNING').length}
+          </div>
+        </div>
+        <div className="pa-kpi-card">
+          <span className="pa-kpi-label">Failures</span>
+          <div className="pa-kpi-value" style={{ color: 'var(--pa-error)' }}>
+            {logs.filter((l) => l.result === 'FAILURE').length}
+          </div>
+        </div>
+      </div>
+
       <div className="pa-card">
         <div className="pa-filter-bar">
           <div style={{ position: 'relative', flex: '1 1 220px', minWidth: 200 }}>

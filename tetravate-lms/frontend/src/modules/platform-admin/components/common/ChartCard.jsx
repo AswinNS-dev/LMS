@@ -210,6 +210,37 @@ export function DonutChart({ data = [] }) {
   );
 }
 
+export function HorizontalBarChart({ data = [], valueSuffix = '' }) {
+  if (!data.length) {
+    return (
+      <div style={{ height: 190, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--pa-text-muted)' }}>
+        No organization activity available
+      </div>
+    );
+  }
+  const maxVal = Math.max(1, ...data.map((d) => Number(d.value || 0)));
+  return (
+    <div className="pa-hbar-list">
+      {data.map((d) => {
+        const pct = Math.max(4, Math.round((Number(d.value || 0) / maxVal) * 100));
+        return (
+          <div key={d.label} className="pa-hbar-row">
+            <div className="pa-hbar-meta">
+              <span style={{ fontWeight: 600, color: 'var(--pa-text-primary)' }}>{d.label}</span>
+              <span className="pa-tabular" style={{ fontWeight: 600, color: 'var(--pa-text-muted)' }}>
+                {d.value}{valueSuffix}
+              </span>
+            </div>
+            <div className="pa-hbar-track">
+              <div className="pa-hbar-fill" style={{ width: `${pct}%` }} />
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function ChartCard({ title, subtitle, action, children }) {
   return (
     <div className="pa-card">

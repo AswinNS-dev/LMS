@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import {
   LayoutDashboard,
   Users,
@@ -18,6 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { NAV_GROUPS } from '../../constants/navigationItems';
+import { useAuth } from '../../../../hooks/useAuth';
 
 const ICON_MAP = {
   LayoutDashboard,
@@ -42,6 +43,9 @@ export const OrganizationSidebar = ({
   tenant,
   onSignOut,
 }) => {
+  const navigate = useNavigate();
+  const { logout } = useAuth();
+
   return (
     <>
       {/* Mobile Drawer Backdrop */}
@@ -157,7 +161,12 @@ export const OrganizationSidebar = ({
               type="button"
               onClick={() => {
                 if (onMobileClose) onMobileClose();
-                if (onSignOut) onSignOut();
+                if (onSignOut) {
+                  onSignOut();
+                } else {
+                  logout();
+                  navigate('/login', { replace: true });
+                }
               }}
               className="org-signout-btn"
             >

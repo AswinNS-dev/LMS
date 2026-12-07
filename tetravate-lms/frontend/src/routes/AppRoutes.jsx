@@ -7,6 +7,7 @@ import { OrganizationsPage } from '../pages/OrganizationsPage';
 import { LoginPage } from '../pages/LoginPage';
 import { RegisterOrganizationPage } from '../pages/RegisterOrganizationPage';
 import { ForgotPasswordPage } from '../pages/ForgotPasswordPage';
+import { NotFoundPage } from '../pages/NotFoundPage';
 import { RequireRole } from '../components/RequireRole';
 import { InstructorRoutes } from '../modules/instructor/routes/InstructorRoutes';
 import { LearnerRoutes } from '../modules/learner/routes/LearnerRoutes';
@@ -41,7 +42,7 @@ export function AppRoutes() {
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/instructor/*" element={<InstructorRoutes />} />
       <Route path="/learner/*" element={<LearnerRoutes />} />
-      <Route path="*" element={<Navigate to="/" replace />} />
+      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

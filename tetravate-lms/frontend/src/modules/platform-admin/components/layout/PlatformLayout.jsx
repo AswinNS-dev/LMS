@@ -17,6 +17,10 @@ export function PlatformLayout({
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const toggleLightDark = () => {
+    onSetThemeMode(resolvedTheme === 'dark' ? 'light' : 'dark');
+  };
+
   return (
     <div className="pa-app" data-theme={resolvedTheme}>
       <PlatformSidebar
@@ -25,6 +29,9 @@ export function PlatformLayout({
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         unreadNotifications={unreadNotifications}
+        resolvedTheme={resolvedTheme}
+        onToggleTheme={toggleLightDark}
+        adminUser={adminUser}
       />
 
       <div className={`pa-main-wrapper ${collapsed ? 'collapsed' : ''}`}>

@@ -891,14 +891,19 @@ export const platformAdminService = {
       }
     } else if (action === 'EXTEND') {
       const days = Number(extendDays || 30);
+      const currentRes = await query(`SELECT expiry_date FROM subscriptions WHERE id = $1`, [id]);
+      const baseMs = Math.max(Date.now(), new Date(currentRes.rows[0]?.expiry_date || Date.now()).getTime());
+      const nextExpiry = new Date(baseMs + days * 86400000).toISOString();
       await query(
-        `UPDATE subscriptions SET expiry_date = GREATEST(NOW(), expiry_date) + ($1 || ' days')::interval, status = 'ACTIVE', updated_at = NOW() WHERE id = $2`,
-        [days, id]
+        `UPDATE subscriptions SET expiry_date = $1, status = 'ACTIVE', updated_at = NOW() WHERE id = $2`,
+        [nextExpiry, id]
       );
     } else if (action === 'RENEW') {
+      const nowIso = new Date().toISOString();
+      const nextExpiry = new Date(Date.now() + 30 * 86400000).toISOString();
       await query(
-        `UPDATE subscriptions SET start_date = NOW(), expiry_date = NOW() + INTERVAL '30 days', status = 'ACTIVE', payment_status = 'PAID', updated_at = NOW() WHERE id = $1`,
-        [id]
+        `UPDATE subscriptions SET start_date = $1, expiry_date = $2, status = 'ACTIVE', payment_status = 'PAID', updated_at = NOW() WHERE id = $3`,
+        [nowIso, nextExpiry, id]
       );
     } else if (action === 'SET_STATUS' && status) {
       await query(`UPDATE subscriptions SET status = $1, updated_at = NOW() WHERE id = $2`, [status, id]);
@@ -946,11 +951,13 @@ export const platformAdminService = {
     if (!plan) return null;
     const days = billingCycle === 'YEARLY' ? 365 : billingCycle === 'QUARTERLY' ? 90 : 30;
     const amount = billingCycle === 'YEARLY' ? plan.price * 10 : billingCycle === 'QUARTERLY' ? plan.price * 3 : plan.price;
+    const nowIso = new Date().toISOString();
+    const expiryIso = new Date(Date.now() + days * 86400000).toISOString();
     const res = await query(
       `INSERT INTO subscriptions (organization_id, plan_id, start_date, expiry_date, billing_cycle, amount, payment_status, status, auto_renew)
-       VALUES ($1, $2, NOW(), NOW() + ($3 || ' days')::interval, $4, $5, 'PAID', 'ACTIVE', $6)
+       VALUES ($1, $2, $3, $4, $5, $6, 'PAID', 'ACTIVE', $7)
        RETURNING id`,
-      [organizationId, planId, days, billingCycle, amount, autoRenew]
+      [organizationId, planId, nowIso, expiryIso, billingCycle, amount, autoRenew]
     );
     await query(`UPDATE organizations SET subscription_plan_id = $1 WHERE id = $2`, [planId, organizationId]);
     const all = await platformAdminModel.listSubscriptions();
@@ -1118,5 +1125,236 @@ export const platformAdminService = {
       ipAddress: ip,
     });
     return updated.value;
+  },
+
+  // ---------------- CREATE USER & BULK USER ACTIONS ----------------
+  async createUser(payload, actor, ip) {
+    const { firstName, lastName, email, password, role = 'LEARNER', organizationId, phone = '' } = payload;
+    if (actor && actor.role !== 'PLATFORM_ADMIN' && role === 'PLATFORM_ADMIN') {
+      const err = new Error('Unauthorized to create PLATFORM_ADMIN accounts');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const passwordHash = hashPassword(password || 'Tetravate@123');
+    if (!(await isDbReady())) {
+      const exists = devFallbackStore.users.some((u) => u.email.toLowerCase() === email.trim().toLowerCase());
+      if (exists) {
+        const err = new Error('An account with this email already exists');
+        err.statusCode = 409;
+        throw err;
+      }
+      const user = {
+        id: `usr-${crypto.randomBytes(3).toString('hex')}`,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+        email: email.trim().toLowerCase(),
+        role,
+        organizationId: organizationId || devFallbackStore.organizations[0]?.id,
+        status: 'ACTIVE',
+        isActive: true,
+        phone,
+        lastActiveAt: null,
+        createdAt: new Date().toISOString(),
+      };
+      devFallbackStore.users.unshift(user);
+      devFallbackStore.recordAudit({
+        actor,
+        organizationId: user.organizationId,
+        action: 'USER_CREATED',
+        entityType: 'USER',
+        entityId: user.id,
+        description: `Created ${role} account for ${user.email}.`,
+        ipAddress: ip,
+      });
+      return enrichDevUser(user);
+    }
+
+    const existing = await query(`SELECT id FROM users WHERE LOWER(email) = LOWER($1)`, [email.trim()]);
+    if (existing.rows.length) {
+      const err = new Error('An account with this email already exists');
+      err.statusCode = 409;
+      throw err;
+    }
+    const res = await query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role, organization_id, is_active)
+       VALUES ($1, $2, $3, $4, $5, $6, TRUE)
+       RETURNING id`,
+      [email.trim().toLowerCase(), passwordHash, firstName.trim(), lastName.trim(), role, organizationId]
+    );
+    const created = await platformAdminModel.getUserById(res.rows[0].id);
+    await platformAdminModel.createAuditLog({
+      actorId: actor?.id,
+      actorName: actor ? `${actor.firstName || ''} ${actor.lastName || ''}`.trim() : 'Platform Admin',
+      actorRole: actor?.role || 'PLATFORM_ADMIN',
+      organizationId: created.organizationId,
+      organizationName: created.organizationName,
+      action: 'USER_CREATED',
+      entityType: 'USER',
+      entityId: created.id,
+      description: `Created ${role} account for ${created.email}.`,
+      ipAddress: ip,
+    });
+    return created;
+  },
+
+  async bulkUpdateUserStatus(userIds = [], status, actor, ip) {
+    if (!Array.isArray(userIds) || !userIds.length) return { updatedCount: 0 };
+    if (!(await isDbReady())) {
+      const activeAdmins = devFallbackStore.users.filter((u) => u.role === 'PLATFORM_ADMIN' && u.status === 'ACTIVE');
+      let updatedCount = 0;
+      for (const id of userIds) {
+        const u = devFallbackStore.users.find((usr) => usr.id === id);
+        if (!u) continue;
+        if (u.role === 'PLATFORM_ADMIN' && status !== 'ACTIVE' && activeAdmins.length <= 1) {
+          continue; // Protect last active PLATFORM_ADMIN
+        }
+        u.status = status;
+        u.isActive = status === 'ACTIVE';
+        updatedCount += 1;
+      }
+      devFallbackStore.recordAudit({
+        actor,
+        action: `USERS_BULK_${status}`,
+        entityType: 'USER',
+        description: `Bulk updated ${updatedCount} user(s) to ${status}.`,
+        ipAddress: ip,
+      });
+      return { updatedCount };
+    }
+
+    let updatedCount = 0;
+    for (const id of userIds) {
+      const u = await platformAdminModel.getUserById(id);
+      if (!u) continue;
+      if (u.role === 'PLATFORM_ADMIN' && status !== 'ACTIVE') {
+        const res = await query(`SELECT COUNT(*)::int AS cnt FROM users WHERE role = 'PLATFORM_ADMIN' AND is_active = TRUE`);
+        if ((res.rows[0]?.cnt || 0) <= 1) continue;
+      }
+      await platformAdminModel.updateUserStatus(id, status);
+      updatedCount += 1;
+    }
+    return { updatedCount };
+  },
+
+  // ---------------- ANNOUNCEMENTS ----------------
+  async listAnnouncements() {
+    const dbReady = await isDbReady();
+    if (!dbReady) {
+      return { dataSource: 'development-sample', items: devFallbackStore.announcements };
+    }
+    const items = await platformAdminModel.listAnnouncements();
+    return { dataSource: 'postgresql', items };
+  },
+
+  async createAnnouncement(payload, actor, ip) {
+    if (!(await isDbReady())) {
+      const item = {
+        id: `ann-${crypto.randomBytes(3).toString('hex')}`,
+        title: payload.title,
+        message: payload.message,
+        targetAudience: payload.targetAudience || 'ALL_USERS',
+        targetOrganizationId: payload.targetOrganizationId || '',
+        priority: payload.priority || 'INFO',
+        status: payload.status || 'DRAFT',
+        createdBy: actor ? `${actor.firstName || 'Admin'} ${actor.lastName || ''}`.trim() : 'Platform Admin',
+        publishedAt: payload.status === 'PUBLISHED' ? new Date().toISOString() : null,
+        createdAt: new Date().toISOString(),
+      };
+      devFallbackStore.announcements.unshift(item);
+      return item;
+    }
+
+    const created = await platformAdminModel.createAnnouncement(payload, actor?.id || null);
+    return created;
+  },
+
+  async updateAnnouncement(id, payload, actor, ip) {
+    if (!(await isDbReady())) {
+      const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
+      if (idx === -1) return null;
+      const prev = devFallbackStore.announcements[idx];
+      const nextStatus = payload.status || prev.status;
+      devFallbackStore.announcements[idx] = {
+        ...prev,
+        ...payload,
+        publishedAt: nextStatus === 'PUBLISHED' && !prev.publishedAt ? new Date().toISOString() : prev.publishedAt,
+      };
+      return devFallbackStore.announcements[idx];
+    }
+    return platformAdminModel.updateAnnouncement(id, payload);
+  },
+
+  async deleteAnnouncement(id, actor, ip) {
+    if (!(await isDbReady())) {
+      const idx = devFallbackStore.announcements.findIndex((a) => a.id === id);
+      if (idx === -1) return null;
+      const [removed] = devFallbackStore.announcements.splice(idx, 1);
+      return removed;
+    }
+    return platformAdminModel.deleteAnnouncement(id);
+  },
+
+  // ---------------- ROLES & PERMISSIONS ----------------
+  async getRoles() {
+    const dbReady = await isDbReady();
+    const users = dbReady ? await platformAdminModel.listUsers() : devFallbackStore.users;
+    const roles = Object.entries(devFallbackStore.rolePermissions).map(([key, val]) => ({
+      role: key,
+      name: val.name,
+      description: val.description,
+      permissions: val.permissions,
+      userCount: users.filter((u) => u.role === key).length,
+    }));
+    return { dataSource: dbReady ? 'postgresql' : 'development-sample', items: roles };
+  },
+
+  async updateRolePermissions(role, permissions, actor, ip) {
+    if (role === 'PLATFORM_ADMIN') {
+      const err = new Error('PLATFORM_ADMIN permissions cannot be restricted to prevent global lockout.');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (!devFallbackStore.rolePermissions[role]) return null;
+    devFallbackStore.rolePermissions[role].permissions = permissions;
+    devFallbackStore.recordAudit({
+      actor,
+      action: 'ROLE_PERMISSIONS_UPDATED',
+      entityType: 'ROLE',
+      entityId: role,
+      description: `Updated permission matrix for role ${role}.`,
+      ipAddress: ip,
+    });
+    return { role, ...devFallbackStore.rolePermissions[role] };
+  },
+
+  // ---------------- SECURITY MONITORING ----------------
+  async getSecurityOverview() {
+    const dbReady = await isDbReady();
+    const [logsRes, usersRes, settingsRes] = await Promise.all([
+      this.listAuditLogs(),
+      this.listUsers(),
+      this.getSettings(),
+    ]);
+    const logs = logsRes.items || [];
+    const users = usersRes.items || [];
+    const securityEvents = logs.filter(
+      (l) =>
+        l.result !== 'SUCCESS' ||
+        /PASSWORD|SUSPEND|SECURITY|SETTINGS|ROLE|LOGIN/i.test(l.action)
+    );
+    const suspendedUsers = users.filter((u) => u.status === 'SUSPENDED' || u.status === 'INACTIVE');
+    return {
+      dataSource: dbReady ? 'postgresql' : 'development-sample',
+      metrics: {
+        totalSecurityEvents: securityEvents.length,
+        warningOrFailureEvents: logs.filter((l) => l.result === 'WARNING' || l.result === 'FAILURE').length,
+        suspendedAccounts: suspendedUsers.length,
+        mfaEnforced: Boolean(settingsRes.settings?.security?.enforceMfaForAdmins),
+        sessionTimeoutMinutes: settingsRes.settings?.security?.sessionTimeoutMinutes || 60,
+      },
+      events: securityEvents.slice(0, 25),
+      suspendedUsers: suspendedUsers.slice(0, 10),
+    };
   },
 };

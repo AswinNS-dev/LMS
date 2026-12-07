@@ -8,6 +8,8 @@ import {
   ShieldCheck,
   Bell,
   Settings,
+  KeyRound,
+  ShieldAlert,
 } from 'lucide-react';
 
 export const PLATFORM_ADMIN_PATHS = {
@@ -24,6 +26,8 @@ export const PLATFORM_ADMIN_PATHS = {
   AUDIT_LOGS: '/platform-admin/audit-logs',
   NOTIFICATIONS: '/platform-admin/notifications',
   SETTINGS: '/platform-admin/settings',
+  ROLES: '/platform-admin/roles',
+  SECURITY: '/platform-admin/security',
   PROFILE: '/platform-admin/profile',
 };
 
@@ -79,7 +83,7 @@ export const PLATFORM_NAV_ITEMS = [
   },
   {
     key: 'notifications',
-    label: 'Notifications',
+    label: 'Notifications & Alerts',
     path: PLATFORM_ADMIN_PATHS.NOTIFICATIONS,
     icon: Bell,
     section: 'Governance',
@@ -90,5 +94,19 @@ export const PLATFORM_NAV_ITEMS = [
     path: PLATFORM_ADMIN_PATHS.SETTINGS,
     icon: Settings,
     section: 'Governance',
+  },
+  {
+    key: 'roles',
+    label: 'Roles & Permissions',
+    path: PLATFORM_ADMIN_PATHS.ROLES,
+    icon: KeyRound,
+    section: 'Security',
+  },
+  {
+    key: 'security',
+    label: 'Security Monitoring',
+    path: PLATFORM_ADMIN_PATHS.SECURITY,
+    icon: ShieldAlert,
+    section: 'Security',
   },
 ];
