@@ -43,23 +43,8 @@ export function getSqliteDb(mode = config.demoDbMode) {
     db.exec(fs.readFileSync(LEARNER_EXPERIENCE_DDL_PATH, 'utf8'));
   }
   ensureAdditiveColumns(db);
-  try {
-    db.exec("ALTER TABLE organizations ADD COLUMN brand_theme TEXT DEFAULT 'apex';");
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec("ALTER TABLE enrollments ADD COLUMN status TEXT DEFAULT 'ACTIVE';");
-  } catch {
-    // Column already exists
-  }
-  try {
-    db.exec('ALTER TABLE enrollments ADD COLUMN removed_at TEXT;');
-  } catch {
-    // Column already exists
-  }
 
-  // Full Multi-Tenant Schema (Replica of 001–008)
+  // Full Multi-Tenant Schema (Replica of 001–009)
   db.exec(`
     CREATE TABLE IF NOT EXISTS subscription_plans (
       id TEXT PRIMARY KEY,
@@ -94,6 +79,7 @@ export function getSqliteDb(mode = config.demoDbMode) {
       state TEXT,
       city TEXT,
       status TEXT NOT NULL DEFAULT 'ACTIVE',
+      brand_theme TEXT DEFAULT 'apex',
       is_active INTEGER NOT NULL DEFAULT 1,
       subscription_plan_id TEXT REFERENCES subscription_plans(id) ON DELETE SET NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -109,6 +95,7 @@ export function getSqliteDb(mode = config.demoDbMode) {
       role TEXT NOT NULL DEFAULT 'LEARNER',
       organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'ACTIVE',
+      brand_theme TEXT DEFAULT 'apex',
       is_active INTEGER NOT NULL DEFAULT 1,
       last_active_at TEXT,
       avatar_url TEXT,
@@ -142,6 +129,8 @@ export function getSqliteDb(mode = config.demoDbMode) {
       course_id TEXT NOT NULL REFERENCES courses(id) ON DELETE CASCADE,
       organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
       progress REAL NOT NULL DEFAULT 0.0,
+      status TEXT DEFAULT 'ACTIVE',
+      removed_at TEXT,
       enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
       UNIQUE (user_id, course_id)
     );
@@ -421,6 +410,10 @@ export function getSqliteDb(mode = config.demoDbMode) {
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
   `);
+
+  try { db.exec("ALTER TABLE organizations ADD COLUMN brand_theme TEXT DEFAULT 'apex';"); } catch {}
+  try { db.exec("ALTER TABLE enrollments ADD COLUMN status TEXT DEFAULT 'ACTIVE';"); } catch {}
+  try { db.exec('ALTER TABLE enrollments ADD COLUMN removed_at TEXT;'); } catch {}
 
   ensureDemoSchemaExpansion(db);
  seedDemoData(db, targetMode);
