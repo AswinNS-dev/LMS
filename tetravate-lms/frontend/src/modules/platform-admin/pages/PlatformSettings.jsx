@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Save, Sun, Moon, Monitor } from 'lucide-react';
+import { Save } from 'lucide-react';
 import { platformAdminApi } from '../services/platformAdminApi';
 
 export function PlatformSettings({ showToast, themeMode, onSetThemeMode }) {
@@ -145,29 +145,18 @@ export function PlatformSettings({ showToast, themeMode, onSetThemeMode }) {
 
       {activeTab === 'appearance' && (
         <div className="pa-card">
-          <h3 className="pa-section-title" style={{ marginBottom: 14 }}>Theme Preference</h3>
-          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
-            {[
-              { key: 'light', label: 'Light Theme', icon: Sun },
-              { key: 'dark', label: 'Dark Theme', icon: Moon },
-              { key: 'system', label: 'System Theme', icon: Monitor },
-            ].map((opt) => {
-              const Icon = opt.icon;
-              const active = themeMode === opt.key;
-              return (
-                <button
-                  key={opt.key}
-                  type="button"
-                  onClick={() => {
-                    onSetThemeMode(opt.key);
-                    updateField('appearance', 'defaultTheme', opt.key);
-                  }}
-                  className={`pa-btn ${active ? 'pa-btn-primary' : 'pa-btn-secondary'}`}
-                >
-                  <Icon size={15} /> {opt.label}
-                </button>
-              );
-            })}
+          <h3 className="pa-section-title" style={{ marginBottom: 14 }}>Appearance Defaults</h3>
+          <div className="pa-form-group" style={{ maxWidth: 320 }}>
+            <label className="pa-form-label">Default Platform Theme</label>
+            <select
+              className="pa-select"
+              value={settings.appearance.defaultTheme || 'light'}
+              onChange={(e) => updateField('appearance', 'defaultTheme', e.target.value)}
+            >
+              <option value="light">Light Theme (Default)</option>
+              <option value="dark">Dark Theme</option>
+              <option value="system">System Preference</option>
+            </select>
           </div>
 
           <div className="pa-form-group">
