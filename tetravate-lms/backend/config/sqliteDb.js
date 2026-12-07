@@ -37,11 +37,27 @@ export function getSqliteDb(mode = config.demoDbMode) {
 
   db = new DatabaseSync(dbPath);
   initializedMode = targetMode;
+  db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA foreign_keys = ON;');
   if (fs.existsSync(LEARNER_EXPERIENCE_DDL_PATH)) {
     db.exec(fs.readFileSync(LEARNER_EXPERIENCE_DDL_PATH, 'utf8'));
   }
   ensureAdditiveColumns(db);
+  try {
+    db.exec("ALTER TABLE organizations ADD COLUMN brand_theme TEXT DEFAULT 'apex';");
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec("ALTER TABLE enrollments ADD COLUMN status TEXT DEFAULT 'ACTIVE';");
+  } catch {
+    // Column already exists
+  }
+  try {
+    db.exec('ALTER TABLE enrollments ADD COLUMN removed_at TEXT;');
+  } catch {
+    // Column already exists
+  }
 
   // Full Multi-Tenant Schema (Replica of 001–008)
   db.exec(`
@@ -311,6 +327,72 @@ export function getSqliteDb(mode = config.demoDbMode) {
       deadline_reminders INTEGER NOT NULL DEFAULT 1,
       course_updates INTEGER NOT NULL DEFAULT 1,
       theme TEXT NOT NULL DEFAULT 'light',
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS batches (
+      id TEXT PRIMARY KEY,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      course_id TEXT REFERENCES courses(id) ON DELETE SET NULL,
+      instructor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      name TEXT NOT NULL,
+      code TEXT,
+      start_date TEXT,
+      end_date TEXT,
+      max_learners INTEGER NOT NULL DEFAULT 50,
+      status TEXT NOT NULL DEFAULT 'UPCOMING',
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS batch_enrollments (
+      id TEXT PRIMARY KEY,
+      batch_id TEXT NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (batch_id, user_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS academic_calendar_events (
+      id TEXT PRIMARY KEY,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      event_type TEXT NOT NULL DEFAULT 'ACADEMIC',
+      course_id TEXT REFERENCES courses(id) ON DELETE SET NULL,
+      batch_id TEXT REFERENCES batches(id) ON DELETE SET NULL,
+      start_date TEXT NOT NULL,
+      end_date TEXT,
+      description TEXT,
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS platform_announcements (
+      id TEXT PRIMARY KEY,
+      organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+      title TEXT NOT NULL,
+      message TEXT NOT NULL,
+      target_audience TEXT NOT NULL DEFAULT 'ALL',
+      priority TEXT NOT NULL DEFAULT 'NORMAL',
+      status TEXT NOT NULL DEFAULT 'PUBLISHED',
+      published_at TEXT DEFAULT (datetime('now')),
+      created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS certificate_templates (
+      id TEXT PRIMARY KEY,
+      organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      description TEXT,
+      template_type TEXT NOT NULL DEFAULT 'COMPLETION',
+      template_data TEXT NOT NULL DEFAULT '{}',
+      is_default INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
       updated_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
 
@@ -787,7 +869,7 @@ function translatePgToSqlite(text, params = [], sqlite = null) {
  // DELETE FROM lessons l WHERE l.id = ... . Rewrite only the alias that is
  // declared by the DELETE itself.
  const deleteAlias = sql.match(/^\s*DELETE\s+FROM\s+(\w+)\s+([a-z]\w*)\b/i);
- if (deleteAlias) {
+ if (deleteAlias && !/^(WHERE|RETURNING)$/i.test(deleteAlias[2])) {
  const [, table, alias] = deleteAlias;
  sql = sql.replace(
  new RegExp('^\\s*DELETE\\s+FROM\\s+' + table + '\\s+' + alias + '\\b', 'i'),

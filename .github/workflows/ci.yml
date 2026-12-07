@@ -1,0 +1,67 @@
+name: TETRAVATE LMS CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/**'
+      - 'fix/**'
+      - 'hotfix/**'
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-build:
+    name: Lint, Test & Production Build
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+          cache-dependency-path: |
+            tetravate-lms/backend/package-lock.json
+            tetravate-lms/frontend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: tetravate-lms/backend
+        run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: tetravate-lms/frontend
+        run: npm ci
+
+      - name: Install Vercel API wrapper dependencies
+        working-directory: tetravate-lms/api
+        run: npm ci
+
+      - name: Run static quality & syntax checks
+        working-directory: tetravate-lms
+        run: |
+          npm --prefix backend run lint
+          npm --prefix frontend run lint
+
+      - name: Run automated backend & API tests (isolated SQLite3 Demo DB 2)
+        working-directory: tetravate-lms/backend
+        env:
+          NODE_ENV: test
+          DEMO_DB_MODE: '2'
+          JWT_SECRET: ci-test-secret-key-do-not-use-in-prod
+        run: npm test
+
+      - name: Run frontend production build
+        working-directory: tetravate-lms/frontend
+        run: npm run build
+
+      - name: Verify build output exists
+        run: test -f tetravate-lms/frontend/dist/index.html
