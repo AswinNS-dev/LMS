@@ -76,7 +76,7 @@ export function AssessmentsPage() {
     <div className="lr-page">
       <PageHeader
         title="Assessments"
-        description="Quizzes and assessments attached to your enrolled courses. Results and attempt history are saved automatically."
+        description="Quizzes and assessments from your courses."
         actions={<span className="lr-count-pill">{assessments.length + quizzes.length} assigned</span>}
       />
 
@@ -158,7 +158,7 @@ export function AssessmentsPage() {
         <EmptyState
           icon={ClipboardList}
           title="No assessments yet"
-          description="Assessments and course quizzes appear here when your instructor publishes them for a course you are enrolled in."
+          description="Published assessments appear here."
         />
       )}
 

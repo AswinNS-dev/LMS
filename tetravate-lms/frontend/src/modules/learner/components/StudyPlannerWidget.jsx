@@ -49,7 +49,6 @@ export function StudyPlannerWidget() {
         <EmptyState
           icon={CalendarPlus}
           title="Nothing planned for today"
-          description="A short session is enough to keep momentum."
           action={<Link className="lr-btn lr-btn--secondary lr-btn--sm" to="/learner/study-planner">Plan a session</Link>}
         />
       )}

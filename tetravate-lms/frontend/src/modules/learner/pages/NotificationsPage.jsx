@@ -99,7 +99,7 @@ export function NotificationsPage() {
     <div className="lr-page">
       <PageHeader
         title="Notifications"
-        description="Enrollment confirmations, certificate updates and assessment announcements from your organization."
+        description="Enrollment, certificate and assessment updates."
         actions={
           <button
             type="button"
@@ -121,7 +121,7 @@ export function NotificationsPage() {
 
       <SectionCard
         title={unreadCount ? unreadCount + ' unread' : 'All caught up'}
-        subtitle={unreadCount ? 'Unread notifications are highlighted.' : 'You have read every notification.'}
+        subtitle={unreadCount ? unreadCount + ' unread' : 'All read'}
       >
         <div className="lr-filter-tabs lr-filter-tabs--plain" role="group" aria-label="Filter notifications">
           <button
@@ -167,7 +167,7 @@ export function NotificationsPage() {
           <EmptyState
             icon={Bell}
             title="No notifications yet"
-            description="You will be notified when you are enrolled in a course or a certificate is issued."
+            description="Enrollment and certificate updates appear here."
           />
         )}
       </SectionCard>

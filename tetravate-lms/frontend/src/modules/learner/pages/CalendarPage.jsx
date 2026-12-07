@@ -70,9 +70,8 @@ export function CalendarPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Learning calendar"
-        title="Your learning month"
-        description="Study sessions, assessment deadlines and assignment due dates from your enrolled courses."
+        title="Calendar"
+        description="Sessions and deadlines across your courses."
         actions={
           <div className="lr-toolbar">
             <button type="button" className="lr-btn lr-btn--secondary" onClick={() => {

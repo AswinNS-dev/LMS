@@ -104,7 +104,7 @@ function PracticeRunner({ sessionId, onExit }) {
             <strong>{resultSession.score}%</strong>
             <span>{resultSession.correctCount} of {resultSession.questionCount} correct</span>
           </div>
-          <p className="lr-muted">This was practice, not a graded assessment. Your answers only affect your practice history.</p>
+          <p className="lr-muted">Practice only — never graded.</p>
           <div className="lr-toolbar">
             <button type="button" className="lr-btn lr-btn--primary" onClick={onExit}>Back to practice</button>
             <button type="button" className="lr-btn lr-btn--secondary" onClick={() => { setFinished(false); setSummary(null); setFeedback(null); setSelected(null); setIndex(0); refetch(); }}>
@@ -309,7 +309,7 @@ export function PracticePage() {
   if (runner) {
     return (
       <div className="lr-page">
-        <PageHeader eyebrow="Practice zone" title="Practice session" description="Practise safely: answers here never affect your graded assessments." />
+        <PageHeader eyebrow="Practice zone" title="Practice session" />
         <PracticeRunner sessionId={runner} onExit={() => { setRunner(null); refetch(); }} />
       </div>
     );
@@ -318,9 +318,8 @@ export function PracticePage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Practice zone"
-        title="Practise without the pressure"
-        description="Self-check questions from your courses, your past mistakes, or generate a fresh set with AI."
+        title="Practice"
+        description="Self-check questions from your courses."
         actions={
           <button type="button" className="lr-btn lr-btn--primary" onClick={() => { setAiError(null); setAiPreview(null); setAiOpen(true); }}>
             <Sparkles size={16} /> AI practice
@@ -456,7 +455,7 @@ export function PracticePage() {
       <FormModal
         open={aiOpen}
         title="AI practice generator"
-        description="Questions are generated from course material you can access and stored separately from graded assessments."
+        description="Built from course material you can access. Not graded."
         submitLabel={aiPreview ? 'Generate another set' : 'Generate questions'}
         busy={aiBusy}
         error={aiError}

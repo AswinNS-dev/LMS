@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Clock, Map, RefreshCw, Sparkles } from 'lucide-react';
+import { Bot, Clock, Map, RefreshCw } from 'lucide-react';
 import { SectionCard } from './SectionCard';
 import { ErrorState, LoadingState } from './States';
 import { useLearnerResource } from '../hooks/useLearnerResource';
@@ -34,7 +34,7 @@ export function LearningPathPanel({ compact = false }) {
   return (
     <SectionCard
       title="Your learning path"
-      subtitle="Built from your courses, deadlines and practice results"
+      subtitle="From your courses and results"
       action={
         <button type="button" className="lr-btn lr-btn--secondary lr-btn--sm" onClick={regenerate} disabled={regenerating || loading}>
           <RefreshCw size={14} className={regenerating ? 'lr-spin' : undefined} /> Rebuild
@@ -71,9 +71,7 @@ export function LearningPathPanel({ compact = false }) {
           </ol>
           {data.coachNote ? (
             <p className="lr-path__coach"><Bot size={15} /> {data.coachNote}</p>
-          ) : (
-            <p className="lr-muted lr-text-sm"><Sparkles size={13} /> This plan is rule-based and adjusts when your progress changes.</p>
-          )}
+          ) : null}
         </>
       ) : (
         <div className="lr-empty-inline">

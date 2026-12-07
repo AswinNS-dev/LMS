@@ -80,7 +80,7 @@ function StudyRunner({ deckId, onDone }) {
       <EmptyState
         icon={Check}
         title="Nothing due right now"
-        description="Your cards are scheduled. Come back later, or add more cards to this deck."
+        description="No cards due. Come back later or add more."
         action={<button type="button" className="lr-btn lr-btn--secondary" onClick={onDone}>Back to deck</button>}
       />
     );
@@ -91,7 +91,7 @@ function StudyRunner({ deckId, onDone }) {
       <div className="lr-study-done">
         <Check size={28} aria-hidden="true" />
         <h2>Review complete</h2>
-        <p className="lr-muted">You reviewed {pluralize(reviewed, 'card')}. Spaced reviews are scheduled from your answers.</p>
+        <p className="lr-muted">You reviewed {pluralize(reviewed, 'card')}.</p>
         <div className="lr-toolbar">
           <button type="button" className="lr-btn lr-btn--secondary" onClick={onDone}>Back to deck</button>
           <button type="button" className="lr-btn lr-btn--primary" onClick={() => { setIndex(0); setFlipped(false); setReviewed(0); refetch(); }}>
@@ -331,7 +331,7 @@ export function FlashcardsPage() {
   if (selectedDeck) {
     return (
       <div className="lr-page">
-        <PageHeader eyebrow="Flashcards" title="Study deck" description="Review cards, add new ones or check what is due." />
+        <PageHeader eyebrow="Flashcards" title="Study deck" />
         <DeckDetail deckId={selectedDeck} onBack={() => { setSelectedDeck(null); refetch(); }} />
       </div>
     );
@@ -340,9 +340,8 @@ export function FlashcardsPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Flashcards"
-        title="Active recall, made simple"
-        description="Build decks from your lessons and review them with spaced repetition. Cards you find hard come back sooner."
+        title="Flashcards"
+        description="Review decks with spaced repetition."
         actions={<button type="button" className="lr-btn lr-btn--primary" onClick={() => setDeckOpen(true)}><Plus size={16} /> New deck</button>}
       />
 

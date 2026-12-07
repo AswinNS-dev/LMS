@@ -204,9 +204,8 @@ export function StudyPlannerPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Study planner"
-        title="Plan focused study time"
-        description="Schedule study blocks around your lessons, assessments and flashcards. We highlight time clashes before saving."
+        title="Study Planner"
+        description="Plan study blocks around your deadlines."
         actions={
           <div className="lr-toolbar">
             <button type="button" className="lr-btn lr-btn--secondary" onClick={() => {
@@ -306,7 +305,7 @@ export function StudyPlannerPage() {
       <FormModal
         open={formOpen}
         title="Schedule a study session"
-        description="Sessions are private to you and appear on your learning calendar."
+        description="Sessions also appear on your calendar."
         submitLabel={conflict ? 'Save anyway' : 'Schedule session'}
         busy={busy}
         error={formError}

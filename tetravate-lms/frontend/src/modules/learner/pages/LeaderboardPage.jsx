@@ -56,9 +56,8 @@ export function LeaderboardPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Leaderboard"
-        title="Learn alongside your cohort"
-        description="Ranking is optional. It rewards real learning activity, never logins or clicks."
+        title="Leaderboard"
+        description="Optional ranking of learning activity."
         actions={
           <button type="button" className="lr-btn lr-btn--secondary" onClick={() => { setFormError(null); setSettingsOpen(true); }}>
             <EyeOff size={15} /> Privacy settings
@@ -151,7 +150,7 @@ export function LeaderboardPage() {
       <FormModal
         open={settingsOpen}
         title="Leaderboard privacy"
-        description="You control whether your name appears. Email addresses are never shown."
+        description="Only your name is shown, never your email."
         submitLabel="Save settings"
         busy={busy}
         error={formError}

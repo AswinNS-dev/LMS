@@ -81,7 +81,7 @@ export function RecommendationsPage() {
     <div className="lr-page">
       <PageHeader
         title="Recommended for you"
-        description="Personalised next steps based on your course progress and assessment results - never generated or invented."
+        description="Next steps from your progress and results."
         actions={
           <button type="button" className="lr-btn lr-btn--secondary lr-btn--sm" onClick={refetch}>
             <RefreshCw size={15} /> Refresh
