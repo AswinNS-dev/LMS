@@ -14,6 +14,8 @@
     "db:seed": "node database/supabase/apply.mjs --seed",
     "db:data": "node database/supabase/migrate-data.mjs",
     "db:reset": "node database/supabase/reset.mjs --yes",
-    "db:verify": "node database/supabase/verify.mjs"
+    "db:verify": "node database/supabase/verify.mjs",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "test": "npm --prefix backend test"
   }
 }
