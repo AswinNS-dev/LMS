@@ -89,7 +89,7 @@ export function ProfilePage() {
     <div className="lr-page">
       <PageHeader
         title="My Profile"
-        description="Your identity and organization details in this learning workspace."
+        description="Your details and organization."
         actions={<StatusBadge variant="primary" dot>Learner</StatusBadge>}
       />
 
@@ -125,7 +125,7 @@ export function ProfilePage() {
         <div className="lr-profile-main">
           <SectionCard
             title="Personal details"
-            subtitle="Update how your name appears across the learner workspace."
+            subtitle="How your name appears in the workspace."
           >
             {saved ? (
               <div className="lr-alert lr-alert--success" role="status">
@@ -217,7 +217,7 @@ export function ProfilePage() {
             </form>
           </SectionCard>
 
-          <SectionCard title="Account and access" subtitle="Read-only information from your organization account">
+          <SectionCard title="Account and access" subtitle="Read-only account details">
             <dl className="lr-detail-list">
               <div>
                 <dt>Role</dt>

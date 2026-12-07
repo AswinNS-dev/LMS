@@ -146,14 +146,14 @@ export function MyProfile() {
             gap: '1rem',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap', minWidth: 0, flex: '1 1 240px' }}>
             <div
               className="inst-avatar"
               style={{ width: 60, height: 60, fontSize: 20, flexShrink: 0 }}
             >
               {initials}
             </div>
-            <div>
+            <div style={{ minWidth: 0, flex: 1 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                 <h2
                   style={{
@@ -170,13 +170,13 @@ export function MyProfile() {
                   {profile.isActive !== false ? 'Active Account' : 'Inactive'}
                 </Badge>
               </div>
-              <div className="inst-text-muted" style={{ fontSize: 13, marginTop: 4 }}>
+              <div className="inst-text-muted" style={{ fontSize: 13, marginTop: 4, overflowWrap: 'anywhere' }}>
                 {profile.email} · <span className="inst-mono-id">{profile.id}</span>
               </div>
             </div>
           </div>
 
-          <div style={{ minWidth: 200 }}>
+          <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <div
               style={{
                 display: 'flex',
@@ -223,7 +223,7 @@ export function MyProfile() {
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))',
             gap: '1.1rem',
           }}
         >

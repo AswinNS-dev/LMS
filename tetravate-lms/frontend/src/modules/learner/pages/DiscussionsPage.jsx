@@ -155,7 +155,7 @@ function ThreadDetail({ threadId, onBack }) {
         )}
       </SectionCard>
 
-      <SectionCard title={'Replies (' + replies.length + ')'} subtitle="Be respectful and course-focused">
+      <SectionCard title={'Replies (' + replies.length + ')'} subtitle="Course-focused replies">
         {replies.length ? (
           <ul className="lr-reply-list">
             {replies.map((item) => (
@@ -277,7 +277,7 @@ export function DiscussionsPage() {
   if (selected) {
     return (
       <div className="lr-page">
-        <PageHeader eyebrow="Discussions" title="Course discussion" description="Learn together with classmates enrolled in the same course." />
+        <PageHeader eyebrow="Discussions" title="Course discussion" />
         <ThreadDetail threadId={selected} onBack={() => { setSelected(null); refetch(); }} />
       </div>
     );
@@ -286,9 +286,8 @@ export function DiscussionsPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Discussions"
-        title="Questions are better together"
-        description="Ask about a lesson, share a study tip or help a classmate. Only learners enrolled in the course can read and reply."
+        title="Discussions"
+        description="Ask and answer within your courses."
         actions={<button type="button" className="lr-btn lr-btn--primary" onClick={() => setOpen(true)}><Plus size={16} /> New discussion</button>}
       />
 

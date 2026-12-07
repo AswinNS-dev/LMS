@@ -26,7 +26,9 @@ import { PLATFORM_ADMIN_PATHS } from '../constants/navigationItems';
 import { StatusBadge } from '../components/common/StatusBadge';
 import {
   AreaLineChart,
+  BarChart,
   HorizontalBarChart,
+  DonutChart,
   ChartCard,
 } from '../components/common/ChartCard';
 import { Pagination } from '../components/common/Pagination';
@@ -236,7 +238,7 @@ export function PlatformDashboard({ showToast }) {
     },
   ];
 
-  const sliceCount = dateRange === '3m' ? -3 : 6;
+  const sliceCount = dateRange === '3m' ? -3 : -6;
   const formattedDate = new Date().toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',
@@ -315,13 +317,9 @@ export function PlatformDashboard({ showToast }) {
 
       {/* F. Quick Actions Strip */}
       <div className="pa-quick-actions-grid">
-        <Link to={`${PLATFORM_ADMIN_PATHS.ORGANIZATIONS}?create=1`} className="pa-quick-card">
-          <Plus size={16} style={{ color: 'var(--pa-primary)' }} />
-          <span>Create Organization</span>
-        </Link>
         <Link to={PLATFORM_ADMIN_PATHS.ORGANIZATIONS} className="pa-quick-card">
           <Building2 size={16} style={{ color: 'var(--pa-primary)' }} />
-          <span>Manage Organizations</span>
+          <span>View Organizations</span>
         </Link>
         <Link to={PLATFORM_ADMIN_PATHS.USERS} className="pa-quick-card">
           <Users size={16} style={{ color: 'var(--pa-info)' }} />
@@ -329,15 +327,19 @@ export function PlatformDashboard({ showToast }) {
         </Link>
         <Link to={PLATFORM_ADMIN_PATHS.COURSES} className="pa-quick-card">
           <BookOpen size={16} style={{ color: 'var(--pa-success)' }} />
-          <span>Course Oversight</span>
+          <span>View Courses</span>
+        </Link>
+        <Link to={PLATFORM_ADMIN_PATHS.SUBSCRIPTIONS} className="pa-quick-card">
+          <CreditCard size={16} style={{ color: 'var(--pa-warning)' }} />
+          <span>Manage Subscriptions</span>
         </Link>
         <Link to={PLATFORM_ADMIN_PATHS.ANALYTICS} className="pa-quick-card">
-          <BarChart3 size={16} style={{ color: 'var(--pa-warning)' }} />
+          <BarChart3 size={16} style={{ color: 'var(--pa-primary)' }} />
           <span>View Analytics</span>
         </Link>
         <Link to={PLATFORM_ADMIN_PATHS.AUDIT_LOGS} className="pa-quick-card">
           <ShieldCheck size={16} style={{ color: 'var(--pa-primary)' }} />
-          <span>View Audit Logs</span>
+          <span>Review Audit Logs</span>
         </Link>
       </div>
 
@@ -360,6 +362,15 @@ export function PlatformDashboard({ showToast }) {
             data={(charts.organizationActivity || []).map((o) => ({ label: o.label, value: o.users }))}
             valueSuffix=" users"
           />
+        </ChartCard>
+      </div>
+
+      <div className="pa-grid-2">
+        <ChartCard title="Subscription Distribution" subtitle="Organizations by active plan">
+          <DonutChart data={charts.subscriptionDistribution || []} />
+        </ChartCard>
+        <ChartCard title="User & Course Distribution" subtitle="Platform-wide role and course breakdown">
+          <BarChart data={[...(charts.userDistribution || []), ...(charts.courseDistribution || [])]} />
         </ChartCard>
       </div>
 

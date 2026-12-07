@@ -97,9 +97,8 @@ export function FeedbackPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Course feedback"
-        title="Tell us how it went"
-        description="Feedback is shared with your course team without your email. You can update a review at any time."
+        title="Feedback"
+        description="Rate the courses you have taken."
       />
 
       {notice ? <div className="lr-alert lr-alert--success" role="status">{notice}</div> : null}
@@ -146,7 +145,7 @@ export function FeedbackPage() {
           <EmptyState
             icon={MessageSquareHeart}
             title="No courses to review yet"
-            description="Enroll in a course and come back once you have started learning."
+            description="Enrol in a course to review it."
           />
         </SectionCard>
       )}
@@ -177,7 +176,7 @@ export function FeedbackPage() {
         ) : (
           <p className="lr-muted">You have not submitted feedback yet.</p>
         )}
-        <p className="lr-muted lr-text-sm"><CheckCircle2 size={13} /> Feedback is stored against your account only; it is never posted publicly.</p>
+        <p className="lr-muted lr-text-sm"><CheckCircle2 size={13} /> Shared with your course team — never posted publicly.</p>
       </SectionCard>
 
       <FormModal

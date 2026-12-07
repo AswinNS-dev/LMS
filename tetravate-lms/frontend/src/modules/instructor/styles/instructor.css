@@ -2919,7 +2919,7 @@
 .inst-msg-workspace {
   display: grid;
   grid-template-columns: 340px minmax(0, 1fr);
-  background-color: var(--color-surface);
+  background-color: var(--color-bg-surface);
   border: 1px solid var(--color-border);
   border-radius: 14px;
   overflow: hidden;
@@ -2931,7 +2931,7 @@
   display: flex;
   flex-direction: column;
   border-right: 1px solid var(--color-border);
-  background-color: var(--color-surface);
+  background-color: var(--color-bg-surface);
   min-width: 0;
   min-height: 0;
 }
@@ -3053,7 +3053,7 @@
 
 .inst-msg-header {
   padding: 0.9rem 1.15rem;
-  background-color: var(--color-surface);
+  background-color: var(--color-bg-surface);
   border-bottom: 1px solid var(--color-border);
   display: flex;
   align-items: center;
@@ -3137,7 +3137,7 @@
 }
 
 .inst-msg-bubble-row.theirs .inst-msg-bubble {
-  background-color: var(--color-surface);
+  background-color: var(--color-bg-surface);
   color: var(--color-text-primary);
   border: 1px solid var(--color-border);
   border-bottom-left-radius: 4px;
@@ -3154,7 +3154,7 @@
 
 .inst-msg-composer {
   padding: 0.85rem 1.15rem;
-  background-color: var(--color-surface);
+  background-color: var(--color-bg-surface);
   border-top: 1px solid var(--color-border);
   display: flex;
   flex-direction: column;
@@ -3337,6 +3337,126 @@
 
 @media (max-width: 560px) {
   .inst-analytics-kpi-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* ---------------- RESPONSIVE OVERRIDES (320px–1920px) ---------------- */
+.inst-card,
+.inst-field,
+.inst-cls-compact-item > div:first-child {
+  min-width: 0;
+}
+
+.inst-card-header,
+.inst-modal-footer,
+.inst-pagination-controls,
+.inst-asg-card-header,
+.inst-asg-card-footer,
+.inst-asg-card-links,
+.inst-asg-card-actions,
+.inst-asg-course-readonly,
+.inst-msg-composer-row,
+.inst-msg-composer-footer {
+  flex-wrap: wrap;
+}
+
+.inst-asg-course-name {
+  min-width: 0;
+  flex: 1;
+}
+
+.inst-asg-course-pill,
+.inst-quiz-opt-pill,
+.inst-mono-id,
+.inst-asg-heading {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.inst-modal {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+.inst-modal-title {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.inst-dropdown-menu {
+  max-width: calc(100vw - 24px);
+  max-height: 70dvh;
+  overflow-y: auto;
+}
+
+.inst-msg-workspace {
+  min-height: 460px;
+  max-height: calc(100dvh - 220px);
+}
+
+@media (max-width: 960px) {
+  .inst-sidebar {
+    max-width: 85vw;
+    height: 100dvh;
+  }
+
+  .inst-main,
+  .inst-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .inst-breadcrumbs {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 640px) {
+  .inst-modal-backdrop {
+    padding: 12px;
+  }
+
+  .inst-modal {
+    max-height: calc(100dvh - 24px);
+  }
+}
+
+@media (max-width: 575px) {
+  .inst-btn {
+    white-space: normal;
+    text-align: center;
+  }
+
+  .inst-dash-date-pill {
+    white-space: normal;
+  }
+
+  .inst-filter-bar > .inst-select,
+  .inst-filter-bar > .inst-input,
+  .inst-filter-bar > div {
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+
+  .inst-input,
+  .inst-select,
+  .inst-textarea {
+    font-size: 16px;
+    min-height: 42px;
+  }
+
+  .inst-msg-filter-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 430px) {
+  .inst-quiz-meta-grid {
     grid-template-columns: 1fr;
   }
 }

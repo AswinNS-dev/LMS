@@ -353,7 +353,7 @@ export const InstructorManagement = ({ data }) => {
         </div>
       ) : (
         <div className="org-table-container surface-card rounded-2xl shadow-xs" style={{ overflowX: 'auto' }}>
-          <table className="org-table" style={{ width: '100%', tableLayout: 'fixed' }}>
+          <table className="org-table" style={{ width: '100%', minWidth: '820px', tableLayout: 'fixed' }}>
             <thead>
               <tr>
                 <th style={{ width: '23%' }}>Instructor Name</th>

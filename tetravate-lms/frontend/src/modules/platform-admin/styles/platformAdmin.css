@@ -1,41 +1,48 @@
 /* TETRAVATE LMS - Enterprise Platform Admin Design System (Scoped to .pa-app) */
 
 .pa-app {
+  /* Canonical TETRAVATE Enterprise Design System Tokens (Light Default) */
   --pa-primary: #2563EB;
   --pa-primary-hover: #1D4ED8;
-  --pa-brand-dark: #111827;
-  --pa-brand-navy: #1E293B;
+  --pa-brand-dark: #1E3A8A;
+  --pa-brand-navy: #172554;
   --pa-primary-soft: #EFF6FF;
+  --pa-primary-border: #BFDBFE;
 
-  --pa-bg: #F5F7FB;
+  --pa-bg: #F4F6F9;
   --pa-sidebar-bg: #FFFFFF;
   --pa-surface: #FFFFFF;
   --pa-subtle: #F8FAFC;
   --pa-border: #E2E8F0;
   --pa-border-strong: #CBD5E1;
 
-  --pa-text-primary: #111827;
+  --pa-text-primary: #0F172A;
   --pa-text-body: #334155;
   --pa-text-muted: #64748B;
 
-  --pa-success: #10B981;
-  --pa-success-soft: #ECFDF5;
-  --pa-warning: #F59E0B;
-  --pa-warning-soft: #FFFBEB;
-  --pa-error: #EF4444;
-  --pa-error-soft: #FEF2F2;
-  --pa-info: #0EA5E9;
-  --pa-info-soft: #F0F9FF;
+  --pa-success: #16A34A;
+  --pa-success-soft: #DCFCE7;
+  --pa-success-border: #BBF7D0;
+  --pa-warning: #D97706;
+  --pa-warning-soft: #FEF3C7;
+  --pa-warning-border: #FDE68A;
+  --pa-error: #DC2626;
+  --pa-error-soft: #FEE2E2;
+  --pa-error-border: #FECACA;
+  --pa-info: #0284C7;
+  --pa-info-soft: #E0F2FE;
+  --pa-info-border: #BAE6FD;
 
-  --pa-shadow-sm: 0 1px 2px rgba(17, 24, 39, 0.04);
-  --pa-shadow-md: 0 6px 18px rgba(17, 24, 39, 0.06);
-  --pa-shadow-lg: 0 18px 40px rgba(17, 24, 39, 0.12);
+  --pa-shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.04);
+  --pa-shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08), 0 12px 28px -6px rgba(15, 23, 42, 0.06);
+  --pa-shadow-lg: 0 24px 64px -12px rgba(15, 23, 42, 0.28), 0 0 0 1px rgba(15, 23, 42, 0.08);
 
   --pa-sidebar-width: 264px;
   --pa-sidebar-collapsed: 76px;
   --pa-header-height: 64px;
 
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color-scheme: light;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   font-size: 14px;
   color: var(--pa-text-body);
   background-color: var(--pa-bg);
@@ -45,35 +52,41 @@
 }
 
 .pa-app[data-theme='dark'] {
-  --pa-primary: #3B82F6;
-  --pa-primary-hover: #60A5FA;
-  --pa-brand-dark: #1E3A8A;
-  --pa-brand-navy: #1E293B;
-  --pa-primary-soft: rgba(59, 130, 246, 0.16);
+  color-scheme: dark;
+  --pa-primary: #4B83F5;
+  --pa-primary-hover: #6798FF;
+  --pa-brand-dark: #294F9E;
+  --pa-brand-navy: #1E3A8A;
+  --pa-primary-soft: rgba(75, 131, 245, 0.16);
+  --pa-primary-border: rgba(75, 131, 245, 0.35);
 
-  --pa-bg: #0B1120;
-  --pa-sidebar-bg: #111827;
-  --pa-surface: #151F32;
-  --pa-subtle: #1E293B;
-  --pa-border: #273449;
-  --pa-border-strong: #334155;
+  --pa-bg: #10141D;
+  --pa-sidebar-bg: #1B2332;
+  --pa-surface: #1B2332;
+  --pa-subtle: #222D3D;
+  --pa-border: #303C4E;
+  --pa-border-strong: #3E4C61;
 
-  --pa-text-primary: #F8FAFC;
-  --pa-text-body: #CBD5E1;
-  --pa-text-muted: #94A3B8;
+  --pa-text-primary: #F5F7FC;
+  --pa-text-body: #D0D7E2;
+  --pa-text-muted: #929FB2;
 
-  --pa-success: #10B981;
-  --pa-success-soft: rgba(16, 185, 129, 0.16);
-  --pa-warning: #F59E0B;
-  --pa-warning-soft: rgba(245, 158, 11, 0.16);
-  --pa-error: #EF4444;
-  --pa-error-soft: rgba(239, 68, 68, 0.16);
-  --pa-info: #0EA5E9;
-  --pa-info-soft: rgba(14, 165, 233, 0.16);
+  --pa-success: #36C98F;
+  --pa-success-soft: rgba(54, 201, 143, 0.15);
+  --pa-success-border: rgba(54, 201, 143, 0.35);
+  --pa-warning: #F0B44D;
+  --pa-warning-soft: rgba(240, 180, 77, 0.15);
+  --pa-warning-border: rgba(240, 180, 77, 0.35);
+  --pa-error: #F16C75;
+  --pa-error-soft: rgba(241, 108, 117, 0.15);
+  --pa-error-border: rgba(241, 108, 117, 0.35);
+  --pa-info: #54B8EA;
+  --pa-info-soft: rgba(84, 184, 234, 0.15);
+  --pa-info-border: rgba(56, 189, 248, 0.35);
 
-  --pa-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
-  --pa-shadow-md: 0 6px 20px rgba(0, 0, 0, 0.36);
-  --pa-shadow-lg: 0 20px 44px rgba(0, 0, 0, 0.55);
+  --pa-shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --pa-shadow-md: 0 8px 22px rgba(0, 0, 0, 0.38);
+  --pa-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.5);
 }
 
 .pa-app * {
@@ -127,16 +140,16 @@
 }
 
 .pa-brand-logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 10px;
-  background: linear-gradient(135deg, #2563EB 0%, #1E3A8A 100%);
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  background: linear-gradient(135deg, var(--pa-brand-dark), var(--pa-primary));
   color: #FFFFFF;
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.28);
+  box-shadow: var(--pa-shadow-sm);
 }
 
 .pa-brand-title {
@@ -165,10 +178,11 @@
 }
 
 .pa-nav-section-label {
+  font-family: 'JetBrains Mono', monospace;
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.06em;
   color: var(--pa-text-muted);
   padding: 14px 10px 6px;
 }
@@ -177,15 +191,16 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 11px;
+  gap: 10px;
   padding: 9px 12px;
-  border-radius: 9px;
+  border-radius: 10px;
+  border: 1px solid transparent;
   color: var(--pa-text-body);
   text-decoration: none;
   font-size: 13.5px;
   font-weight: 500;
   margin-bottom: 3px;
-  transition: background-color 0.15s ease, color 0.15s ease, transform 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
   white-space: nowrap;
 }
 
@@ -198,6 +213,7 @@
   background: var(--pa-primary-soft);
   color: var(--pa-primary);
   font-weight: 600;
+  border-color: var(--pa-primary-border);
 }
 
 .pa-nav-item.active::before {
@@ -315,6 +331,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .pa-global-search {
@@ -1004,6 +1021,7 @@
   width: 100%;
   max-width: 640px;
   max-height: 90vh;
+  max-height: 90dvh;
   background: var(--pa-surface);
   border: 1px solid var(--pa-border);
   border-radius: 14px;
@@ -1033,6 +1051,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+  flex-wrap: wrap;
   background: var(--pa-subtle);
 }
 
@@ -1045,6 +1064,9 @@
   right: 0;
   top: calc(100% + 6px);
   min-width: 215px;
+  max-width: calc(100vw - 24px);
+  max-height: 70dvh;
+  overflow-y: auto;
   background: var(--pa-surface);
   border: 1px solid var(--pa-border);
   border-radius: 12px;
@@ -1139,6 +1161,8 @@
 
   .pa-sidebar {
     transform: translateX(-100%);
+    max-width: 85vw;
+    height: 100dvh;
   }
 
   .pa-sidebar.mobile-open {
@@ -1156,6 +1180,13 @@
   .pa-main-wrapper,
   .pa-main-wrapper.collapsed {
     margin-left: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .pa-content {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .pa-mobile-menu-btn {
@@ -1173,11 +1204,90 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .pa-header {
+    padding: 0 14px;
+    gap: 8px;
+  }
+
+  .pa-breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .pa-content {
     padding: 16px;
   }
 
+  .pa-page-title {
+    font-size: 20px;
+  }
+
+  .pa-filter-bar {
+    align-items: stretch;
+  }
+
+  .pa-filter-bar > .pa-input,
+  .pa-filter-bar > .pa-select,
+  .pa-filter-bar > div {
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .pa-input,
+  .pa-select,
+  .pa-textarea {
+    font-size: 16px;
+    min-height: 42px;
+  }
+
+  .pa-modal-backdrop {
+    padding: 12px;
+  }
+
+  .pa-modal {
+    max-height: 94dvh;
+  }
+
+  .pa-modal-header,
+  .pa-modal-body,
+  .pa-modal-footer {
+    padding: 14px 16px;
+  }
+
   .pa-header-center {
     display: none;
+  }
+
+  .pa-breadcrumb-root,
+  .pa-profile-meta {
+    display: none;
+  }
+}
+
+.pa-plan-limits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--pa-border);
+  border-bottom: 1px solid var(--pa-border);
+  margin: 14px 0;
+  font-size: 12px;
+}
+
+@media (max-width: 430px) {
+  .pa-kpi-grid,
+  .pa-quick-actions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pa-content {
+    padding: 12px;
+  }
+
+  .pa-plan-limits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

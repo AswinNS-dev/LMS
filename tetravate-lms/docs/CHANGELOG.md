@@ -4,6 +4,20 @@ All notable architectural, UI, security, and documentation changes are recorded 
 
 ---
 
+## [2026-12-07] — Engineering Standardization, CI/CD, Testing & Cleanup
+
+### Added
+- `AGENTS.md`: Permanent repository-wide AI engineering, security, UI/UX, and Git workflow rules.
+- `.github/workflows/ci.yml`: Automated GitHub Actions CI pipeline (dependency install, static syntax/JSX lint, automated backend tests, and Vite production build).
+- `tetravate-lms/backend/tests/auth.test.js` & `lms-workflows.test.js`: Automated `node:test` integration suite running against isolated `DEMO_DB_MODE=2`.
+- `tetravate-lms/backend/scripts/lint.mjs` & `tetravate-lms/frontend/scripts/lint.mjs`: Syntax, JSX, and plain-JS enforcement checks.
+- Documentation: `docs/DEVELOPMENT_WORKFLOW.md`, `docs/TESTING.md`, `docs/DEPLOYMENT.md`, `docs/PROJECT_STRUCTURE.md`.
+
+### Removed
+- Confirmed unused files: `organization/services/mockData.js`, `instructor/pages/Phase1PlaceholderPage.jsx`, `organization/index.d.ts`.
+
+---
+
 ## [2026-11-30] — Demo DB 1 & 2, Back-Navigation Fix, Navbar Cleanup & LLD Module Docs
 
 ### Added

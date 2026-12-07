@@ -184,7 +184,7 @@ export function AiAssistantPage() {
     <div className="lr-page">
       <PageHeader
         title="AI Learning Assistant"
-        description="Ask questions about the lessons in your enrolled courses. Answers are grounded in course material, not invented."
+        description="Ask about the lessons in your courses."
         actions={
           <span className={'lr-health-pill ' + (configured ? 'is-online' : 'is-offline')}>
             <span className={'lr-status-dot ' + (configured ? 'is-online' : 'is-offline')} />
@@ -401,7 +401,7 @@ export function AiAssistantPage() {
 
       <SectionCard
         title="Search course materials"
-        subtitle="Keyword search of lesson text — this is not AI-generated."
+        subtitle="Exact text search of your lessons."
       >
         <form className="lr-search lr-search--wide" onSubmit={handleSearch}>
           <Search size={17} aria-hidden="true" />
@@ -451,7 +451,7 @@ export function AiAssistantPage() {
             <EmptyState
               icon={FileSearch}
               title="No matching course material"
-              description="Try a different keyword or remove the course filter. Only published lessons in your enrolled courses are searched."
+              description="Try another keyword or clear the course filter."
             />
           )
         ) : (

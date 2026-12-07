@@ -33,7 +33,7 @@ export const CoursePerformanceTable = ({ courses = [], onNavigateToCourses }) =>
 
         {/* Table Container */}
         <div className="org-table-container">
-          <table className="org-table" style={{ tableLayout: 'fixed', width: '100%' }}>
+          <table className="org-table" style={{ tableLayout: 'fixed', width: '100%', minWidth: '460px' }}>
             <thead>
               <tr>
                 <th style={{ width: '48%' }}>Course</th>

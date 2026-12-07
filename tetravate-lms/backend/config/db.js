@@ -152,6 +152,20 @@ export async function testConnection() {
     };
   }
 
+  if (activeDbMode === 'sqlite') {
+    const { getSqliteDb } = await loadSqlite();
+    getSqliteDb(config.demoDbMode || 1);
+    return {
+      connected: true,
+      mode: 'sqlite',
+      demoDbMode: config.demoDbMode || 1,
+      provider:
+        config.demoDbMode === 2
+          ? 'SQLite3 (Demo DB 2 - Full Replica)'
+          : 'SQLite3 (Offline Demo DB 1)',
+    };
+  }
+
   try {
     await pool.query('SELECT 1');
     activeDbMode = 'postgres';
@@ -162,7 +176,11 @@ export async function testConnection() {
       provider: 'PostgreSQL / Supabase (pg)',
     };
   } catch (err) {
+    if (process.env.VERCEL) {
+      throw err;
+    }
     activeDbMode = 'sqlite';
+    const { getSqliteDb } = await loadSqlite();
     getSqliteDb(1);
     return {
       connected: true,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Flame, Trophy } from 'lucide-react';
+import { Award, Flame, TrendingUp } from 'lucide-react';
 import { useLearnerResource } from '../hooks/useLearnerResource';
 import { learnerApi, unwrap } from '../services/learnerApi';
 
@@ -27,11 +27,11 @@ export function EngagementStrip() {
           <small>Badges earned</small>
         </span>
       </Link>
-      <Link className="lr-engagement-strip__item" to="/learner/leaderboard">
-        <span className="lr-engagement-strip__icon" aria-hidden="true"><Trophy size={18} /></span>
+      <Link className="lr-engagement-strip__item" to="/learner/achievements">
+        <span className="lr-engagement-strip__icon" aria-hidden="true"><TrendingUp size={18} /></span>
         <span>
-          <strong>{streak.data?.activeToday ? 'Active today' : 'Keep going'}</strong>
-          <small>Leaderboard</small>
+          <strong>{streak.loading ? '—' : (streak.data?.longestStreak || 0) + ' day' + ((streak.data?.longestStreak || 0) === 1 ? '' : 's')}</strong>
+          <small>Longest streak</small>
         </span>
       </Link>
     </div>
