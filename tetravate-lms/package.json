@@ -12,6 +12,7 @@
     "db:plan": "node database/supabase/apply.mjs --dry-run",
     "db:migrate": "node database/supabase/apply.mjs",
     "db:seed": "node database/supabase/apply.mjs --seed",
+    "db:seed:demo": "node database/seed/012_complete_lms_demo_seed.mjs",
     "db:data": "node database/supabase/migrate-data.mjs",
     "db:reset": "node database/supabase/reset.mjs --yes",
     "db:verify": "node database/supabase/verify.mjs",

@@ -176,6 +176,9 @@ export async function testConnection() {
       provider: 'PostgreSQL / Supabase (pg)',
     };
   } catch (err) {
+    if (process.env.VERCEL) {
+      throw err;
+    }
     activeDbMode = 'sqlite';
     const { getSqliteDb } = await loadSqlite();
     getSqliteDb(1);

@@ -157,17 +157,18 @@ export function PlatformHeader({
         <nav className="pa-breadcrumb" aria-label="Breadcrumb">
           <Link
             to={PLATFORM_ADMIN_PATHS.DASHBOARD}
+            className="pa-breadcrumb-root"
             style={{ color: 'var(--pa-text-muted)', textDecoration: 'none', fontWeight: 500 }}
           >
             Platform Admin
           </Link>
           {crumb.parent && (
             <>
-              <ChevronRight size={14} />
-              <span>{crumb.parent}</span>
+              <ChevronRight size={14} className="pa-breadcrumb-root" />
+              <span className="pa-breadcrumb-root">{crumb.parent}</span>
             </>
           )}
-          <ChevronRight size={14} />
+          <ChevronRight size={14} className="pa-breadcrumb-root" />
           <span className="pa-breadcrumb-current">{crumb.current}</span>
         </nav>
       </div>
@@ -449,7 +450,7 @@ export function PlatformHeader({
             >
               {initials}
             </div>
-            <div style={{ textAlign: 'left', lineHeight: 1.15 }}>
+            <div className="pa-profile-meta" style={{ textAlign: 'left', lineHeight: 1.15 }}>
               <div style={{ fontSize: 12.5, fontWeight: 600 }}>
                 {adminUser?.firstName || 'Aarav'} {adminUser?.lastName || 'Mehta'}
               </div>

@@ -300,7 +300,7 @@ export function SubscriptionManagement({ showToast }) {
                 </div>
                 <p style={{ fontSize: 13, color: 'var(--pa-text-muted)', marginTop: 8, lineHeight: 1.5 }}>{p.description}</p>
 
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, padding: '12px 0', borderTop: '1px solid var(--pa-border)', borderBottom: '1px solid var(--pa-border)', margin: '14px 0', fontSize: 12 }}>
+                <div className="pa-plan-limits-grid">
                   <div><div style={{ color: 'var(--pa-text-muted)' }}>Users</div><strong>{p.maxUsers}</strong></div>
                   <div><div style={{ color: 'var(--pa-text-muted)' }}>Courses</div><strong>{p.maxCourses}</strong></div>
                   <div><div style={{ color: 'var(--pa-text-muted)' }}>Storage</div><strong>{p.storageLimitGb} GB</strong></div>

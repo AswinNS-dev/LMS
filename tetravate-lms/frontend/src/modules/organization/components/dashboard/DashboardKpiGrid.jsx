@@ -3,12 +3,12 @@ import { useNavigate } from 'react-router-dom';
 import { KpiCard } from './KpiCard';
 
 export const DashboardKpiGrid = ({
-  learnersCount = 425,
-  instructorsCount = 32,
-  coursesCount = 28,
-  batchesCount = 16,
-  enrollmentsCount = 1240,
-  completionRate = 68,
+  learnersCount = 0,
+  instructorsCount = 0,
+  coursesCount = 0,
+  batchesCount = 0,
+  enrollmentsCount = 0,
+  completionRate = 0,
 }) => {
   const navigate = useNavigate();
 

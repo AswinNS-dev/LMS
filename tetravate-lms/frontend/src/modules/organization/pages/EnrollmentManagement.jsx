@@ -62,21 +62,21 @@ export const EnrollmentManagement = ({ data }) => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <StatCard
           title="Total Enrollments"
-          value="1,240"
-          trend="+12% this term"
+          value={(data.activeEnrollments?.length || 0) + (data.pendingEnrollments?.length || 0)}
+          trend="Across all cohorts"
           trendType="positive"
           iconName="UserPlus"
         />
         <StatCard
           title="Active Enrollments"
-          value={data.activeEnrollments?.length || "1,180"}
+          value={data.activeEnrollments?.length ?? 0}
           trend="In training cohorts"
           trendType="positive"
           iconName="UserCheck"
         />
         <StatCard
           title="Pending Approvals"
-          value={data.pendingEnrollments?.length || "12"}
+          value={data.pendingEnrollments?.length ?? 0}
           trend="Action required"
           trendType="warning"
           iconName="Clock"
@@ -84,8 +84,8 @@ export const EnrollmentManagement = ({ data }) => {
         />
         <StatCard
           title="Completed"
-          value="48"
-          trend="Graduated this term"
+          value={(data.activeEnrollments || []).filter((e) => Number(e.progress || 0) >= 100 || e.status === 'Completed').length}
+          trend="100% course progress"
           trendType="positive"
           iconName="CheckCircle"
         />

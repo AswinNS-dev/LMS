@@ -113,7 +113,7 @@ export const OrgBrandingSection = ({
           <Sparkles style={{ width: '14px', height: '14px', color: 'var(--color-warning)' }} />
           <span>Real-Time Brand Application Preview</span>
         </div>
-        <div className="p-4 rounded-xl border flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--color-bg-canvas)', borderColor: 'var(--color-border)' }}>
+        <div className="org-branding-preview p-4 rounded-xl border flex items-center justify-between gap-4" style={{ backgroundColor: 'var(--color-bg-canvas)', borderColor: 'var(--color-border)' }}>
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-display font-bold text-[15px] shadow-sm"

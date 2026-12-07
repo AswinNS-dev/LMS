@@ -71,7 +71,7 @@ export const DetailDrawer = ({
 
         {/* Footer */}
         {footer && (
-          <div className="p-4 border-t flex items-center justify-end gap-2.5 shrink-0" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-subtle)' }}>
+          <div className="p-4 border-t flex flex-wrap items-center justify-end gap-2.5 shrink-0" style={{ borderColor: 'var(--color-border)', backgroundColor: 'var(--color-bg-subtle)' }}>
             {footer}
           </div>
         )}

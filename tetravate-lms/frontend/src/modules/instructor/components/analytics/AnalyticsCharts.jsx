@@ -77,7 +77,7 @@ export function TrendLineChart({
       <div style={{ width: '100%', overflowX: 'auto' }}>
         <svg
           viewBox={`0 0 ${width} ${height}`}
-          style={{ width: '100%', minWidth: 280, height: 'auto', display: 'block' }}
+          style={{ width: '100%', minWidth: 0, height: 'auto', display: 'block' }}
           role="img"
           aria-label="Activity trend chart"
         >

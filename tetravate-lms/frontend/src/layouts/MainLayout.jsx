@@ -5,7 +5,7 @@ export function MainLayout({ children }) {
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       <Navbar />
-      <main style={{ flex: 1, padding: '2rem 0' }}>
+      <main className="main-content-area">
         <div className="container">{children}</div>
       </main>
       <footer className="footer">
