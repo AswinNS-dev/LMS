@@ -1,15 +1,20 @@
-import React, { useState, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   Menu,
   Sun,
   Moon,
+  Bell,
+  Check,
+  CheckCheck,
   ChevronDown,
   ChevronRight,
   User,
   Settings,
   LogOut,
 } from 'lucide-react';
+import { instructorApi } from '../../services/instructorApi';
+import { getNotificationMeta, formatRelativeTime } from './notificationUtils';
 import {
   Dropdown,
   DropdownHeader,
@@ -30,11 +35,82 @@ export function InstructorHeader({
   onLogout,
 }) {
   const [profileOpen, setProfileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifications, setNotifications] = useState([]);
+  const [notifLoading, setNotifLoading] = useState(false);
+  const [notifError, setNotifError] = useState('');
   const location = useLocation();
+  const navigate = useNavigate();
+
+  const loadUnreadCount = useCallback(async () => {
+    const res = await instructorApi.getUnreadNotificationCount();
+    if (res.success && res.data) {
+      setUnreadCount(Number(res.data.unreadCount || 0));
+    }
+  }, []);
+
+  const loadDropdownNotifications = useCallback(async () => {
+    setNotifLoading(true);
+    setNotifError('');
+    const res = await instructorApi.getNotifications({ page: 1, limit: 8 });
+    if (res.success && res.data) {
+      setNotifications(res.data.items || []);
+      setUnreadCount(Number(res.data.unreadCount || 0));
+    } else {
+      setNotifError(res.message || 'Unable to load notifications.');
+    }
+    setNotifLoading(false);
+  }, []);
 
   useEffect(() => {
     setProfileOpen(false);
-  }, [location.pathname]);
+    setNotifOpen(false);
+    loadUnreadCount();
+  }, [location.pathname, loadUnreadCount]);
+
+  const handleToggleNotifications = () => {
+    const next = !notifOpen;
+    setProfileOpen(false);
+    setNotifOpen(next);
+    if (next) {
+      loadDropdownNotifications();
+    }
+  };
+
+  const handleMarkRead = async (notif, e) => {
+    if (e) e.stopPropagation();
+    if (notif.isRead) return;
+    const res = await instructorApi.markNotificationRead(notif.id);
+    if (res.success) {
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === notif.id ? { ...item, isRead: true } : item))
+      );
+      setUnreadCount(res.data?.unreadCount ?? Math.max(0, unreadCount - 1));
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const res = await instructorApi.markAllNotificationsRead();
+    if (res.success) {
+      setNotifications((prev) => prev.map((item) => ({ ...item, isRead: true })));
+      setUnreadCount(0);
+    }
+  };
+
+  const handleNotificationClick = async (notif) => {
+    if (!notif.isRead) {
+      await instructorApi.markNotificationRead(notif.id);
+      setUnreadCount((c) => Math.max(0, c - 1));
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === notif.id ? { ...item, isRead: true } : item))
+      );
+    }
+    setNotifOpen(false);
+    if (notif.link) {
+      navigate(notif.link);
+    }
+  };
 
   const initials = `${user?.firstName?.[0] || user?.email?.[0] || 'I'}${
     user?.lastName?.[0] || ''
@@ -105,6 +181,134 @@ export function InstructorHeader({
             {theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
           </button>
         </Tooltip>
+
+        <Dropdown
+          open={notifOpen}
+          onClose={() => setNotifOpen(false)}
+          menuClassName="inst-notif-dropdown"
+          trigger={
+            <Tooltip placement="bottom" content="Notifications">
+              <button
+                type="button"
+                className="inst-icon-btn inst-notif-bell-btn"
+                onClick={handleToggleNotifications}
+                aria-haspopup="menu"
+                aria-expanded={notifOpen}
+                aria-label={
+                  unreadCount > 0
+                    ? `Notifications (${unreadCount} unread)`
+                    : 'Notifications'
+                }
+              >
+                <Bell size={17} />
+                {unreadCount > 0 && (
+                  <span className="inst-notif-badge" aria-hidden="true">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+            </Tooltip>
+          }
+        >
+          <div className="inst-notif-dropdown-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--color-text-primary)' }}>
+                Notifications
+              </span>
+              {unreadCount > 0 && (
+                <Badge variant="primary">{unreadCount} unread</Badge>
+              )}
+            </div>
+            <button
+              type="button"
+              className="inst-notif-mark-all-btn"
+              onClick={handleMarkAllRead}
+              disabled={unreadCount === 0 || notifLoading}
+            >
+              <CheckCheck size={13} />
+              <span>Mark all read</span>
+            </button>
+          </div>
+
+          <div className="inst-notif-dropdown-list">
+            {notifLoading ? (
+              <div className="inst-notif-empty">Loading notifications...</div>
+            ) : notifError ? (
+              <div className="inst-notif-empty" style={{ color: 'var(--color-error)' }}>
+                <div>{notifError}</div>
+                <button
+                  type="button"
+                  className="inst-notif-retry-btn"
+                  onClick={loadDropdownNotifications}
+                >
+                  Retry
+                </button>
+              </div>
+            ) : notifications.length === 0 ? (
+              <div className="inst-notif-empty">
+                No notifications yet. Submissions, enrollments, and messages will appear here.
+              </div>
+            ) : (
+              notifications.map((notif) => {
+                const meta = getNotificationMeta(notif.type);
+                const Icon = meta.icon;
+                return (
+                  <div
+                    key={notif.id}
+                    role="button"
+                    tabIndex={0}
+                    className={`inst-notif-item ${notif.isRead ? '' : 'unread'}`}
+                    onClick={() => handleNotificationClick(notif)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        handleNotificationClick(notif);
+                      }
+                    }}
+                  >
+                    <div
+                      className="inst-notif-type-icon"
+                      style={{ background: meta.bg, color: meta.color }}
+                    >
+                      <Icon size={14} />
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+                        <span className="inst-notif-item-title">{notif.title}</span>
+                        {!notif.isRead && <span className="inst-notif-unread-dot" aria-label="Unread" />}
+                      </div>
+                      <p className="inst-notif-item-desc">{notif.message}</p>
+                      <div className="inst-notif-item-foot">
+                        <span>{formatRelativeTime(notif.createdAt)}</span>
+                        {!notif.isRead && (
+                          <button
+                            type="button"
+                            className="inst-notif-read-btn"
+                            onClick={(e) => handleMarkRead(notif, e)}
+                            aria-label="Mark notification as read"
+                          >
+                            <Check size={12} />
+                            <span>Mark read</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          <div className="inst-notif-dropdown-footer">
+            <Link
+              to="/instructor/notifications"
+              className="inst-notif-view-all"
+              onClick={() => setNotifOpen(false)}
+            >
+              View all notifications
+            </Link>
+          </div>
+        </Dropdown>
 
         <Dropdown
           open={profileOpen}

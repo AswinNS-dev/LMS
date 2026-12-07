@@ -1,10 +1,26 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Bell, ChevronRight, LogOut, Menu, Settings, UserRound } from 'lucide-react';
+import { Bell, Check, CheckCheck, ChevronRight, LogOut, Menu, Settings, UserRound } from 'lucide-react';
 import { useAuth } from '../../../hooks/useAuth';
+import { learnerApi } from '../services/learnerApi';
 import { Avatar } from './Avatar';
 import { GlobalSearch } from './GlobalSearch';
 import { ThemeToggle } from './ThemeToggle';
+
+function formatNotifTime(dateInput) {
+  if (!dateInput) return '';
+  const dt = new Date(dateInput);
+  if (Number.isNaN(dt.getTime())) return '';
+  const diffSec = Math.max(0, Math.floor((Date.now() - dt.getTime()) / 1000));
+  if (diffSec < 60) return 'Just now';
+  const diffMin = Math.floor(diffSec / 60);
+  if (diffMin < 60) return `${diffMin}m ago`;
+  const diffHr = Math.floor(diffMin / 60);
+  if (diffHr < 24) return `${diffHr}h ago`;
+  const diffDay = Math.floor(diffHr / 24);
+  if (diffDay < 7) return `${diffDay}d ago`;
+  return dt.toLocaleDateString();
+}
 
 function pageLabel(pathname) {
   if (pathname.includes('/learn/')) return 'Learning space';
@@ -39,27 +55,50 @@ export function Header({ onMenuClick, unreadCount }) {
   const navigate = useNavigate();
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifItems, setNotifItems] = useState([]);
+  const [notifLoading, setNotifLoading] = useState(false);
   const menuRef = useRef(null);
   const triggerRef = useRef(null);
+  const notifRef = useRef(null);
+  const notifTriggerRef = useRef(null);
+
+  const loadNotifications = useCallback(async () => {
+    setNotifLoading(true);
+    const res = await learnerApi.getNotifications();
+    if (res.success && res.data) {
+      setNotifItems((res.data.notifications || res.data.items || []).slice(0, 8));
+    }
+    setNotifLoading(false);
+  }, []);
 
   useEffect(() => {
     setMenuOpen(false);
+    setNotifOpen(false);
   }, [location.pathname]);
 
   useEffect(() => {
-    if (!menuOpen) return undefined;
+    if (!menuOpen && !notifOpen) return undefined;
     const handlePointer = (event) => {
       if (
+        menuOpen &&
         menuRef.current && !menuRef.current.contains(event.target) &&
         triggerRef.current && !triggerRef.current.contains(event.target)
       ) {
         setMenuOpen(false);
       }
+      if (
+        notifOpen &&
+        notifRef.current && !notifRef.current.contains(event.target) &&
+        notifTriggerRef.current && !notifTriggerRef.current.contains(event.target)
+      ) {
+        setNotifOpen(false);
+      }
     };
     const handleKey = (event) => {
       if (event.key === 'Escape') {
         setMenuOpen(false);
-        triggerRef.current?.focus();
+        setNotifOpen(false);
       }
     };
     document.addEventListener('mousedown', handlePointer);
@@ -68,7 +107,42 @@ export function Header({ onMenuClick, unreadCount }) {
       document.removeEventListener('mousedown', handlePointer);
       document.removeEventListener('keydown', handleKey);
     };
-  }, [menuOpen]);
+  }, [menuOpen, notifOpen]);
+
+  const handleToggleNotif = () => {
+    const next = !notifOpen;
+    setMenuOpen(false);
+    setNotifOpen(next);
+    if (next) loadNotifications();
+  };
+
+  const handleMarkOneRead = async (notif, e) => {
+    if (e) e.stopPropagation();
+    if (notif.isRead) return;
+    const res = await learnerApi.markNotificationRead(notif.id);
+    if (res.success) {
+      setNotifItems((prev) => prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n)));
+      window.dispatchEvent(new Event('learner:notifications-updated'));
+    }
+  };
+
+  const handleMarkAllRead = async () => {
+    const res = await learnerApi.markAllNotificationsRead();
+    if (res.success) {
+      setNotifItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      window.dispatchEvent(new Event('learner:notifications-updated'));
+    }
+  };
+
+  const handleNotifClick = async (notif) => {
+    if (!notif.isRead) {
+      await learnerApi.markNotificationRead(notif.id);
+      setNotifItems((prev) => prev.map((n) => (n.id === notif.id ? { ...n, isRead: true } : n)));
+      window.dispatchEvent(new Event('learner:notifications-updated'));
+    }
+    setNotifOpen(false);
+    if (notif.link) navigate(notif.link);
+  };
 
   const handleSignOut = () => {
     logout();
@@ -99,23 +173,106 @@ export function Header({ onMenuClick, unreadCount }) {
 
  <div className="lr-header__right">
         <ThemeToggle />
-        <Link
-          to="/learner/notifications"
-          className="lr-icon-btn lr-icon-btn--badge"
-          aria-label={
-            unreadCount > 0
-              ? 'Notifications, ' + unreadCount + ' unread'
-              : 'Notifications, none unread'
-          }
-          title="Notifications"
-        >
-          <Bell size={18} />
-          {unreadCount > 0 ? (
-            <span className="lr-icon-btn__badge" aria-hidden="true">
-              {unreadCount > 9 ? '9+' : unreadCount}
-            </span>
-          ) : null}
-        </Link>
+        <div className="lr-notif-wrap">
+          <button
+            type="button"
+            ref={notifTriggerRef}
+            className="lr-icon-btn lr-icon-btn--badge"
+            onClick={handleToggleNotif}
+            aria-haspopup="menu"
+            aria-expanded={notifOpen}
+            aria-label={
+              unreadCount > 0
+                ? 'Notifications, ' + unreadCount + ' unread'
+                : 'Notifications, none unread'
+            }
+            title="Notifications"
+          >
+            <Bell size={18} />
+            {unreadCount > 0 ? (
+              <span className="lr-icon-btn__badge" aria-hidden="true">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            ) : null}
+          </button>
+
+          {notifOpen && (
+            <div ref={notifRef} className="lr-notif-dropdown" role="menu">
+              <div className="lr-notif-dropdown__head">
+                <div className="lr-notif-dropdown__title">
+                  <span>Notifications</span>
+                  {unreadCount > 0 && (
+                    <span className="lr-notif-dropdown__pill">{unreadCount} unread</span>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  className="lr-notif-dropdown__markall"
+                  onClick={handleMarkAllRead}
+                  disabled={unreadCount === 0 || notifLoading}
+                >
+                  <CheckCheck size={13} />
+                  <span>Mark all read</span>
+                </button>
+              </div>
+
+              <div className="lr-notif-dropdown__list">
+                {notifLoading ? (
+                  <div className="lr-notif-dropdown__empty">Loading notifications...</div>
+                ) : notifItems.length === 0 ? (
+                  <div className="lr-notif-dropdown__empty">
+                    No notifications yet.
+                  </div>
+                ) : (
+                  notifItems.map((notif) => (
+                    <div
+                      key={notif.id}
+                      role="button"
+                      tabIndex={0}
+                      className={`lr-notif-dropdown__item ${notif.isRead ? '' : 'is-unread'}`}
+                      onClick={() => handleNotifClick(notif)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          handleNotifClick(notif);
+                        }
+                      }}
+                    >
+                      <div className="lr-notif-dropdown__item-top">
+                        <span className="lr-notif-dropdown__item-title">{notif.title}</span>
+                        {!notif.isRead && <span className="lr-notif-dropdown__dot" aria-label="Unread" />}
+                      </div>
+                      <p className="lr-notif-dropdown__item-msg">{notif.message}</p>
+                      <div className="lr-notif-dropdown__item-foot">
+                        <span>{formatNotifTime(notif.createdAt)}</span>
+                        {!notif.isRead && (
+                          <button
+                            type="button"
+                            className="lr-notif-dropdown__readbtn"
+                            onClick={(e) => handleMarkOneRead(notif, e)}
+                          >
+                            <Check size={12} />
+                            <span>Mark read</span>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
+
+              <div className="lr-notif-dropdown__foot">
+                <Link
+                  to="/learner/notifications"
+                  className="lr-notif-dropdown__viewall"
+                  onClick={() => setNotifOpen(false)}
+                >
+                  View all notifications
+                </Link>
+              </div>
+            </div>
+          )}
+        </div>
 
         <div className="lr-profile-menu">
           <button

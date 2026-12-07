@@ -7,6 +7,7 @@ import { assignmentController } from '../controllers/assignmentController.js';
 import { assessmentController } from '../controllers/assessmentController.js';
 import { teachingOpsController } from '../controllers/teachingOpsController.js';
 import { messagingController } from '../controllers/messagingController.js';
+import { notificationController } from '../controllers/notificationController.js';
 import { analyticsController } from '../controllers/analyticsController.js';
 import {
   authenticate,
@@ -141,6 +142,12 @@ router.post('/messages/conversations/:conversationId/messages', ...protect, mess
 router.patch('/messages/conversations/:conversationId/read',    ...protect, messagingController.markAsRead);
 router.patch('/messages/conversations/:conversationId/archive', ...protect, messagingController.archiveConversation);
 router.patch('/messages/conversations/:conversationId/restore', ...protect, messagingController.restoreConversation);
+
+// Notifications (In-App Notification Center)
+router.get('/notifications',                       ...protect, notificationController.list);
+router.get('/notifications/unread-count',          ...protect, notificationController.getUnreadCount);
+router.patch('/notifications/read-all',            ...protect, notificationController.markAllAsRead);
+router.patch('/notifications/:notificationId/read', ...protect, notificationController.markAsRead);
 
 // Analytics, Reports, Profile & Settings (Phase 8)
 router.get('/analytics/overview',          ...protect, analyticsController.getOverview);

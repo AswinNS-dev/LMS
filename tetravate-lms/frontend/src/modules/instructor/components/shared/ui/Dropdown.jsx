@@ -10,6 +10,7 @@ export function Dropdown({
   align = 'right',
   children,
   className = '',
+  menuClassName = '',
 }) {
   const containerRef = useRef(null);
 
@@ -41,7 +42,7 @@ export function Dropdown({
       {trigger}
       {open && (
         <div
-          className={`inst-dropdown ${align === 'left' ? 'align-left' : ''}`.trim()}
+          className={`inst-dropdown ${align === 'left' ? 'align-left' : ''} ${menuClassName}`.trim()}
           role="menu"
         >
           {children}
