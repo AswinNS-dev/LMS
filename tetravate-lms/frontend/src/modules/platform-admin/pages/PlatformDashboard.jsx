@@ -238,7 +238,7 @@ export function PlatformDashboard({ showToast }) {
     },
   ];
 
-  const sliceCount = dateRange === '3m' ? -3 : 6;
+  const sliceCount = dateRange === '3m' ? -3 : -6;
   const formattedDate = new Date().toLocaleDateString(undefined, {
     weekday: 'short',
     month: 'short',

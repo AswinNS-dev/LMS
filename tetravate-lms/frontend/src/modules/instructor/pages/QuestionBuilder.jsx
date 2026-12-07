@@ -231,7 +231,7 @@ export function QuestionBuilder() {
           <p className="inst-text-muted">
             Author questions directly or import snapshots from your course Question Bank.
           </p>
-          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.6rem', justifyContent: 'center' }}>
+          <div style={{ marginTop: '1rem', display: 'flex', gap: '0.6rem', justifyContent: 'center', flexWrap: 'wrap' }}>
             <Button variant="secondary" onClick={openBankPicker}>
               <Database size={15} />
               Import from Bank

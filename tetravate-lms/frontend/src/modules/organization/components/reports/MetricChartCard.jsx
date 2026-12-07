@@ -99,7 +99,7 @@ export const MetricChartCard = ({
 
         {/* Donut Chart */}
         {type === 'donut' && (
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', width: '100%', height: '100%' }}>
+          <div className="org-metric-chart-row" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', width: '100%', height: '100%' }}>
             {/* Constrained SVG Donut Container */}
             <div style={{ width: '104px', height: '104px', position: 'relative', flexShrink: 0 }}>
               <svg viewBox="0 0 36 36" style={{ width: '104px', height: '104px', transform: 'rotate(-90deg)', display: 'block' }}>

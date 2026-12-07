@@ -438,6 +438,7 @@ function addColumnIfMissing(sqlite, table, column, definition) {
 
 function ensureAdditiveColumns(sqlite) {
  addColumnIfMissing(sqlite, 'lessons', 'transcript_text', 'TEXT');
+ addColumnIfMissing(sqlite, 'organizations', 'brand_theme', 'TEXT');
 }
 
 // The demo mirror started as a smaller schema than the PostgreSQL source.
@@ -456,7 +457,71 @@ function ensureDemoSchemaExpansion(sqlite) {
  addColumnIfMissing(sqlite, 'lesson_progress', 'last_accessed_at', 'TEXT');
  addColumnIfMissing(sqlite, 'lessons', 'updated_at', 'TEXT');
  addColumnIfMissing(sqlite, 'course_modules', 'sort_order', 'INTEGER NOT NULL DEFAULT 0');
+ addColumnIfMissing(sqlite, 'enrollments', 'status', "TEXT NOT NULL DEFAULT 'ACTIVE'");
+ addColumnIfMissing(sqlite, 'enrollments', 'removed_at', 'TEXT');
  sqlite.exec(`
+ CREATE TABLE IF NOT EXISTS batches (
+   id TEXT PRIMARY KEY,
+   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+   course_id TEXT REFERENCES courses(id) ON DELETE SET NULL,
+   instructor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+   name TEXT NOT NULL,
+   code TEXT,
+   start_date TEXT,
+   end_date TEXT,
+   max_learners INTEGER NOT NULL DEFAULT 50,
+   status TEXT NOT NULL DEFAULT 'UPCOMING',
+   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+ );
+ CREATE TABLE IF NOT EXISTS batch_enrollments (
+   id TEXT PRIMARY KEY,
+   batch_id TEXT NOT NULL REFERENCES batches(id) ON DELETE CASCADE,
+   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+   enrolled_at TEXT NOT NULL DEFAULT (datetime('now')),
+   UNIQUE (batch_id, user_id)
+ );
+ CREATE TABLE IF NOT EXISTS announcements (
+   id TEXT PRIMARY KEY,
+   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+   course_id TEXT REFERENCES courses(id) ON DELETE CASCADE,
+   instructor_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+   title TEXT NOT NULL,
+   content TEXT NOT NULL DEFAULT '',
+   priority TEXT NOT NULL DEFAULT 'NORMAL',
+   status TEXT NOT NULL DEFAULT 'PUBLISHED',
+   published_at TEXT,
+   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+ );
+ CREATE TABLE IF NOT EXISTS academic_calendar_events (
+   id TEXT PRIMARY KEY,
+   organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
+   title TEXT NOT NULL,
+   event_type TEXT NOT NULL DEFAULT 'ACADEMIC',
+   course_id TEXT REFERENCES courses(id) ON DELETE SET NULL,
+   batch_id TEXT REFERENCES batches(id) ON DELETE SET NULL,
+   start_date TEXT NOT NULL,
+   end_date TEXT,
+   description TEXT,
+   created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+ );
+ CREATE TABLE IF NOT EXISTS platform_announcements (
+   id TEXT PRIMARY KEY,
+   organization_id TEXT REFERENCES organizations(id) ON DELETE CASCADE,
+   title TEXT NOT NULL,
+   message TEXT NOT NULL DEFAULT '',
+   target_audience TEXT NOT NULL DEFAULT 'ALL',
+   priority TEXT NOT NULL DEFAULT 'NORMAL',
+   status TEXT NOT NULL DEFAULT 'PUBLISHED',
+   published_at TEXT DEFAULT (datetime('now')),
+   created_by TEXT REFERENCES users(id) ON DELETE SET NULL,
+   created_at TEXT NOT NULL DEFAULT (datetime('now')),
+   updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+ );
  CREATE TABLE IF NOT EXISTS assessment_questions (
  id TEXT PRIMARY KEY,
  assessment_id TEXT NOT NULL REFERENCES assessments(id) ON DELETE CASCADE,

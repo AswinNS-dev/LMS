@@ -372,3 +372,59 @@
 .lr-root .lr-rating--easy { border-color: var(--lr-success); color: var(--lr-success); }
 .lr-root .lr-select--sm { height: 34px; padding: 0 10px; font-size: 12.5px; }
 .lr-root .lr-star.is-filled { color: var(--lr-warning); border-color: color-mix(in srgb, var(--lr-warning) 40%, var(--lr-border)); }
+
+/* Responsive polish across 320px–1920px */
+.lr-root .lr-card-list__item > div:first-child {
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+
+.lr-root .lr-document-card__body {
+  min-width: 0;
+}
+
+.lr-root .lr-document-card__body p {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.lr-root .lr-star-rating,
+.lr-root .lr-session__title-row,
+.lr-root .lr-achievement {
+  flex-wrap: wrap;
+}
+
+.lr-root .lr-streak-card__head {
+  justify-content: flex-start;
+  gap: 12px;
+}
+
+.lr-modal--wide {
+  width: min(720px, 100%);
+}
+
+@media (max-width: 760px) {
+  .lr-root .lr-toolbar--wrap {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+}
+
+@media (max-width: 560px) {
+  .lr-root .lr-stamp-bookmarks {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .lr-root .lr-ai-lesson__glossary {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .lr-root .lr-ai-lesson__glossary dt,
+  .lr-root .lr-ai-lesson__glossary dd {
+    overflow-wrap: anywhere;
+  }
+}
+

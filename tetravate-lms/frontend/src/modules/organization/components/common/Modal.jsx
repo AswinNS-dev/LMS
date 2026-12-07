@@ -70,7 +70,7 @@ export const Modal = ({
 
         {/* Footer */}
         {footer && (
-          <div className="pt-3 border-t flex items-center justify-end gap-2.5" style={{ borderColor: 'var(--color-border)' }}>
+          <div className="pt-3 border-t flex flex-wrap items-center justify-end gap-2.5" style={{ borderColor: 'var(--color-border)' }}>
             {footer}
           </div>
         )}

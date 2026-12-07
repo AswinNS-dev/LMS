@@ -57,7 +57,7 @@ export const DashboardHeader = ({
       <div className="flex flex-wrap items-center gap-2.5">
         {/* Date Range Selector Pills */}
         <div
-          className="flex items-center p-1 rounded-xl border"
+          className="flex flex-wrap items-center p-1 rounded-xl border"
           style={{
             backgroundColor: 'var(--color-bg-subtle)',
             borderColor: 'var(--color-border)',

@@ -452,7 +452,7 @@ export const LearnerManagement = ({ data }) => {
         ) : (
           <>
             <div className="org-table-container" style={{ overflowX: 'auto', width: '100%' }}>
-              <table className="org-table" style={{ width: '100%', tableLayout: 'fixed' }}>
+              <table className="org-table" style={{ width: '100%', minWidth: '960px', tableLayout: 'fixed' }}>
                 <thead>
                   <tr>
                     <th style={{ width: '3.5%', textAlign: 'center', padding: '12px 6px' }}>

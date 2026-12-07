@@ -331,6 +331,7 @@
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
 .pa-global-search {
@@ -1020,6 +1021,7 @@
   width: 100%;
   max-width: 640px;
   max-height: 90vh;
+  max-height: 90dvh;
   background: var(--pa-surface);
   border: 1px solid var(--pa-border);
   border-radius: 14px;
@@ -1049,6 +1051,7 @@
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
+  flex-wrap: wrap;
   background: var(--pa-subtle);
 }
 
@@ -1061,6 +1064,9 @@
   right: 0;
   top: calc(100% + 6px);
   min-width: 215px;
+  max-width: calc(100vw - 24px);
+  max-height: 70dvh;
+  overflow-y: auto;
   background: var(--pa-surface);
   border: 1px solid var(--pa-border);
   border-radius: 12px;
@@ -1155,6 +1161,8 @@
 
   .pa-sidebar {
     transform: translateX(-100%);
+    max-width: 85vw;
+    height: 100dvh;
   }
 
   .pa-sidebar.mobile-open {
@@ -1172,6 +1180,13 @@
   .pa-main-wrapper,
   .pa-main-wrapper.collapsed {
     margin-left: 0;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .pa-content {
+    min-width: 0;
+    max-width: 100%;
   }
 
   .pa-mobile-menu-btn {
@@ -1189,11 +1204,90 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .pa-header {
+    padding: 0 14px;
+    gap: 8px;
+  }
+
+  .pa-breadcrumb {
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
   .pa-content {
     padding: 16px;
   }
 
+  .pa-page-title {
+    font-size: 20px;
+  }
+
+  .pa-filter-bar {
+    align-items: stretch;
+  }
+
+  .pa-filter-bar > .pa-input,
+  .pa-filter-bar > .pa-select,
+  .pa-filter-bar > div {
+    width: 100%;
+    min-width: 0 !important;
+  }
+
+  .pa-input,
+  .pa-select,
+  .pa-textarea {
+    font-size: 16px;
+    min-height: 42px;
+  }
+
+  .pa-modal-backdrop {
+    padding: 12px;
+  }
+
+  .pa-modal {
+    max-height: 94dvh;
+  }
+
+  .pa-modal-header,
+  .pa-modal-body,
+  .pa-modal-footer {
+    padding: 14px 16px;
+  }
+
   .pa-header-center {
     display: none;
+  }
+
+  .pa-breadcrumb-root,
+  .pa-profile-meta {
+    display: none;
+  }
+}
+
+.pa-plan-limits-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--pa-border);
+  border-bottom: 1px solid var(--pa-border);
+  margin: 14px 0;
+  font-size: 12px;
+}
+
+@media (max-width: 430px) {
+  .pa-kpi-grid,
+  .pa-quick-actions-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .pa-content {
+    padding: 12px;
+  }
+
+  .pa-plan-limits-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

@@ -30,20 +30,28 @@ export const OrganizationDashboard = ({
   const [isCreateCourseOpen, setIsCreateCourseOpen] = useState(false);
   const [isCreateBatchOpen, setIsCreateBatchOpen] = useState(false);
 
-  // Compute live KPI metrics or use realistic defaults
+  // Compute live KPI metrics from backend dashboardStats and loaded collections
   const learners = data.learners || [];
   const instructors = data.instructors || [];
   const courses = data.courses || [];
   const batches = data.batches || [];
+  const activeEnrollments = data.activeEnrollments || [];
+  const pendingEnrollments = data.pendingEnrollments || [];
+  const kpis = data.dashboardStats?.kpis || {};
   const orgSettings = data.orgSettings || {};
   const adminProfile = data.adminProfile || {};
 
-  const totalLearners = data.learnersCount || (learners.length > 10 ? learners.length : 425);
-  const totalInstructors = data.instructorsCount || (instructors.length > 10 ? instructors.length : 32);
-  const totalCourses = data.coursesCount || (courses.length > 10 ? courses.length : 28);
-  const activeBatches = data.batchesCount || (batches.length > 10 ? batches.length : 16);
-  const totalEnrollments = data.enrollmentsCount || 1240;
-  const avgCompletion = data.completionRate || 68;
+  const totalLearners = kpis.totalLearners ?? learners.length;
+  const totalInstructors = kpis.totalInstructors ?? instructors.length;
+  const totalCourses = kpis.totalCourses ?? courses.length;
+  const activeBatches = kpis.totalBatches ?? batches.length;
+  const totalEnrollments = kpis.totalEnrollments ?? (activeEnrollments.length + pendingEnrollments.length);
+  const avgCompletion = Math.round(
+    kpis.avgCompletion ??
+      (activeEnrollments.length > 0
+        ? activeEnrollments.reduce((acc, e) => acc + Number(e.progress || 0), 0) / activeEnrollments.length
+        : 0)
+  );
 
   const handleOpenAddLearner = () => {
     setUserModalRole('Learner');
@@ -54,14 +62,18 @@ export const OrganizationDashboard = ({
     setIsInviteInstructorOpen(true);
   };
 
-  const handleRefresh = () => {
+  const handleRefresh = async () => {
     setIsRefreshing(true);
-    setTimeout(() => {
-      setIsRefreshing(false);
-      if (data.showToast) {
-        data.showToast('Telemetry refreshed from live organization cluster');
+    try {
+      if (data.refreshAll) {
+        await data.refreshAll();
       }
-    }, 700);
+      if (data.showToast) {
+        data.showToast('Dashboard synchronized with live database');
+      }
+    } finally {
+      setIsRefreshing(false);
+    }
   };
 
   const handleExportReport = () => {
@@ -77,8 +89,8 @@ export const OrganizationDashboard = ({
     <div className="space-y-6 text-left">
       {/* SECTION A – Welcome and Dashboard Header */}
       <DashboardHeader
-        adminName={adminProfile?.name?.split(' ')[0] || 'Rohan'}
-        organizationName={orgSettings?.name || 'Apex Tech Academy'}
+        adminName={adminProfile?.name?.split(' ')[0] || 'Admin'}
+        organizationName={orgSettings?.name || tenant?.name || 'Organization'}
         selectedRange={selectedRange}
         onSelectRange={setSelectedRange}
         onExportReport={handleExportReport}

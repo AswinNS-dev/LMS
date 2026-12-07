@@ -8225,3 +8225,138 @@ a.lr-notif__title:hover {
   background: #ffffff;
   color: #1e3a8a;
 }
+
+/* ---------------- RESPONSIVE POLISH (320px–1920px) ---------------- */
+.lr-modal-backdrop,
+.lr-modal-backdrop *,
+.lr-modal,
+.lr-modal * {
+  box-sizing: border-box;
+}
+
+.lr-breadcrumb,
+.lr-breadcrumb__current {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lr-card__header {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lr-filter-banner {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lr-filter-banner > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.lr-form-actions,
+.lr-learn__toolbar-right,
+.lr-ai-fab__foot {
+  flex-wrap: wrap;
+}
+
+.lr-profile-card__email {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+@media (max-width: 1120px) {
+  .lr-exam__aside .lr-question-palette {
+    max-width: 340px;
+  }
+}
+
+@media (max-width: 980px) {
+  .lr-sidebar {
+    max-width: 85vw;
+    height: 100dvh;
+  }
+
+  .lr-main,
+  .lr-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 760px) {
+  .lr-attempt-history__item {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .lr-attempt-history__title {
+    white-space: normal;
+  }
+}
+
+@media (max-width: 560px) {
+  .lr-breadcrumb__root,
+  .lr-breadcrumb > svg {
+    display: none;
+  }
+
+  .lr-modal-backdrop {
+    padding: 12px;
+  }
+
+  .lr-modal {
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+  }
+
+  .lr-content {
+    padding-bottom: 84px;
+  }
+
+  .lr-learn__main {
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  .lr-learn__curriculum {
+    padding-bottom: 76px;
+  }
+
+  .lr-course-row {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .lr-course-row__body {
+    min-width: 0;
+    flex: 1 1 180px;
+  }
+
+  .lr-course-row__title,
+  .lr-course-row__meta {
+    white-space: normal;
+  }
+
+  .lr-attempt {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .lr-profile-facts > div {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+  }
+}
+
+@media (max-width: 430px) {
+  .lr-meta-grid,
+  .lr-score-panel {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+

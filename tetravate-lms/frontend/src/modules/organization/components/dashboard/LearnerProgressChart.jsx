@@ -52,6 +52,7 @@ export const LearnerProgressChart = ({ onNavigateToLearners }) => {
 
       {/* Donut Visualizer + Interactive Legend */}
       <div
+        className="org-learner-progress-row"
         style={{
           display: 'flex',
           alignItems: 'center',
