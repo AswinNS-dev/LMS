@@ -7,7 +7,7 @@
 
 ## 2. How CI Works (`.github/workflows/ci.yml`)
 Triggered on:
-- `push` to `main`, `feature/**`, `fix/**`, `hotfix/**`
+- Every `push` (all branches)
 - `pull_request` targeting `main`
 
 Pipeline jobs (`.github/workflows/ci.yml`):
