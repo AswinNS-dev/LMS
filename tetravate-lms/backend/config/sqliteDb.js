@@ -80,7 +80,6 @@ export function getSqliteDb(mode = config.demoDbMode) {
       state TEXT,
       city TEXT,
       status TEXT NOT NULL DEFAULT 'ACTIVE',
-      brand_theme TEXT DEFAULT 'apex',
       is_active INTEGER NOT NULL DEFAULT 1,
       subscription_plan_id TEXT REFERENCES subscription_plans(id) ON DELETE SET NULL,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
@@ -96,7 +95,6 @@ export function getSqliteDb(mode = config.demoDbMode) {
       role TEXT NOT NULL DEFAULT 'LEARNER',
       organization_id TEXT NOT NULL REFERENCES organizations(id) ON DELETE CASCADE,
       status TEXT NOT NULL DEFAULT 'ACTIVE',
-      brand_theme TEXT DEFAULT 'apex',
       is_active INTEGER NOT NULL DEFAULT 1,
       last_active_at TEXT,
       avatar_url TEXT,
@@ -570,10 +568,10 @@ function seedDemoData(sqlite, mode) {
 
   // 4 Role Accounts with Distinct Passwords (+ 004_learner_demo_seed aliases)
   const demoUsers = [
-    ['10000000-0000-0000-0000-000000000000', 'platform@tetravate.local', hashPassword('Tetravate@123'), 'Aarav', 'Mehta', 'PLATFORM_ADMIN', org1Id],
-    ['10000000-0000-0000-0000-000000000001', 'admin1@tetravate.local', hashPassword('Tetravate@123'), 'Alice', 'Admin', 'ORG_ADMIN', org1Id],
-    ['10000000-0000-0000-0000-000000000002', 'instructor1a@tetravate.local', hashPassword('Tetravate@123'), 'Ada', 'Lovelace', 'INSTRUCTOR', org1Id],
-    ['10000000-0000-0000-0000-000000000004', 'learner1a@tetravate.local', hashPassword('Tetravate@123'), 'Grace', 'Hopper', 'LEARNER', org1Id],
+    ['10000000-0000-0000-0000-000000000000', 'platform@tetravate.local', hashPassword('Platform@2026'), 'Aarav', 'Mehta', 'PLATFORM_ADMIN', org1Id],
+    ['10000000-0000-0000-0000-000000000001', 'admin1@tetravate.local', hashPassword('OrgAdmin@2026'), 'Alice', 'Admin', 'ORG_ADMIN', org1Id],
+    ['10000000-0000-0000-0000-000000000002', 'instructor1a@tetravate.local', hashPassword('Instructor@2026'), 'Ada', 'Lovelace', 'INSTRUCTOR', org1Id],
+    ['10000000-0000-0000-0000-000000000004', 'learner1a@tetravate.local', hashPassword('Learner@2026'), 'Grace', 'Hopper', 'LEARNER', org1Id],
     ['aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'instructor@tetravate.local', hashPassword('Learner@12345'), 'Irene', 'Thornton', 'INSTRUCTOR', org1Id],
     ['bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'learner@tetravate.local', hashPassword('Learner@12345'), 'Alex', 'Morgan', 'LEARNER', org1Id],
   ];

@@ -2,11 +2,6 @@ name: TETRAVATE LMS CI
 
 on:
   push:
-    branches:
-      - main
-      - 'feature/**'
-      - 'fix/**'
-      - 'hotfix/**'
   pull_request:
     branches:
       - main
