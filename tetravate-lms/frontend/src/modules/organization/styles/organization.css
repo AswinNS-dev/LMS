@@ -5425,6 +5425,22 @@ button.cert-overview-row:hover {
     gap: 8px;
   }
 
+  .surface-card {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .surface-card.p-6 {
+    padding: 16px;
+  }
+
+  .org-grid-2 > *,
+  .org-analytics-hero-grid > *,
+  .org-dashboard-split > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
   .org-learner-progress-row,
   .org-metric-chart-row,
   .org-branding-preview {

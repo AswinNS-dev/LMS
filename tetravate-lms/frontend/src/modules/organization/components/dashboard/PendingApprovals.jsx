@@ -36,8 +36,8 @@ export const PendingApprovals = ({ approvals = [], onResolve, onNavigateToQueue 
     <div className="surface-card rounded-2xl p-5 flex flex-col justify-between h-full">
       <div className="space-y-4">
         {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
-          <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b" style={{ borderColor: 'var(--color-border)' }}>
+          <div className="flex items-center gap-2 min-w-0">
             <Clock style={{ width: '16px', height: '16px', color: 'var(--color-warning)' }} />
             <div>
               <h3 className="font-display font-bold text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
@@ -131,7 +131,7 @@ export const PendingApprovals = ({ approvals = [], onResolve, onNavigateToQueue 
       </div>
 
       {/* Clean Bottom Summary / SLA Indicator */}
-      <div className="pt-3 mt-3 border-t flex items-center justify-between text-[11.5px]" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="pt-3 mt-3 border-t flex flex-wrap items-center justify-between gap-2 text-[11.5px]" style={{ borderColor: 'var(--color-border)' }}>
         <span style={{ color: 'var(--color-text-muted)' }}>
           Queue Status: <strong style={{ color: 'var(--color-success)' }}>SLA Compliant (0 Overdue)</strong>
         </span>
