@@ -26,8 +26,8 @@ export const LearnerProgressChart = ({ onNavigateToLearners }) => {
   return (
     <div className="surface-card p-6 rounded-2xl flex flex-col justify-between h-full relative">
       {/* Header */}
-      <div className="flex items-center justify-between pb-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
-        <div>
+      <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b" style={{ borderColor: 'var(--color-border)' }}>
+        <div className="min-w-0">
           <div className="flex items-center gap-2">
             <PieChart className="w-4 h-4" style={{ color: 'var(--color-primary)' }} />
             <h3 className="font-display font-bold text-[16px]" style={{ color: 'var(--color-text-primary)' }}>
@@ -207,7 +207,7 @@ export const LearnerProgressChart = ({ onNavigateToLearners }) => {
       </div>
 
       {/* Footer Benchmark */}
-      <div className="flex items-center justify-between pt-3 border-t text-[12px]" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t text-[12px]" style={{ borderColor: 'var(--color-border)' }}>
         <span style={{ color: 'var(--color-text-muted)' }}>
           Cohort Retention Rate: <strong style={{ color: 'var(--color-success)' }}>85% Active + Certified</strong>
         </span>

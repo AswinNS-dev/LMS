@@ -20,9 +20,8 @@ export const LearningPerformanceSnapshot = () => {
 
   return (
     <div
-      className="surface-card"
+      className="surface-card p-6"
       style={{
-        padding: '24px',
         borderRadius: '16px',
         border: '1px solid var(--color-border)',
         position: 'relative',
@@ -56,7 +55,7 @@ export const LearningPerformanceSnapshot = () => {
           borderBottom: '1px solid var(--color-border)',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px', minWidth: 0 }}>
           <div
             style={{
               width: '34px',
@@ -72,7 +71,7 @@ export const LearningPerformanceSnapshot = () => {
           >
             <ShieldCheck style={{ width: '18px', height: '18px' }} />
           </div>
-          <div>
+          <div style={{ minWidth: 0 }}>
             <h2
               className="font-display"
               style={{
@@ -97,7 +96,7 @@ export const LearningPerformanceSnapshot = () => {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexShrink: 0 }}>
+        <div className="org-snapshot-actions" style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '8px 12px', maxWidth: '100%', minWidth: 0 }}>
           <span
             className="pill-success"
             style={{
@@ -108,7 +107,7 @@ export const LearningPerformanceSnapshot = () => {
               fontWeight: 600,
               padding: '4px 10px',
               borderRadius: '9999px',
-              whiteSpace: 'nowrap',
+              maxWidth: '100%',
             }}
           >
             <span

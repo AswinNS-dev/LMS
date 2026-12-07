@@ -99,7 +99,7 @@ export const EnrollmentTrendsChart = ({ initialTimeframe = '30D' }) => {
         <div className="min-w-0">
           <div className="flex items-center gap-2">
             <TrendingUp className="w-4 h-4 shrink-0" style={{ color: 'var(--color-primary)' }} />
-            <h3 className="font-display font-bold text-[15px] whitespace-nowrap" style={{ color: 'var(--color-text-primary)' }}>
+            <h3 className="font-display font-bold text-[15px]" style={{ color: 'var(--color-text-primary)' }}>
               Enrollment Velocity &amp; Trajectory
             </h3>
           </div>
@@ -303,7 +303,7 @@ export const EnrollmentTrendsChart = ({ initialTimeframe = '30D' }) => {
       </div>
 
       {/* Chart Footer Indicator */}
-      <div className="flex items-center justify-between pt-3 mt-2 border-t text-[12px]" style={{ borderColor: 'var(--color-border)' }}>
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 mt-2 border-t text-[12px]" style={{ borderColor: 'var(--color-border)' }}>
         <span style={{ color: 'var(--color-text-muted)' }}>
           Continuous trendline computed from active cohort enrollment events
         </span>
