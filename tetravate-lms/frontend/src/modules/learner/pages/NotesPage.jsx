@@ -153,9 +153,8 @@ export function NotesPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="My notes"
-        title="Notes that stay with you"
-        description="Capture explanations, definitions and questions while you learn. Notes are private to you and can be linked to a course."
+        title="Notes"
+        description="Private notes linked to your courses."
         actions={
           <button type="button" className="lr-btn lr-btn--primary" onClick={openCreate}>
             <Plus size={16} /> New note

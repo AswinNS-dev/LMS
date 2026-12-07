@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Learner preview frame</title>
+    <style>
+      html, body { margin: 0; padding: 0; background: #eef1f6; overflow: hidden; }
+      #frame { display: block; border: 0; transform-origin: top left; background: #ffffff; }
+    </style>
+  </head>
+  <body>
+    <iframe id="frame" src="/learner/dashboard"></iframe>
+    <script>
+      var params = new URLSearchParams(location.search);
+      var width = Number(params.get('w') || 1440);
+      var height = Number(params.get('h') || 1000);
+      var scale = Number(params.get('s') || 0.34);
+      var path = params.get('p');
+      var frame = document.getElementById('frame');
+      frame.width = width;
+      frame.height = height;
+      frame.style.width = width + 'px';
+      frame.style.height = height + 'px';
+      frame.style.transform = 'scale(' + scale + ')';
+      if (path) frame.src = path;
+    </script>
+  </body>
+</html>

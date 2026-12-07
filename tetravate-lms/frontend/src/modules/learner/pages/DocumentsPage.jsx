@@ -120,9 +120,8 @@ export function DocumentsPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Document library"
-        title="Your files, in one place"
-        description="Upload notes, slides and worksheets. Files stay private to your account and your organization."
+        title="Documents"
+        description="Private files and study material."
         actions={<button type="button" className="lr-btn lr-btn--primary" onClick={() => { setFormError(null); setOpen(true); }}><Upload size={16} /> Upload document</button>}
       />
 

@@ -123,7 +123,7 @@ export function CoursesPage() {
     <div className="lr-page">
       <PageHeader
         title="My Courses"
-        description="Your enrolled courses, progress and next lesson, plus published courses you can join."
+        description="Enrolled courses and the published catalog."
         actions={<span className="lr-count-pill">{courses.length} enrolled</span>}
       />
 
@@ -200,7 +200,7 @@ export function CoursesPage() {
         <EmptyState
           icon={BookOpen}
           title="No courses yet"
-          description="When your organization enrolls you in a course, it will appear here. You can also join a published course below."
+          description="Enrolled courses and the catalog appear here."
         />
       )}
 

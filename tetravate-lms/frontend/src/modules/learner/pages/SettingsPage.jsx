@@ -134,7 +134,7 @@ export function SettingsPage() {
     <div className="lr-page">
       <PageHeader
         title="Settings"
-        description="Control how the learner workspace looks and which updates you want to receive."
+        description="Appearance, accessibility and notifications."
         actions={<Link className="lr-btn lr-btn--secondary lr-btn--sm" to="/learner/profile"><UserRound size={15} /> Edit profile</Link>}
       />
 
@@ -154,7 +154,7 @@ export function SettingsPage() {
 
       <form className="lr-settings-layout" onSubmit={handleSubmit}>
         <div className="lr-settings-main">
- <SectionCard title="Accessibility" subtitle="Make the learner workspace easier to read and use.">
+ <SectionCard title="Accessibility">
  <AccessibilityPanel />
  </SectionCard>
 
@@ -163,7 +163,7 @@ export function SettingsPage() {
  </SectionCard>
           <SectionCard
             title="Appearance"
-            subtitle="Choose a light or dark interface. Your choice is remembered on this device."
+            subtitle="Remembered on this device."
           >
             <div className="lr-theme-options" role="radiogroup" aria-label="Interface theme">
               <button

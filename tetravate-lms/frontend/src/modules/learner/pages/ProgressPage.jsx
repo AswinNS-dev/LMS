@@ -71,7 +71,7 @@ export function ProgressPage() {
     <div className="lr-page">
       <PageHeader
         title="My Progress"
-        description="A complete view of your lesson completion, course milestones and assessment performance."
+        description="Completion, milestones and assessment results."
         actions={
           <Link className="lr-btn lr-btn--primary" to="/learner/recommendations">
             <TrendingUp size={16} /> What to study next
@@ -111,7 +111,7 @@ export function ProgressPage() {
       </div>
 
       <div className="lr-progress-top">
-        <SectionCard title="Overall completion" subtitle="Across every course you are enrolled in">
+        <SectionCard title="Overall completion">
           <div className="lr-progress-ring-row">
             <div
               className="lr-ring lr-ring--lg"
@@ -152,7 +152,7 @@ export function ProgressPage() {
           </div>
         </SectionCard>
 
-        <SectionCard title="Assessment performance" subtitle="Based on your best submitted attempt">
+        <SectionCard title="Assessment performance" subtitle="Best submitted attempt">
           <div className="lr-score-panel">
             <div className="lr-score-panel__item">
               <strong>{summary.averageAssessmentScore === null ? '—' : summary.averageAssessmentScore + '%'}</strong>
@@ -173,7 +173,7 @@ export function ProgressPage() {
         </SectionCard>
       </div>
 
-      <SectionCard title="Course progress" subtitle="Completion by enrolled course">
+      <SectionCard title="Course progress">
         {courses.length ? (
           <ul className="lr-progress-courses">
             {courses.map((course) => (
@@ -221,14 +221,13 @@ export function ProgressPage() {
           <EmptyState
             icon={BookOpen}
             title="No course progress yet"
-            description="Course completion appears here once you are enrolled and start learning."
+            description="Completion appears once you start a course."
           />
         )}
       </SectionCard>
 
       <SectionCard
         title="Assessment performance details"
-        subtitle="Your best score and attempt count for each assessment"
       >
         {attempted.length ? (
           <div className="lr-table-wrap">
@@ -269,7 +268,7 @@ export function ProgressPage() {
           <EmptyState
             icon={ClipboardCheck}
             title="No assessment results yet"
-            description="Once you submit an assessment, your score and pass status will appear here."
+            description="Your score appears after you submit."
             action={<Link className="lr-btn lr-btn--secondary" to="/learner/assessments">View assessments</Link>}
           />
         )}
@@ -318,7 +317,7 @@ export function ProgressPage() {
           <EmptyState
             icon={BookOpen}
             title="No lesson history yet"
-            description="Months will show completed lessons after you finish lessons in your courses. Estimated or generated activity is never shown."
+            description="Completed lessons appear here by month."
           />
         )}
       </SectionCard>
@@ -365,7 +364,7 @@ export function ProgressPage() {
         )}
       </SectionCard>
 
-      <SectionCard title="Learning activity" subtitle="Your recent lesson and assessment milestones">
+      <SectionCard title="Learning activity">
         {activity.length ? (
           <ul className="lr-activity">
             {activity.map((item) => {
@@ -387,7 +386,7 @@ export function ProgressPage() {
           <EmptyState
             icon={Clock3}
             title="No activity recorded"
-            description="Complete a lesson or submit an assessment to start your learning history."
+            description="Finish a lesson or assessment to start."
           />
         )}
       </SectionCard>

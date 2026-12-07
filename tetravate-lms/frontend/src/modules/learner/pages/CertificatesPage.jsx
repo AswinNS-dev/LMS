@@ -105,7 +105,7 @@ export function CertificatesPage() {
     <div className="lr-page">
       <PageHeader
         title="My Certificates"
-        description="Certificates are issued automatically when you complete every published lesson in a course."
+        description="Issued when you complete every lesson in a course."
         actions={<span className="lr-count-pill">{issuedCount} earned</span>}
       />
 
@@ -130,7 +130,7 @@ export function CertificatesPage() {
         <EmptyState
           icon={Award}
           title="No certificates yet"
-          description="Complete all lessons in an enrolled course to earn a certificate. You can track how close you are on the Progress page."
+          description="Complete every lesson in a course to earn one."
           action={<Link className="lr-btn lr-btn--primary" to="/learner/progress">View my progress</Link>}
         />
       )}

@@ -51,9 +51,8 @@ export function BookmarksPage() {
   return (
     <div className="lr-page">
       <PageHeader
-        eyebrow="Bookmarks"
-        title="Everything you saved"
-        description="Courses, lessons and resources you bookmarked, in one place. Saving a lesson from the learning space adds it here automatically."
+        title="Bookmarks"
+        description="Saved courses, lessons and resources."
       />
 
       {pageError ? <div className="lr-alert lr-alert--danger" role="alert">{pageError}</div> : null}

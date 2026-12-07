@@ -42,7 +42,7 @@ function ContinueCourse({ item }) {
         <EmptyState
           icon={BookOpen}
           title="No active course"
-          description="Start a course from My Courses and your next lesson will appear here."
+          description="Start a course to pick up your next lesson."
           action={<Link className="lr-btn lr-btn--primary" to="/learner/courses">Browse my courses</Link>}
         />
       </SectionCard>
@@ -148,7 +148,7 @@ function ActivityFeed({ items }) {
 }
 
 export function DashboardPage() {
-  const { user, organization } = useAuth();
+  const { user } = useAuth();
   const { data, loading, error, refetch, setData } = useLearnerResource(
     () => learnerApi.getDashboard(),
     []
@@ -206,7 +206,7 @@ export function DashboardPage() {
   if (loading && !data) {
     return (
       <div className="lr-page">
-        <PageHeader eyebrow={today} title="Your learning dashboard" description="Loading your courses, progress and recommendations." />
+        <PageHeader eyebrow={today} title="Your learning dashboard" />
         <LoadingState label="Loading your dashboard" rows={4} />
       </div>
     );
@@ -228,7 +228,6 @@ export function DashboardPage() {
       <PageHeader
         eyebrow={today}
         title={'Welcome back, ' + (user?.firstName || 'Learner')}
-        description={'Here is what is happening in ' + (organization?.name || 'your learning space') + '.'}
         actions={
           <Link className="lr-btn lr-btn--primary" to="/learner/courses">
             <BookOpen size={16} /> My courses
@@ -238,7 +237,7 @@ export function DashboardPage() {
 
       <EngagementStrip />
 
- <div className="lr-stat-grid">
+      <div className="lr-stat-grid">
         <StatCard
           icon={BookOpen}
           label="Enrolled courses"
@@ -250,21 +249,21 @@ export function DashboardPage() {
           icon={CheckCircle2}
           label="Lessons completed"
           value={summary.lessonsCompleted + ' / ' + summary.totalLessons}
-          hint={summary.overallProgress + '% overall completion'}
+          hint={summary.lessonsCompleted >= summary.totalLessons ? 'All lessons complete' : (summary.totalLessons - summary.lessonsCompleted) + ' lessons left'}
           tone="success"
         />
         <StatCard
           icon={Award}
           label="Courses completed"
           value={summary.completedCourses}
-          hint={summary.completedCourses > 0 ? 'Certificates may be available' : 'Keep going to complete your first course'}
+          hint={summary.completedCourses > 0 ? 'Certificate available' : 'First course in reach'}
           tone="warning"
         />
         <StatCard
           icon={TrendingUp}
           label="Overall progress"
           value={summary.overallProgress + '%'}
-          hint="Across all enrolled courses"
+          hint="Across all courses"
           tone="info"
         />
       </div>
@@ -273,11 +272,10 @@ export function DashboardPage() {
         <div className="lr-dashboard-main">
           <ContinueCourse item={continueLearning} />
 
- <StudyPlannerWidget />
+          <StudyPlannerWidget />
 
           <SectionCard
             title="My learning"
-            subtitle="Your recently enrolled and active courses"
             action={<Link className="lr-link" to="/learner/courses">View all <ArrowRight size={14} /></Link>}
           >
             {recentCourses.length ? (
@@ -288,14 +286,13 @@ export function DashboardPage() {
               <EmptyState
                 icon={BookOpen}
                 title="No courses yet"
-                description="Courses appear here once your organization enrolls you."
+                description="Enrol in a course to get started."
               />
             )}
           </SectionCard>
 
           <SectionCard
             title="Recent activity"
-            subtitle="A record of your latest learning milestones"
             action={<Link className="lr-link" to="/learner/progress">Full history <ArrowRight size={14} /></Link>}
           >
             <ActivityFeed items={recentActivity} />
@@ -305,7 +302,6 @@ export function DashboardPage() {
         <aside className="lr-dashboard-aside">
           <SectionCard
             title="Upcoming assessments"
-            subtitle="Scheduled work with a due date"
             action={<Link className="lr-link" to="/learner/assessments">All <ArrowRight size={14} /></Link>}
           >
             {upcomingAssessments.length ? (
@@ -336,14 +332,13 @@ export function DashboardPage() {
               <EmptyState
                 icon={CalendarClock}
                 title="Nothing due"
-                description="Assessments with upcoming due dates will be listed here."
+                description="Due dates appear here."
               />
             )}
           </SectionCard>
 
           <SectionCard
             title="Recommended next"
-            subtitle="Based on your learning progress"
             action={<Link className="lr-link" to="/learner/recommendations">All <ArrowRight size={14} /></Link>}
           >
             {recommendations.length ? (
@@ -356,17 +351,14 @@ export function DashboardPage() {
               <EmptyState
                 icon={Sparkles}
                 title="No recommendations yet"
-                description="Recommendations appear once you have lessons or assessment results to work from."
+                description="Recommendations appear after your first lesson or result."
               />
             )}
-            <p className="lr-source-note">
-              <Sparkles size={13} /> Calculated from your enrollment, lesson and assessment data.
-            </p>
           </SectionCard>
 
           <SectionCard
             title="Notifications"
-            subtitle={notifications.unreadCount ? notifications.unreadCount + ' unread' : 'You are up to date'}
+            subtitle={notifications.unreadCount ? notifications.unreadCount + ' unread' : undefined}
             action={<Link className="lr-link" to="/learner/notifications">View all <ArrowRight size={14} /></Link>}
           >
             {notifications.items.length ? (
@@ -384,7 +376,7 @@ export function DashboardPage() {
               <EmptyState
                 icon={Bell}
                 title="No notifications"
-                description="Enrollment and certificate updates will appear here."
+                description="Enrollment and certificate updates appear here."
               />
             )}
           </SectionCard>
