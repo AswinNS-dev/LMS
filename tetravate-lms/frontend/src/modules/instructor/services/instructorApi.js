@@ -531,4 +531,21 @@ export const instructorApi = {
     requestInstructor(`/messages/conversations/${conversationId}/restore`, {
       method: 'PATCH',
     }),
+
+  // Notifications (In-App Notification Center)
+  getNotifications: (params = {}) => {
+    const qs = new URLSearchParams();
+    if (params.type && params.type !== 'ALL') qs.set('type', params.type);
+    if (params.unreadOnly) qs.set('unreadOnly', 'true');
+    if (params.search) qs.set('search', params.search);
+    if (params.page) qs.set('page', String(params.page));
+    if (params.limit) qs.set('limit', String(params.limit));
+    const query = qs.toString();
+    return requestInstructor(`/notifications${query ? `?${query}` : ''}`);
+  },
+  getUnreadNotificationCount: () => requestInstructor('/notifications/unread-count'),
+  markNotificationRead: (notificationId) =>
+    requestInstructor(`/notifications/${notificationId}/read`, { method: 'PATCH' }),
+  markAllNotificationsRead: () =>
+    requestInstructor('/notifications/read-all', { method: 'PATCH' }),
 };

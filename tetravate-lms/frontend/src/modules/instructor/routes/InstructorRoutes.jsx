@@ -30,6 +30,7 @@ import { LearnerAttendanceDetails } from '../pages/LearnerAttendanceDetails';
 import { Announcements } from '../pages/Announcements';
 import { AnnouncementDetails } from '../pages/AnnouncementDetails';
 import { Messages } from '../pages/Messages';
+import { Notifications } from '../pages/Notifications';
 import { Analytics } from '../pages/Analytics';
 import { Reports } from '../pages/Reports';
 import { MyProfile } from '../pages/MyProfile';
@@ -74,6 +75,7 @@ export function InstructorRoutes() {
         <Route path="announcements" element={<Announcements />} />
         <Route path="announcements/:announcementId" element={<AnnouncementDetails />} />
         <Route path="messages" element={<Messages />} />
+        <Route path="notifications" element={<Notifications />} />
         <Route path="analytics" element={<Analytics />} />
         <Route path="reports" element={<Reports />} />
         <Route path="profile" element={<MyProfile />} />

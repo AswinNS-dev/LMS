@@ -1264,6 +1264,16 @@
   .pa-profile-meta {
     display: none;
   }
+
+  .pa-dropdown-menu {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 64px;
+    width: auto !important;
+    min-width: 0;
+    max-width: none !important;
+  }
 }
 
 .pa-plan-limits-grid {

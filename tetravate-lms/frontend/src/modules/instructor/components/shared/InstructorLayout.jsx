@@ -15,6 +15,11 @@ const ROUTE_META_MATCHERS = [
     breadcrumbs: [],
   },
   {
+    pattern: /^\/instructor\/notifications\/?$/,
+    title: 'Notifications',
+    breadcrumbs: [{ label: 'Notifications' }],
+  },
+  {
     pattern: /^\/instructor\/courses\/[^/]+\/content\/?$/,
     title: 'Course Content',
     breadcrumbs: [

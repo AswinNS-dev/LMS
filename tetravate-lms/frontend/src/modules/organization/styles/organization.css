@@ -5372,6 +5372,15 @@ button.cert-overview-row:hover {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+
+  .org-notif-popover {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    top: 64px;
+    width: auto;
+    max-width: none;
+  }
 }
 
 @media (max-width: 575px) {
